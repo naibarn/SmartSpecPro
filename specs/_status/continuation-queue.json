@@ -4151,7 +4151,7 @@
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
       "declared_claim_count": 7,
-      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
+      "next_action": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
       "path": "specs/feature/328-smartaihub-auto-review-creative-production",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
@@ -4181,7 +4181,7 @@
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
       "declared_claim_count": 1,
-      "next_action": "Continue Section 06 with mapped legacy-debian-dev release and runtime verification; preserve real Page, CSV, and authenticated-session gaps if unavailable.",
+      "next_action": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import and verify 227 persisted rows plus database-backed report output; then reconcile persisted metrics against Meta API observations and verified production metadata. Keep unsupported audience, retention, and commerce dimensions Unknown.",
       "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade",
@@ -4191,6 +4191,21 @@
         "TEST": 0
       },
       "spec_id": "331"
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "LOW",
+      "declared_claim_count": 1,
+      "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
+      "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "priority": "R4_STATUS_CLAIM",
+      "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "spec_id": "332"
     },
     {
       "authority": "UNRESOLVED",
@@ -5565,7 +5580,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/328-smartaihub-auto-review-creative-production",
       "priority": "P1",
-      "rationale": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
+      "rationale": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
       "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
       "spec_id": "328"
     },
@@ -5574,7 +5589,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade",
       "priority": "P1",
-      "rationale": "Continue Section 06 with mapped legacy-debian-dev release and runtime verification; preserve real Page, CSV, and authenticated-session gaps if unavailable.",
+      "rationale": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import and verify 227 persisted rows plus database-backed report output; then reconcile persisted metrics against Meta API observations and verified production metadata. Keep unsupported audience, retention, and commerce dimensions Unknown.",
       "record_key": "canonical:specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade",
       "spec_id": "331"
     },

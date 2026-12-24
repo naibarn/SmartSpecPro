@@ -1,5 +1,5 @@
 {
-  "indexed_record_count": 510,
+  "indexed_record_count": 511,
   "invariant_discovered_equals_indexed": true,
   "inventory": {
     "alternate_roots": [
@@ -13,7 +13,7 @@
       "specs/security"
     ],
     "counts": {
-      "CANONICAL_SPEC": 348,
+      "CANONICAL_SPEC": 349,
       "COLLECTION_ENTRY_NO_SPEC": 1,
       "HISTORICAL_CANDIDATE": 25,
       "HISTORICAL_SPEC": 2,
@@ -23,9 +23,9 @@
     },
     "diagnostics": [],
     "invariants": {
-      "canonical_spec_count": 348,
+      "canonical_spec_count": 349,
       "invalid_candidate_count": 1,
-      "record_count": 510,
+      "record_count": 511,
       "walk_complete": true
     },
     "records": [
@@ -6619,6 +6619,24 @@
       },
       {
         "configured_root": "specs/feature",
+        "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+        "problem": null,
+        "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+        "record_kind": "CANONICAL_SPEC",
+        "relationships": {
+          "duplicate_ids": [],
+          "duplicate_revisions": []
+        },
+        "revision": "0.1",
+        "root_kind": "CANONICAL",
+        "slug": "332-smartaihub-auto-review-hybrid-shot-planning",
+        "spec_id": "332",
+        "spec_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
+        "title": "Auto Review Hybrid Shot Planning"
+      },
+      {
+        "configured_root": "specs/feature",
         "digest": null,
         "path": "specs/feature/_candidates",
         "problem": null,
@@ -9215,7 +9233,7 @@
   },
   "reconciliation_confidence_counts": {
     "confidence.HIGH": 7,
-    "confidence.LOW": 325,
+    "confidence.LOW": 326,
     "confidence.MEDIUM": 5,
     "confidence.NOT_APPLICABLE": 134,
     "confidence.UNRESOLVED": 39
@@ -149175,7 +149193,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
+      "canonical_sha": "65cb8ac7278507dc7a79c92ec75533918932be26",
       "completion_eligible": false,
       "completion_reasons": [
         "reconciliation confidence is LOW or UNRESOLVED",
@@ -149325,7 +149343,7 @@
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-12-14T08:41:39.528563Z",
       "lifecycle": "DEPLOYED",
-      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
+      "next_action": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
       "path": "specs/feature/328-smartaihub-auto-review-creative-production",
       "primary_blocker": null,
       "problem": null,
@@ -150671,38 +150689,37 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+      "canonical_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
       "completion_eligible": false,
       "completion_reasons": [
         "reconciliation confidence is LOW or UNRESOLVED",
-        "lifecycle has not reached implementation completion",
-        "requirement REQ-69B0429A7DB4 is OPEN",
-        "requirement REQ-2B9FAAFBB25A is OPEN",
-        "requirement REQ-6DEE03BBFE9C is OPEN",
-        "requirement REQ-4137C6F98201 is OPEN",
-        "requirement REQ-55191DB0AA71 is OPEN",
-        "requirement REQ-26BAC647632A is OPEN",
-        "requirement REQ-A02B23882AFB is OPEN",
-        "requirement REQ-FCD87B2E35CF is OPEN",
-        "requirement REQ-49329C2F06B4 is OPEN",
-        "requirement REQ-5F2BEE20BBB5 is OPEN",
-        "requirement REQ-EB96B07B6C01 is OPEN",
-        "requirement REQ-9C3FA2D6F526 is OPEN",
-        "requirement REQ-1FFEFD89C88B is OPEN",
-        "requirement REQ-746274D4F568 is OPEN",
-        "requirement REQ-31476D5DC9F7 is OPEN",
-        "requirement REQ-E90BE2958D2A is OPEN",
-        "requirement REQ-9F73DE861D05 is OPEN",
-        "requirement REQ-454D89BA5C17 is OPEN",
-        "requirement REQ-80D807D0E779 is OPEN",
-        "requirement REQ-7709C20802A8 is OPEN",
+        "requirement REQ-69B0429A7DB4 is PARTIAL",
+        "requirement REQ-2B9FAAFBB25A is STALE_EVIDENCE",
+        "requirement REQ-6DEE03BBFE9C is STALE_EVIDENCE",
+        "requirement REQ-4137C6F98201 is STALE_EVIDENCE",
+        "requirement REQ-55191DB0AA71 is STALE_EVIDENCE",
+        "requirement REQ-26BAC647632A is STALE_EVIDENCE",
+        "requirement REQ-A02B23882AFB is PARTIAL",
+        "requirement REQ-FCD87B2E35CF is PARTIAL",
+        "requirement REQ-49329C2F06B4 is STALE_EVIDENCE",
+        "requirement REQ-5F2BEE20BBB5 is STALE_EVIDENCE",
+        "requirement REQ-EB96B07B6C01 is PARTIAL",
+        "requirement REQ-9C3FA2D6F526 is STALE_EVIDENCE",
+        "requirement REQ-1FFEFD89C88B is STALE_EVIDENCE",
+        "requirement REQ-746274D4F568 is STALE_EVIDENCE",
+        "requirement REQ-31476D5DC9F7 is STALE_EVIDENCE",
+        "requirement REQ-E90BE2958D2A is PARTIAL",
+        "requirement REQ-9F73DE861D05 is STALE_EVIDENCE",
+        "requirement REQ-454D89BA5C17 is PARTIAL",
+        "requirement REQ-80D807D0E779 is PARTIAL",
+        "requirement REQ-7709C20802A8 is PARTIAL",
         "requirement REQ-26537CE846D9 is PARTIAL",
         "requirement REQ-2BA3FD1A0EC3 is PARTIAL",
         "requirement REQ-44E0B9CB4112 is PARTIAL",
-        "requirement REQ-E9E7125C79A5 is OPEN",
-        "requirement REQ-8D1E150062FF is PARTIAL",
+        "requirement REQ-E9E7125C79A5 is PARTIAL",
+        "requirement REQ-8D1E150062FF is STALE_EVIDENCE",
+        "requirement REQ-1D26F453393E is PARTIAL",
         "requirement REQ-D438C511F617 is PARTIAL",
-        "required verification evidence is missing",
         "required acceptance evidence is missing"
       ],
       "confidence": "LOW",
@@ -150744,8 +150761,8 @@
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-12-13T01:18:12.390785Z",
-      "lifecycle": "WORKING",
-      "next_action": "Continue Section 06 with mapped legacy-debian-dev release and runtime verification; preserve real Page, CSV, and authenticated-session gaps if unavailable.",
+      "lifecycle": "DEPLOYED",
+      "next_action": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import and verify 227 persisted rows plus database-backed report output; then reconcile persisted metrics against Meta API observations and verified production metadata. Keep unsupported audience, retention, and commerce dimensions Unknown.",
       "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade",
       "primary_blocker": null,
       "problem": null,
@@ -150788,8 +150805,8 @@
         "successor_or_supersession": "UNASSESSED"
       },
       "requirements": {
-        "open": 26,
-        "pass": 1,
+        "open": 27,
+        "pass": 0,
         "total": 27
       },
       "revision": "1.0",
@@ -150803,7 +150820,130 @@
       "successors": [],
       "title": "Page DNA & Autonomous Growth Intelligence Upgrade",
       "true_blockers": 0,
-      "verification": "PARTIAL"
+      "verification": "PASS"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "canonical_sha": null,
+      "completion_eligible": false,
+      "completion_reasons": [
+        "reconciliation confidence is LOW or UNRESOLVED",
+        "Spec authority is unresolved or conflicting",
+        "disposition is not an active continuation target",
+        "lifecycle has not reached implementation completion",
+        "requirement REQ-61A5CFD6EA36 is OPEN",
+        "requirement REQ-02B313C5A2DC is OPEN",
+        "requirement REQ-0E0C9AD121C0 is OPEN",
+        "requirement REQ-BD756BDA2E1D is OPEN",
+        "requirement REQ-A39CC4733B5D is OPEN",
+        "requirement REQ-BE10627B4ED9 is OPEN",
+        "requirement REQ-0330D563FF0F is OPEN",
+        "requirement REQ-90EDA4EFAD8C is OPEN",
+        "requirement REQ-4EC1BAD63562 is OPEN",
+        "requirement REQ-F65FC7AF14AF is OPEN",
+        "required verification evidence is missing",
+        "canonical integration evidence is missing"
+      ],
+      "confidence": "LOW",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "current_reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "declared_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: DRAFT",
+          "line": 7,
+          "source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
+          "source_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+          "value": "DRAFT"
+        }
+      ],
+      "declared_relationship_claims": [],
+      "declared_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: DRAFT",
+          "line": 7,
+          "source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
+          "source_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+          "value": "DRAFT"
+        }
+      ],
+      "deployment": "UNKNOWN",
+      "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+      "disposition": "DORMANT_UNRESOLVED",
+      "evidence_freshness": "UNKNOWN",
+      "implementation_last_touched_at": null,
+      "last_reconciled": "2026-12-24T02:26:21.241206Z",
+      "lifecycle": "VALIDATION_PENDING",
+      "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
+      "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "primary_blocker": null,
+      "problem": null,
+      "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "record_kind": "CANONICAL_SPEC",
+      "relationship_claims": [],
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "relevance_assessment": {
+        "active_references": [],
+        "conflict_duplication_risk": "UNASSESSED",
+        "current_architecture_fit": "UNASSESSED",
+        "current_product_relevance": "UNASSESSED",
+        "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+        "declared_claims": [
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "DECLARED_STATUS",
+            "confidence": "LOW",
+            "excerpt": "status: DRAFT",
+            "line": 7,
+            "source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
+            "source_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+            "value": "DRAFT"
+          }
+        ],
+        "deployment_reality": "UNVERIFIED",
+        "evidence": [
+          {
+            "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+            "kind": "NORMATIVE_SPEC",
+            "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+          }
+        ],
+        "implementation_equivalence": "UNASSESSED",
+        "residual_requirements": [],
+        "security_data_compliance_obligations": "REVIEW_REQUIRED",
+        "successor_or_supersession": "UNASSESSED"
+      },
+      "requirements": {
+        "open": 10,
+        "pass": 0,
+        "total": 10
+      },
+      "revision": "0.1",
+      "root_kind": "CANONICAL",
+      "section_status_claims": [],
+      "slug": "332-smartaihub-auto-review-hybrid-shot-planning",
+      "spec_created_at": null,
+      "spec_id": "332",
+      "spec_last_changed_at": null,
+      "spec_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
+      "successors": [],
+      "title": "Auto Review Hybrid Shot Planning",
+      "true_blockers": 0,
+      "verification": "UNKNOWN"
     },
     {
       "acceptance": "UNKNOWN",
