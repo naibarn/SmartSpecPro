@@ -89,3 +89,14 @@ describe("Marketplace Auto Review video prompt dialogue fallback", () => {
     ).toThrow("MARKETPLACE_VIDEO_PROMPT_SPEAKER_NOT_IN_CAST");
   });
 });
+
+it("SPEC-332 treats named insert narration as off camera without requiring a portrait", () => {
+  const prompt = buildMarketplaceVerticalDramaVideoPromptInput({
+    documentaryInsert: true, shotId: 2,
+    shot: {shotId: 2, title:"การไหล", storySummary:"ภาพตัดขวาง", visualSummary:"ภาพตัดขวาง", durationSeconds:5,
+      dialogue:"วารี: น้ำมันไหลผ่านไส้กรอง",castInShot:["cast-1"]},
+    cast, productName:"น้ำมันเครื่อง", productFacts:[], detectedPeople:[], characterPortraits:[],
+  });
+  expect(prompt).toContain("OFF-CAMERA VOICEOVER");
+  expect(prompt).not.toContain("SHOT-LOCAL SPEAKER MAP");
+});

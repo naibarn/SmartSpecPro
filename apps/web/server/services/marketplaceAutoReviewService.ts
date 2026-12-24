@@ -114,6 +114,7 @@ import {
   type MarketplaceAutoReviewStage,
   type WorkerJob,
 } from "../../drizzle/schema";
+import { approvedInsertSource } from "./marketplaceAutoReviewHybridInsert";
 import {
   submitStagedRemotionFinalRender,
   readStagedFinalRenderSettings,
@@ -36886,6 +36887,7 @@ function stagedRemotionFinalRenderShots(
     return {
       shotId,
       ...(metadata.hybridShotPlanning === true ? {
+        insert: approvedInsertSource(metadata, shotId),
         storyBeat: cleanText(shot?.title) || cleanText(shot?.storySummary),
         visualIntent: cleanText(shot?.approvedShotAction) || cleanText(shot?.visualSummary),
       } : {}),
@@ -37052,6 +37054,9 @@ function stagedRenderManifestHash(
 ): string {
   return buildProductionStableHash({
     planRevision: manifest.planRevision,
+    ...(manifest.shots.some(shot => shot.insert)
+      ? { inserts: manifest.shots.map(shot => shot.insert ?? null) }
+      : {}),
     videoUnitIds: manifest.videoUnitIds,
     videoClipUrls: manifest.videoClipUrls,
     includeAudio: manifest.includeAudio,
@@ -37699,8 +37704,10 @@ async function reconcileStagedRemotionFinalRender(params: {
           severity: "error",
           reasonCodes: ["staged_remotion_render_failed"],
           safeMessage:
-            cleanText(job.failureReason) ||
-            "ขั้นตอนตัดต่อวิดีโอล้มเหลว ระบบยังไม่คิดเครดิตซ้ำเอง",
+            params.metadata.hybridPlan?.jobId === jobId && params.metadata.hybridPlan?.version === 2
+              ? "รวมวิดีโอไม่สำเร็จ โปรดตรวจช็อตภาพอธิบาย เสียงบรรยาย และความยาวคลิปก่อนลองใหม่"
+              : cleanText(job.failureReason) ||
+                "ขั้นตอนตัดต่อวิดีโอล้มเหลว ระบบยังไม่คิดเครดิตซ้ำเอง",
           nextAction: "ลองสั่ง render ใหม่",
           userActionRequired: true,
           retryable: true,
@@ -38376,7 +38383,10 @@ export async function submitStagedAutoReviewFinalRender(input: {
   let submitted: Awaited<ReturnType<typeof submitStagedRemotionFinalRender>>;
   try {
     submitted = await submitStagedRemotionFinalRender({
-      ...(metadata.hybridShotPlanning === true ? { hybridShotPlanning: true } : {}),
+      ...(metadata.hybridShotPlanning === true ? {
+        hybridShotPlanning: true,
+        hybridSilent: metadata.resolvedAudioStrategy === "silent",
+      } : {}),
       runId: run.id,
       tenantId,
       planRevision: renderManifest.planRevision,

@@ -1,3 +1,4 @@
+import { selectHybridInsert } from "./marketplaceAutoReviewHybridInsert";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -645,6 +646,7 @@ export async function resumeStagedAutoReviewAutomation(input: {
     };
     for (const shot of shots) {
       if (
+        selectHybridInsert(metadata, shot.shotId) ||
         completeSpeakerBindings(shot, cast, stagedPlan) ||
         !imageResultApproved(shot, checkpoints)
       ) continue;
@@ -2292,7 +2294,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     if (automation.stage === "speaker_matching") {
       const cast = Array.isArray(plan.cast) ? plan.cast : [];
       const targetShots = shots.filter(
-        shot => removeStagedMinorDialogueLines(text(shot.dialogue), cast).trim()
+        shot => !selectHybridInsert(rawMetadata, shot.shotId) &&
+          removeStagedMinorDialogueLines(text(shot.dialogue), cast).trim()
       );
       const speakerMatchWarnings = {
         ...record(record(automation.workerJobIds).speakerMatchWarningsByShot),
@@ -2455,6 +2458,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         const cast = Array.isArray(plan.cast) ? plan.cast : [];
         const unresolvedSpeakerShots = shots.filter(
           shot =>
+            !selectHybridInsert(rawMetadata, shot.shotId) &&
             !completeSpeakerBindings(
               shot,
               cast,

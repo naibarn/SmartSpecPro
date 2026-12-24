@@ -1,3 +1,9 @@
+import {
+  approvedInsertSource,
+  insertPromptReceipt,
+  selectHybridInsert,
+} from "../marketplaceAutoReviewHybridInsert";
+import { checkHybridOutput } from "../../../../../packages/remotion-render/src/hybridInsertQa";
 import { remotionRenderVideoWorkerInputSchema } from "../../../../../packages/remotion-render/src/remotionRenderVideoSchema";
 import { describe, expect, it, vi } from "vitest";
 import { StartAutoStoryboardReviewInputSchema } from "../../../shared/hyperframes/runtimeApiSchemas";
@@ -33,6 +39,7 @@ async function render(
       ...overrides,
     },
     {
+      stageAudio: async () => ({ sha256: "b".repeat(64) }),
       stageClip: async () => ({ durationSec: 5, sha256: "a".repeat(64) }),
       queueJob,
     }
@@ -132,5 +139,144 @@ describe("SPEC-332 staged hybrid overlays", () => {
     });
     expect(layers).toHaveLength(40);
     expect(result.hybridPlan?.shots.at(-1)?.reason).toBe("layer_budget");
+  });
+});
+
+describe("SPEC-332 mixed Explainer inserts", () => {
+  const shots = [
+    { shotId: 5, dialogue: "ดูขวดนี้" },
+    { shotId: 2, dialogue: oil, visualSummary: "ภาพตัดขวางภายในเครื่องยนต์" },
+    { shotId: 4, dialogue: "ความจุ 4 ลิตร" },
+  ];
+  function prepared() {
+    const metadata = {
+      hybridShotPlanning: true,
+      stagedPipeline: {
+        plan: { planRevision: 2, shots },
+        promptGeneration: {} as Record<string, unknown>,
+        tasks: {
+          "video:2": {
+            status: "completed",
+            resultUrl: "clip",
+            taskId: "task-2",
+            model: "model-1",
+          },
+        },
+      },
+      stagedSequentialStoryboard: {
+        shots: [
+          {
+            shotId: 2,
+            imagePrompt: "image",
+            videoPrompt: "video",
+            videoArtifactUrl: "clip",
+          },
+        ],
+      },
+    };
+    for (const stage of ["image", "video"])
+      metadata.stagedPipeline.promptGeneration[stage + ":2"] =
+        insertPromptReceipt(metadata, 2, stage);
+    return metadata;
+  }
+  const insert = approvedInsertSource(prepared(), 2);
+  const mixed = shots.map(shot =>
+    shot.shotId === 2 ? { ...shot, insert } : shot
+  );
+  it("requires both generated prompts and the completed task artifact", () => {
+    const m = prepared();
+    expect(insert?.taskId).toBe("task-2");
+    m.stagedSequentialStoryboard.shots[0].imagePrompt = "edited";
+    expect(approvedInsertSource(m, 2)).toBeUndefined();
+    expect(
+      approvedInsertSource({ ...prepared(), hybridShotPlanning: false }, 2)
+    ).toBeUndefined();
+    const changed = prepared();
+    changed.stagedPipeline.tasks["video:2"].resultUrl = "different";
+    expect(approvedInsertSource(changed, 2)).toBeUndefined();
+  });
+  it("does not turn a standalone documentary or adjacent scene into an insert", () => {
+    const m = prepared();
+    const detail = shots[1];
+    m.stagedPipeline.plan.shots = [
+      shots[0],
+      detail,
+      { ...detail, shotId: 3 },
+      shots[2],
+    ];
+    expect(selectHybridInsert(m, 3)).toBeUndefined();
+    Object.assign(m.stagedPipeline.plan, {
+      contentMode: "documentary_visual_explainer",
+    });
+    expect(selectHybridInsert(m, 2)).toBeUndefined();
+  });
+  it("uses the approved full-frame clip once with off-camera native dialogue", async () => {
+    const { result, layers, worker } = await render({
+      hybridShotPlanning: true,
+      shots: mixed,
+    });
+    expect(result.hybridPlan).toMatchObject({
+      version: 2,
+      shots: [
+        { renderMode: "realistic" },
+        { renderMode: "explainer_insert" },
+        { renderMode: "animation_overlay" },
+      ],
+    });
+    expect(layers[1]).toMatchObject({
+      id: "explainer-insert-2",
+      muted: false,
+      startFrame: 150,
+      durationFrames: 150,
+    });
+    expect(worker.durationInFrames).toBe(450);
+    expect(layers.filter(l => l.type === "audio")).toHaveLength(0);
+  });
+  it("keeps exactly one separate narration track", async () => {
+    const { layers } = await render({
+      hybridShotPlanning: true,
+      shots: mixed,
+      includeAudio: true,
+      audioUrl: "https://cdn.example.com/tts.mp3",
+    });
+    expect(layers.filter(l => l.type === "audio")).toHaveLength(1);
+    expect(layers.filter(l => l.type === "video" && !l.muted)).toHaveLength(0);
+  });
+  it("rejects an assembly with no return shot", async () => {
+    await expect(
+      render({ hybridShotPlanning: true, shots: mixed.slice(0, 2) })
+    ).rejects.toThrow("return to live footage");
+  });
+  it("blocks a frozen, black, silent or truncated render before publication", async () => {
+    const { worker } = await render({ hybridShotPlanning: true, shots: mixed });
+    const options = {
+      template: worker.remotionTemplate,
+      path: "fixture.mp4",
+      durationSec: 15,
+      ffmpeg: async () => ({ code: 0, stderr: "" }),
+      hasAudio: async () => true,
+    };
+    expect(await checkHybridOutput(options)).toMatchObject({
+      status: "passed",
+    });
+    expect(await checkHybridOutput({ ...options, durationSec: 11, keptDurationSec: 11 })).toMatchObject({status: "passed"});
+    await expect(checkHybridOutput({ ...options, durationSec: 8, keptDurationSec: 11 })).rejects.toThrow("hybrid_duration_mismatch");
+    for (const stderr of [
+      "black_start:0",
+      "lavfi.freezedetect.freeze_start: 2",
+    ]) {
+      await expect(
+        checkHybridOutput({
+          ...options,
+          ffmpeg: async () => ({ code: 0, stderr }),
+        })
+      ).rejects.toThrow(/hybrid_(black|frozen)_frames/);
+    }
+    await expect(
+      checkHybridOutput({ ...options, hasAudio: async () => false })
+    ).rejects.toThrow("hybrid_audio_missing");
+    await expect(
+      checkHybridOutput({ ...options, durationSec: 10 })
+    ).rejects.toThrow("hybrid_duration_mismatch");
   });
 });

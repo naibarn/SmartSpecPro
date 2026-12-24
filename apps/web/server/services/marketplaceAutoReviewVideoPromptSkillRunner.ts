@@ -80,6 +80,7 @@ export type MarketplaceSpeakerVisualReference = {
 };
 
 export type GenerateMarketplaceAutoReviewVideoPromptInput = {
+  documentaryInsert?: boolean;
   userId: number;
   tenantId: string;
   publicUrl?: string | null;
@@ -757,6 +758,7 @@ function normalizeMarketplaceAutoReviewSpokenLine(value: string): string {
 }
 
 function resolveMarketplaceVideoPromptDialogue(input: {
+  documentaryInsert?: boolean;
   dialogue: string;
   shot: Pick<StagedStoryArcShot, "castInShot">;
   cast: readonly StagedCastMember[];
@@ -771,7 +773,7 @@ function resolveMarketplaceVideoPromptDialogue(input: {
         parseDialogue(input.dialogue, defaultSpeaker),
         input.cast
       ),
-      offCameraVoiceover: false,
+      offCameraVoiceover: input.documentaryInsert === true,
     };
   } catch (error) {
     const lines = input.dialogue
@@ -1323,6 +1325,7 @@ function buildAuthoritativeSpeakerSections(input: {
 }
 
 export function composeMarketplaceAutoReviewVideoPrompt(input: {
+  documentaryInsert?: boolean;
   cameraMotion?: string;
   durationSeconds: number;
   promptLanguage?: "th" | "en";
@@ -1339,7 +1342,9 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
     : cameraCue(input.cameraMotion) ?? CAMERA_CUES.locked;
   const prompt = [
     `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
-    marketplaceVideoOpeningDirective(input.promptLanguage),
+    input.documentaryInsert
+      ? "Animate the approved illustrated cutaway with continuous motion and consistent outlines, lighting and palette. No subtitles or on-screen text. No new people, speech beyond the approved narration, labels, numbers, logos or simulated real test footage."
+      : marketplaceVideoOpeningDirective(input.promptLanguage),
     [
       input.approvedShotAction
         ? `APPROVED SHOT ACTION (authoritative): ${input.approvedShotAction}`
@@ -1356,6 +1361,7 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
 }
 
 export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
+  documentaryInsert?: boolean;
   shotId: number;
   shot: StagedStoryArcShot;
   cast: readonly StagedCastMember[];
@@ -1379,6 +1385,7 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
     input.cast
   );
   const dialogueResolution = resolveMarketplaceVideoPromptDialogue({
+    documentaryInsert: input.documentaryInsert,
     dialogue: safeDialogueText,
     shot: input.shot,
     cast: input.cast,
@@ -1433,7 +1440,7 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
       dialogueResolution.offCameraVoiceover &&
       line.speaker === UNATTRIBUTED_VOICEOVER_SPEAKER
     ) return false;
-    return castByName.has(key) && !portraitsByName.has(key);
+    return !input.documentaryInsert && castByName.has(key) && !portraitsByName.has(key);
   });
   if (missingPortrait) {
     throw new Error(
@@ -1565,6 +1572,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     input.cast
   );
   const dialogueResolution = resolveMarketplaceVideoPromptDialogue({
+    documentaryInsert: input.documentaryInsert,
     dialogue: safeShotDialogue,
     shot: input.shot,
     cast: input.cast,
@@ -1627,7 +1635,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
         `MARKETPLACE_VIDEO_PROMPT_SPEAKER_NOT_IN_CAST:${line.speaker}`
       );
     }
-    if (!portraitNames.has(speaker)) {
+    if (!input.documentaryInsert && !portraitNames.has(speaker)) {
       throw new Error(
         `MARKETPLACE_VIDEO_PROMPT_SPEAKER_PORTRAIT_MISSING:${line.speaker}`
       );
@@ -1653,7 +1661,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     tenantId: input.tenantId,
     skillSlug: MARKETPLACE_VERTICAL_DRAMA_VIDEO_PROMPT_SKILL,
   });
-  let detectedPeople = input.detectedPeople;
+  let detectedPeople = input.documentaryInsert ? [] : input.detectedPeople;
   let detectionSkillRun = input.detectedPeopleSkillRun;
   let detectionCredits = 0;
   if (!detectedPeople) {
@@ -1713,6 +1721,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     })),
   ];
   const promptInput = buildMarketplaceVerticalDramaVideoPromptInput({
+    documentaryInsert: input.documentaryInsert,
     shotId: input.shotId,
     shot: safeShot,
     cast: input.cast,
@@ -1780,7 +1789,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   const approvedDialogueForPrompt = dialogueResolution.offCameraVoiceover
     ? approvedTurns.map(turn => turn.line).join("\n")
     : approvedTurns.map(turn => `${turn.speaker}: ${turn.line}`).join("\n");
-  const dialogueTurnsForPrompt = safeShot.dialogueTurns?.map(turn => ({
+  const dialogueTurnsForPrompt = input.documentaryInsert ? undefined : safeShot.dialogueTurns?.map(turn => ({
     ...turn,
     line: normalizeMarketplaceAutoReviewSpokenLine(turn.line),
   }));
@@ -1937,6 +1946,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   }
   const cameraMotion = generated.data.motion_profile?.camera_motion;
   const prompt = composeMarketplaceAutoReviewVideoPrompt({
+    documentaryInsert: input.documentaryInsert,
     cameraMotion: cameraCue(skillPrompt) ? skillPrompt : cameraMotion,
     durationSeconds: safeShot.durationSeconds,
     promptLanguage: input.promptLanguage ?? "en",
@@ -2020,7 +2030,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     provider: generated.providerName,
     estimatedCredits: detectionCredits + promptCredits,
     skillRuns: [
-      {
+      ...(input.documentaryInsert ? [] : [{
         skill: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
         ...(detectionSkillRun ?? {
           skill: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
@@ -2028,7 +2038,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
           provider: "saved-result",
           estimatedCredits: 0,
         }),
-      },
+      }]),
       {
         skill: MARKETPLACE_VERTICAL_DRAMA_VIDEO_PROMPT_SKILL,
         model: videoPromptModel.modelId,

@@ -37,6 +37,7 @@ import {
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
 import { marketplaceStoryWardrobeStylePrompt } from "../../shared/hyperframes/characterCast";
+import { insertPromptReceipt, selectHybridInsert } from "./marketplaceAutoReviewHybridInsert";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   buildCharacterVoiceProfile,
@@ -1915,7 +1916,7 @@ export async function getStagedAutoReviewCheckpointState(
     );
     const dialogueDeliveryMode = !safeDialogue.trim()
       ? "silent"
-      : dialogueSpeakers.length > 0
+      : dialogueSpeakers.length > 0 && !selectHybridInsert(base, shot.shotId)
         ? "on_camera"
         : "off_camera_voiceover";
     const promptCheckpointReady = (
@@ -2249,6 +2250,9 @@ export async function getStagedAutoReviewCheckpointState(
     finalRender: {
       ...(renderJobIdForArtifact && base.hybridPlan?.jobId === renderJobIdForArtifact &&
         Array.isArray(base.hybridPlan.shots) ? {
+          hybridInsertShots: base.hybridPlan.shots.flatMap((shot: any) =>
+            shot?.renderMode === "explainer_insert" && Number.isSafeInteger(shot.shotId)
+              ? [shot.shotId] : []),
           hybridOverlayShots: base.hybridPlan.shots.flatMap((shot: any) =>
             shot?.renderMode === "animation_overlay" && Number.isSafeInteger(shot.shotId)
               ? [shot.shotId] : []),
@@ -5577,6 +5581,7 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
             model: prepared.model,
             provider: prepared.provider,
             estimatedCredits: prepared.estimatedCredits,
+            ...insertPromptReceipt(current, target.shotId, prepared.prompt),
             skillRuns: prepared.skillRuns,
             ...(prepared.detectedPeople
               ? {
@@ -7137,6 +7142,7 @@ export function findStagedVideoPromptShotsMissingSpeakerBindings(input: {
   const missing: number[] = [];
   for (const target of input.targets) {
     if (target.stage !== "video" || target.refreshPrompt !== true) continue;
+    if (selectHybridInsert(input.metadata, target.shotId)) continue;
     const shot = shots.find((item: Record<string, any>) => item.shotId === target.shotId);
     if (!shot) continue;
     const safeDialogue = removeStagedMinorDialogueLines(
@@ -7461,11 +7467,16 @@ export function buildStagedSingleShotRefreshInput(input: {
         plan.languagePlan?.promptLanguage === "th" ? "th" : "en"
       )
     : null;
-  const creativeInstruction = buildStagedCreativePromptInstruction(plan, planShot);
+  const insert = selectHybridInsert(input.metadata, input.shotId);
+  const creativeInstruction = buildStagedCreativePromptInstruction(
+    insert ? { ...plan, contentMode: "documentary_visual_explainer" } : plan,
+    planShot,
+    Boolean(insert)
+  );
   const userInstructionParts = [
     input.instruction?.trim(),
     creativeInstruction,
-    visualStyleInstruction,
+    insert ? null : visualStyleInstruction,
   ].filter(Boolean);
   const customManifest = requireStagedReferenceManifest(
     input.metadata as Record<string, any>
@@ -7613,7 +7624,7 @@ export function buildStagedSingleShotRefreshInput(input: {
             },
           ]
         : baseReferenceManifest;
-  if (selectedWardrobeCastIds.length > 0) {
+  if (!insert && selectedWardrobeCastIds.length > 0) {
     const thai = plan.languagePlan?.promptLanguage === "th";
     const wardrobeCastNames = (plan.cast ?? [])
       .filter(member => selectedWardrobeCastIds.includes(member.castId))
@@ -7719,7 +7730,7 @@ export function buildStagedSingleShotRefreshInput(input: {
     shotContract: {
       purpose: planShot.title,
       story_summary: planShot.storySummary,
-      product_in_shot: productVisible,
+      product_in_shot: !insert && productVisible,
       dialogue: normalizeStagedDialogueTranscript(planShot.dialogue),
       duration_seconds: planShot.durationSeconds,
       demonstration_type: classifyStagedDemonstrationType(planShot.dialogue),
@@ -7727,7 +7738,8 @@ export function buildStagedSingleShotRefreshInput(input: {
       guardian_required: depictsMinor,
       visual_summary: [
         planShot.visualSummary,
-        productVisible
+        insert ? creativeInstruction : null,
+        !insert && productVisible
           ? `PRODUCT REFERENCE ONLY: @Image1 is the fixed primary source of product appearance and identity; do not ask the user to select a color, variant, or product set. Reproduce the exact product or assortment clearly visible in @Image1; never substitute a similar product or invent an unseen color, variant, or part. Preserve the dominant body color separately from secondary trim colors, material, and finish. A metallic or chrome component is only a localized accent when it appears that way in @Image1; do not recolor a dark or colored product body as silver because another part is metallic. Preserve visible silhouette, proportions, item count, arrangement, and the number, placement, shape, and color of distinct parts. Preserve every existing physical label, logo, package graphic, and printed mark in its visible design and original placement; never remove, blank, cover, blur, replace, relocate, or redesign them. The no-added-text rule applies only to new captions or overlays, never to marks printed on the product. If @Image1 clearly shows multiple product variants together, they are the intended assortment; focus on one only when the approved action requires it, and choose only a pictured variant. Additional references may clarify the same pictured product only. Use the reference image, not the story or product category, as the authority for visual details. Frame the product clearly enough to recognize its identity.`
           : null,
         planShot.cameraDirection
@@ -7767,7 +7779,8 @@ export function buildStagedSingleShotRefreshInput(input: {
 
 function buildStagedCreativePromptInstruction(
   plan: StagedStoryArcPlan,
-  shot?: StagedStoryArcShot
+  shot?: StagedStoryArcShot,
+  insert = false
 ): string | null {
   if (
     plan.contentMode !== "visual_entertainment" &&
@@ -7793,6 +7806,18 @@ function buildStagedCreativePromptInstruction(
     const sourceInstruction = sourceDetails.length
       ? ` Sources supporting this specific shot: ${sourceDetails.join("; ")}. Use these as factual context; do not render URLs or source labels as image text.`
       : "";
+    if (insert) {
+      const index = plan.shots.findIndex(item => item.shotId === shot?.shotId);
+      return [
+        "content_mode: documentary_visual_explainer. Full-frame animated cutaway for this shot only.",
+        "Explain only the process supported by the approved narration. Preserve uncertainty. No invented claims, statistics, labels, text, logos, presenters, mascots, lip sync or extra voices.",
+        "Show an unmistakable illustration, never a real test. Use consistent fine outlines, the reference palette, soft light and a continuous motion path. Match cut from the previous object and return to the real scene at the end.",
+        "Use the approved line once as off-camera narration. Keep the approved duration.",
+        "Previous visual: " + (plan.shots[index - 1]?.visualSummary ?? "").slice(0, 140),
+        "Return visual: " + (plan.shots[index + 1]?.visualSummary ?? "").slice(0, 140),
+        topicDetail, sourceInstruction,
+      ].filter(Boolean).join("\n");
+    }
     return thai
       ? `content_mode: documentary_visual_explainer. โหมดสารคดีและภาพอธิบายความรู้: ใช้ข้อเท็จจริงและแนวทางที่อนุมัติใน storyboard เป็นหลัก ภาพแต่ละช็อตต้องอธิบายประเด็นของช็อตนั้นอย่างตรงเนื้อหา รักษาความไม่แน่นอนและแยกสมมติฐานออกจากข้อเท็จจริง คง mascot ตัวเดิมให้เล็ก ยืนบรรยายริมภาพ และห้ามบังวัตถุหรือแผนภาพหลัก ห้ามเพิ่มข้อมูล ตัวเลข หรือคำกล่าวอ้างที่ไม่มีหลักฐาน${topicDetail}${sourceInstruction}`
       : `content_mode: documentary_visual_explainer. Documentary & Visual Explainer direction: Follow the approved storyboard facts and explanation. Each shot's image must directly clarify its specific knowledge point. Preserve uncertainty and label speculation separately from verified facts. Keep the same mascot small, standing near the frame edge, and never covering the main object or diagram. Do not add unsupported facts, statistics, or claims.${topicDetail}${sourceInstruction}`;
@@ -8101,6 +8126,7 @@ async function generateCompleteStagedShotPrompt(input: {
         }
         throw error;
       }
+      if (selectHybridInsert(input.metadata, input.shotId)) throw error;
       prompt = buildValidatedStagedImagePromptFallback({
         plan,
         shot: planShot,
@@ -8222,6 +8248,7 @@ async function generateCompleteStagedShotPrompt(input: {
       approvedImageUrl,
       promptModel: input.model,
       requestIdempotencyKey: input.requestIdempotencyKey,
+      ...(selectHybridInsert(input.metadata, input.shotId) ? { documentaryInsert: true } : {}),
       shot: stagedShot?.approvedShotAction
         ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
         : planShot,
@@ -8246,6 +8273,7 @@ async function generateCompleteStagedShotPrompt(input: {
     if (/unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked/i.test(diagnostic)) {
       throw error;
     }
+    if (selectHybridInsert(input.metadata, input.shotId)) throw error;
     const continuation = record(record(metadataRecord.stagedPipeline).autoContinuation);
     if (continuation.status !== "running") throw error;
     console.warn("[MarketplaceAutoReview] using complete story-derived video prompt after prompt service failure", {
@@ -9015,6 +9043,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
                 model: generated.model,
                 provider: generated.provider,
                 estimatedCredits: generated.estimatedCredits,
+                ...insertPromptReceipt(current, input.shotId, generated.prompt),
                 skillRuns: generated.skillRuns,
                 ...(generated.detectedPeople
                   ? {

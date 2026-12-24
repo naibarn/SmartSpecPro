@@ -17,6 +17,7 @@
  * pre-extraction behavior); the sidecar injects local-filesystem/bundled-binary
  * equivalents (see `apps/worker-app/runtime-pack/remotion-sidecar/render.mjs`).
  */
+import { checkHybridOutput } from "./hybridInsertQa";
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -345,6 +346,16 @@ export async function runRemotionRenderVideoJob(
   input: RunRemotionRenderVideoJobInput,
   deps: RemotionRenderVideoJobExecutorDeps,
 ): Promise<Record<string, unknown>> {
+  return runRenderAttempt(input, deps, 0);
+}
+
+class HybridVerificationError extends RemotionRenderVideoJobError {}
+
+async function runRenderAttempt(
+  input: RunRemotionRenderVideoJobInput,
+  deps: RemotionRenderVideoJobExecutorDeps,
+  attempt: number,
+): Promise<Record<string, unknown>> {
   const ffmpeg = deps.ffmpeg ?? defaultFfmpegRunner;
   const emitEvent = deps.emitEvent ?? defaultEmitRemotionRenderVideoEvent;
   const stageAssets = deps.stageAssets ?? defaultStageRemotionRenderVideoAssets;
@@ -486,6 +497,7 @@ export async function runRemotionRenderVideoJob(
 
     await emit("run_post_passes");
     let finalOutputPath = renderedOutputPath;
+    let keptDurationSec: number | undefined;
     if (payload.postPasses.length > 0) {
       emitAudit("post_pass", {
         tenantId: input.tenantId,
@@ -555,6 +567,9 @@ export async function runRemotionRenderVideoJob(
               durationSec,
               silenceOptions,
             );
+            keptDurationSec = keepRanges?.reduce(
+              (sum, range) => sum + range.endSec - range.startSec, 0,
+            );
             if (!keepRanges) {
               copyFileSync(finalOutputPath, step.outputPath);
               finalOutputPath = step.outputPath;
@@ -604,6 +619,16 @@ export async function runRemotionRenderVideoJob(
         sanity.message ?? "output sanity check failed",
       );
     }
+    const hybridQa = await checkHybridOutput({
+      template: payload.remotionTemplate,
+      path: finalOutputPath,
+      durationSec,
+      keptDurationSec,
+      ffmpeg,
+      hasAudio: probeHasAudioStream,
+    }).catch(error => {
+      throw new HybridVerificationError("server_verification_failed", error.message);
+    });
     const contentHash = await contentHashId(finalOutputPath);
 
     await emit("upload_artifacts");
@@ -655,7 +680,7 @@ export async function runRemotionRenderVideoJob(
       },
       {
         artifactType: "remotion_render_probe_report",
-        inline: { durationSec, sizeBytes: sanity.sizeBytes },
+        inline: { durationSec, sizeBytes: sanity.sizeBytes, ...(hybridQa ? { hybridQa: { ...hybridQa, attempts: attempt + 1 } } : {}) },
       },
     ];
 
@@ -682,6 +707,12 @@ export async function runRemotionRenderVideoJob(
     const message = error instanceof Error ? error.message : String(error);
     if (!(REMOTION_RENDER_VIDEO_FAILURE_CODES as readonly string[]).includes(failureCode)) {
       throw new Error(`Invalid remotion_render_video failure code: ${failureCode}`);
+    }
+    // A transient decode or frame failure can be retried within the existing
+    // worker lease. Never submit a second media request or retry publication.
+    if (attempt === 0 && error instanceof HybridVerificationError) {
+      await emit("verify_outputs", { message: "Retrying hybrid composition once" });
+      return runRenderAttempt(input, deps, attempt + 1);
     }
     await emit("verify_outputs", { message: `failed: ${message}` }).catch(() => {});
     emitAudit("failed", {

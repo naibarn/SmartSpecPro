@@ -345,6 +345,7 @@ export type StagedReviewState = {
     shots?: Array<{ shotId: number }>;
   } | null;
   finalRender?: {
+    hybridInsertShots?: number[];
     hybridOverlayShots?: number[];
     settings: {
       subtitlePresetId: string;
@@ -4141,9 +4142,14 @@ export function StagedCheckpointReviewPanel(props: {
               >
                 {props.state?.finalRender?.hybridOverlayShots ? (
                   <p aria-label="สรุปแอนิเมชัน">
-                    {props.state.finalRender.hybridOverlayShots.length
-                      ? "ช็อตที่เพิ่มแอนิเมชัน " + props.state.finalRender.hybridOverlayShots.join(", ")
-                      : "ใช้ภาพรีวิวเดิมทุกช็อต"}
+                    {[
+                      props.state.finalRender.hybridInsertShots?.length
+                        ? "ภาพอธิบายเต็มจอในช็อต " + props.state.finalRender.hybridInsertShots.join(", ")
+                        : null,
+                      props.state.finalRender.hybridOverlayShots.length
+                        ? "ภาพซ้อนในช็อต " + props.state.finalRender.hybridOverlayShots.join(", ")
+                        : null,
+                    ].filter(Boolean).join(" · ") || "ใช้ภาพรีวิวเดิมทุกช็อต"}
                   </p>
                 ) : null}
                 {finalVideoUrl ? (

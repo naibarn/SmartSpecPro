@@ -13,6 +13,7 @@ import {
   MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
   isMarketplaceAutoReviewNoProductId,
 } from "../../shared/marketplaceAutoReview/productContext";
+import { insertPromptReceipt, selectHybridInsert } from "./marketplaceAutoReviewHybridInsert";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   isMarketplaceAutoReviewVisualStyle,
@@ -2103,19 +2104,12 @@ async function compileImagePromptCheckpoints(params: {
     ) {
       continue;
     }
-    // A wardrobe-continuous shot must be authored only after the most recent
-    // prior appearance has an approved image. That lets the skill receive
-    // the previous frame as a real visual reference instead of guessing from
-    // the character portrait. Other shots keep the existing prompt path.
-    if (
-      hasUnresolvedWardrobeReference({
-        metadata: next,
-        plan: params.plan,
-        shotId: shot.shotId,
-      })
-    ) {
-      continue;
-    }
+    // Use the same non-blocking wardrobe policy as the continuation scheduler.
+    if (unresolvedWardrobeReferencePrerequisiteShotId({
+      metadata: next,
+      plan: params.plan,
+      shotId: shot.shotId,
+    }) !== null) continue;
 
     // This pass has one authoritative path: call the installed storyboard
     // skill once for each missing shot and surface any error to the worker.
@@ -2141,6 +2135,7 @@ async function compileImagePromptCheckpoints(params: {
       "Do not include markdown, commentary, video prompts, camera beats, or other keys.",
     ].join(" ");
     let prompt = "";
+    let insertSkillModel: string | undefined;
     let promptSource: "skill" | "shot_contract_fallback" = "skill";
     let lastPromptError: unknown = null;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -2168,6 +2163,7 @@ async function compileImagePromptCheckpoints(params: {
           throw new Error("incomplete_image_prompt");
         }
         prompt = candidate;
+        insertSkillModel = refresh.model;
         break;
       } catch (error) {
         lastPromptError = error;
@@ -2192,7 +2188,7 @@ async function compileImagePromptCheckpoints(params: {
       /unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked|unauthorized|forbidden|tenant.*(?:required|mismatch|scope)|credit|budget/i.test(promptFailureMessage);
     if (
       !prompt &&
-      !promptFallbackBlocked
+      !promptFallbackBlocked && !selectHybridInsert(next, shot.shotId)
     ) {
       const fallback = buildValidatedStagedImagePromptFallback({
         plan: params.plan,
@@ -2247,6 +2243,10 @@ async function compileImagePromptCheckpoints(params: {
           [`image:${shot.shotId}`]: {
             generatedAt: new Date().toISOString(),
             source: promptSource,
+            ...(selectHybridInsert(next, shot.shotId) ? {
+              ...insertPromptReceipt(next, shot.shotId, prompt),
+              skillRuns: [{ skill: "product-review-sequential-storyboard", model: insertSkillModel }],
+            } : {}),
           },
         },
       },
@@ -3442,11 +3442,11 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
     return (
       !checkpointFor(metadata, "image_prompt", shot.shotId) ||
       !String(shotState?.imagePrompt ?? "").trim()
-    ) && !hasUnresolvedWardrobeReference({
+    ) && unresolvedWardrobeReferencePrerequisiteShotId({
       metadata,
       plan,
       shotId: shot.shotId,
-    });
+    }) === null;
   });
   if (
     !params.reconcileOnly &&

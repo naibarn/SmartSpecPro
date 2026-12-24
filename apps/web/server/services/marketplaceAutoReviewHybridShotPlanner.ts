@@ -77,6 +77,21 @@ export function planHybridShots(input: {
       continuityNotes: "preserve_original_video_and_audio",
       exclusions: ["face", "product", "captions", "unsupported_claims"],
     };
+    if (shot.insert && clip.type === "video") {
+      return {
+        ...common,
+        renderMode: "explainer_insert" as const,
+        reason: "full_frame_process",
+        insert: shot.insert,
+        continuityNotes: shot.insert.style,
+        audio: clip.muted
+          ? template.layers.some(layer => layer.type === "audio")
+            ? "separate_narration"
+            : "silent"
+          : "native_off_camera",
+        overlayPlan: null,
+      };
+    }
     if (reason || !kind)
       return {
         ...common,
@@ -137,5 +152,13 @@ export function planHybridShots(input: {
       },
     };
   });
-  return { layers, plan: { version: 1, revision, fps: template.fps, shots } };
+  return {
+    layers,
+    plan: {
+      version: input.shots.some(shot => shot.insert) ? 2 : 1,
+      revision,
+      fps: template.fps,
+      shots,
+    },
+  };
 }

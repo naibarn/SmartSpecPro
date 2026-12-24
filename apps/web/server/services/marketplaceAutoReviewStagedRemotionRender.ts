@@ -922,6 +922,7 @@ async function defaultStageImage(
 /* -------------------------------------------------------------------------- */
 
 export interface StagedRemotionRenderShotInput {
+  insert?: ReturnType<typeof import("./marketplaceAutoReviewHybridInsert").approvedInsertSource>;
   storyBeat?: string;
   visualIntent?: string;
   shotId: number;
@@ -932,6 +933,7 @@ export interface StagedRemotionRenderShotInput {
 
 export interface SubmitStagedRemotionFinalRenderInput {
   hybridShotPlanning?: boolean;
+  hybridSilent?: boolean;
   runId: string;
   tenantId: string;
   planRevision: number;
@@ -1114,6 +1116,24 @@ export async function submitStagedRemotionFinalRender(
     aiDisclosureText: input.aiDisclosureText ?? null,
   });
 
+  const mixed = input.hybridShotPlanning === true && input.shots.some(shot => shot.insert);
+  if (mixed) {
+    // An insert occupies its original clip window. Keep exactly one narration source.
+    template.id = "staged-hybrid-inserts-v2";
+    for (const [index, shot] of input.shots.entries()) {
+      const layer = template.layers[index];
+      if (layer.type === "video" && (audioIncluded || input.hybridSilent)) {
+        layer.volume = 0;
+        layer.muted = true;
+      }
+      if (!shot.insert) continue;
+      if (layer.type !== "video" || !input.shots[index - 1] || !input.shots[index + 1] ||
+          input.shots[index - 1].insert || input.shots[index + 1].insert) {
+        throw new StagedRemotionRenderError("hybrid_insert_continuity", "An insert needs a source clip and a return to live footage.");
+      }
+      layer.id = `explainer-insert-${shot.shotId}`;
+    }
+  }
   const hybrid = input.hybridShotPlanning === true
     ? planHybridShots({
         shots: input.shots,
@@ -1126,7 +1146,7 @@ export async function submitStagedRemotionFinalRender(
           : (input.productVideoOverlays ?? []).map(item => item.shotId)),
       })
     : null;
-  if (hybrid?.layers.length) {
+  if (hybrid && (mixed || hybrid.layers.length)) {
     template.layers = RemotionTemplateConfigSchema.parse({
       ...template, layers: [...template.layers, ...hybrid.layers],
     }).layers;
