@@ -39,6 +39,7 @@ import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoRevi
 import { marketplaceStoryWardrobeStylePrompt } from "../../shared/hyperframes/characterCast";
 import { insertPromptReceipt, selectHybridInsert } from "./marketplaceAutoReviewHybridInsert";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
+import { planHybridStoryAnimationPreview } from "./marketplaceAutoReviewHybridShotPlanner";
 import {
   buildCharacterVoiceProfile,
   readCharacterVoiceProfile,
@@ -1901,6 +1902,18 @@ export async function getStagedAutoReviewCheckpointState(
     });
     const planCast = Array.isArray(plan.cast) ? plan.cast : [];
     const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, planCast);
+    const storyAnimationPlan = base.hybridShotPlanning === true
+      ? planHybridStoryAnimationPreview([
+          {
+            shotId: shot.shotId,
+            dialogue: safeDialogue,
+            dialogueTurns: parseStagedDialogueTurns(safeDialogue, planCast),
+            visualIntent:
+              stagedTextOrEmpty(detail.approvedShotAction) ||
+              stagedTextOrEmpty(detail.visualSummary),
+          },
+        ])[0]
+      : null;
     const shotCastInShot = (shot as any).castInShot ?? (detail as any).castInShot;
     const declaredShotCastIds = Array.isArray(shotCastInShot) && shotCastInShot.length > 0
       ? new Set(shotCastInShot)
@@ -1962,6 +1975,7 @@ export async function getStagedAutoReviewCheckpointState(
       approvedShotAction: shot.approvedShotAction ?? null,
       imagePrompt: shot.imagePrompt ?? null,
       videoPrompt: shot.videoPrompt ?? null,
+      storyAnimationPlan,
       imagePromptReady: promptCheckpointReady(
         "image_prompt",
         shot.imagePrompt,

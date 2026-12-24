@@ -400,6 +400,17 @@ export type StagedReviewState = {
     speakerFallbackName?: string | null;
     imagePrompt?: string | null;
     videoPrompt?: string | null;
+    storyAnimationPlan?: {
+      status:
+        | "planned"
+        | "preserve_performance"
+        | "no_explanation"
+        | "readability";
+      kind: "palette" | "diagram" | "callout" | null;
+      label: string | null;
+      motion: "fadeIn" | "drawPath" | null;
+      description: string;
+    } | null;
     imagePromptReady?: boolean;
     videoPromptReady?: boolean;
     imageArtifactUrl?: string | null;
@@ -4156,7 +4167,9 @@ export function StagedCheckpointReviewPanel(props: {
                 {props.state?.finalRender && !props.state.finalRender.hybridOverlayShots ? (
                   <p aria-label="สรุปแอนิเมชัน">
                     {props.state.hybridShotPlanning
-                      ? "เปิดตัวเลือกแอนิเมชันไว้ แต่ยังไม่มีช็อตที่ระบบแทรกภาพอธิบายหรือภาพซ้อน"
+                      ? props.state.generateVideo === false
+                        ? "เปิดใช้แผนแอนิเมชันแล้ว · แสดงรายละเอียดแยกตามช็อตด้านบน · ยังไม่มีคลิปที่ยืนยันให้ระบบใส่กราฟิก"
+                        : "เปิดตัวเลือกแอนิเมชันไว้ แต่ยังไม่มีช็อตที่ระบบแทรกภาพอธิบายหรือภาพซ้อน"
                       : "ไม่ได้เปิดใช้แอนิเมชันช่วยเล่าเรื่อง"}
                   </p>
                 ) : null}
@@ -6006,6 +6019,20 @@ export function StagedCheckpointReviewPanel(props: {
                             </button>
                           </div>
                         </div>
+                        {props.state.hybridShotPlanning && shot.storyAnimationPlan ? (
+                          <VStack
+                            as="section"
+                            gap={1}
+                            aria-label={`แผนแอนิเมชันช่วยเล่าเรื่องช็อตที่ ${shot.shotId}`}
+                          >
+                            <Text type="supporting" color="primary">
+                              แผนแอนิเมชันช่วยเล่าเรื่อง · {shot.storyAnimationPlan.description}
+                            </Text>
+                            <Text type="supporting" color="secondary">
+                              แผนนี้ยังไม่ถูกเรนเดอร์ · จะเพิ่มกราฟิกเมื่อมีคลิปที่ผู้ใช้ยืนยันและสั่งรวมวิดีโอ
+                            </Text>
+                          </VStack>
+                        ) : null}
                         <textarea
                           className="mt-1 min-h-28 w-full rounded-lg border border-slate-200 p-3 text-xs font-normal outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 disabled:bg-slate-50"
                           placeholder="เขียนหรือวาง Prompt วิดีโอที่ต้องการ แล้วกดบันทึก"

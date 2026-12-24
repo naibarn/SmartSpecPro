@@ -42,6 +42,99 @@ const art = {
     '<circle cx="57" cy="60" r="20" fill="#59e3cf"/><path d="M90 60H194" stroke="#59e3cf" stroke-width="6"/>',
 };
 
+export type HybridStoryAnimationPreview = {
+  shotId: number;
+  status: "planned" | "preserve_performance" | "no_explanation" | "readability";
+  kind: "palette" | "diagram" | "callout" | null;
+  label: string | null;
+  motion: "fadeIn" | "drawPath" | null;
+  description: string;
+};
+
+function resolveHybridOverlayConcept(shot: {
+  dialogue: string;
+  dialogueTurns?: { line: string }[];
+}) {
+  const speech =
+    shot.dialogueTurns?.length === 1
+      ? shot.dialogueTurns[0].line
+      : shot.dialogue;
+  const label = speech.trim();
+  const palette = extractPalette(label);
+  const kind =
+    /ไม่ไหล|หยุดไหล|ไหลย้อน|\b(no flow|does not flow|reverse flow)\b/i.test(
+      label
+    )
+      ? null
+      : palette.length >= 2
+        ? "palette"
+        : flow.test(label)
+          ? "diagram"
+          : feature.test(label)
+            ? "callout"
+            : null;
+  return {
+    kind,
+    palette,
+    overlayLabel: palette.length >= 2
+      ? `สี: ${palette.join(" · ")}`
+      : label,
+    motion: kind === "diagram" ? "drawPath" as const : "fadeIn" as const,
+  };
+}
+
+/**
+ * Describes the post-production animation that a shot will receive without
+ * requiring or creating a generated video clip. The render planner uses the
+ * same concept resolver when approved clips are eventually assembled.
+ */
+export function planHybridStoryAnimationPreview(
+  shots: Array<{
+    shotId: number;
+    dialogue: string;
+    dialogueTurns?: { line: string }[];
+    visualIntent?: string;
+  }>
+): HybridStoryAnimationPreview[] {
+  return shots.map(shot => {
+    const concept = resolveHybridOverlayConcept(shot);
+    let status: HybridStoryAnimationPreview["status"] = "planned";
+    if (
+      ((shot.dialogueTurns?.length ?? 0) > 1 && concept.kind !== "palette") ||
+      keepClear.test(shot.visualIntent ?? "")
+    ) {
+      status = "preserve_performance";
+    } else if (!concept.kind) {
+      status = "no_explanation";
+    } else if (
+      Array.from(concept.overlayLabel).length > 42 ||
+      /[<>\r\n]/.test(concept.overlayLabel)
+    ) {
+      status = "readability";
+    }
+    const description =
+      status === "planned" && concept.kind === "palette"
+        ? `แถบตัวอย่างสี ${concept.palette.join(" · ")} ค่อย ๆ ปรากฏด้านบนของภาพ`
+        : status === "planned" && concept.kind === "diagram"
+          ? "แผนภาพอธิบายการไหลวาดเส้นขึ้นตามลำดับด้านบนของภาพ"
+          : status === "planned" && concept.kind === "callout"
+            ? `กราฟิกเน้นประเด็น “${concept.overlayLabel}” ค่อย ๆ ปรากฏด้านบนของภาพ`
+            : status === "preserve_performance"
+              ? "คงภาพ สีหน้า และบทสนทนาให้ชัด โดยไม่วางกราฟิกทับช็อตนี้"
+              : status === "readability"
+                ? "ยังไม่วางกราฟิก เพราะข้อความยาวหรืออ่านไม่ชัดในเวลาของช็อต"
+                : "ยังไม่พบประเด็นที่เหมาะกับกราฟิกอธิบายในช็อตนี้";
+    return {
+      shotId: shot.shotId,
+      status,
+      kind: status === "planned" ? concept.kind : null,
+      label: status === "planned" ? concept.overlayLabel : null,
+      motion: status === "planned" ? concept.motion : null,
+      description,
+    };
+  });
+}
+
 function extractPalette(text: string): string[] {
   const colors: string[] = [];
   for (const match of text.matchAll(paletteColorPattern)) {
@@ -79,27 +172,7 @@ export function planHybridShots(input: {
     const clip = template.layers[index];
     const ref = `plan:${revision}/shot:${shot.shotId}`;
     const intent = shot.visualIntent ?? "";
-    const speech =
-      shot.dialogueTurns?.length === 1
-        ? shot.dialogueTurns[0].line
-        : shot.dialogue;
-    const label = speech.trim();
-    const palette = extractPalette(label);
-    const kind =
-      /ไม่ไหล|หยุดไหล|ไหลย้อน|\b(no flow|does not flow|reverse flow)\b/i.test(
-        label
-      )
-        ? null
-        : palette.length >= 2
-          ? "palette"
-        : flow.test(label)
-          ? "diagram"
-          : feature.test(label)
-            ? "callout"
-            : null;
-    const overlayLabel = palette.length >= 2
-      ? `สี: ${palette.join(" · ")}`
-      : label;
+    const { kind, palette, overlayLabel } = resolveHybridOverlayConcept(shot);
     const mascotEligible = Boolean(
       kind &&
         kind !== "palette" &&
