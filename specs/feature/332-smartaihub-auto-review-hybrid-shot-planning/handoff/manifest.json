@@ -21,14 +21,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+    "expected_canonical_sha": "2481b386fe356db56e2152edc9452041bececee5",
     "expected_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a"
   },
   "continuation": {
-    "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+    "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Phase 2 per-shot Documentary generation, mixed render and QA",
+    "resume_point": "Live provider validation for mixed insert and mascot render",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -39,10 +39,20 @@
         "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+      },
+      {
+        "kind": "IMPLEMENTATION",
+        "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+        "sha": "2481b386fe356db56e2152edc9452041bececee5"
+      },
+      {
+        "kind": "VERIFICATION",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+        "sha": "2481b386fe356db56e2152edc9452041bececee5"
       }
     ],
-    "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
-    "rationale": "Owner requested Phase 2. Hybrid generation and mixed composition integrated. Live provider and executor validation remains open.",
+    "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
+    "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -71,16 +81,16 @@
     "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 5,
+  "generation": 9,
   "identity": {
     "canonical_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
     "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-24T02:26:21.241206Z",
+      "last_evidence_at": "2026-12-24T03:04:22.996900Z",
       "last_runtime_reference_at": null,
-      "spec_created_at": null,
-      "spec_last_changed_at": null
+      "spec_created_at": "2026-12-24T09:26:34+07:00",
+      "spec_last_changed_at": "2026-12-24T09:26:34+07:00"
     },
     "revision": "0.1",
     "slug": "332-smartaihub-auto-review-hybrid-shot-planning",
@@ -88,7 +98,9 @@
     "title": "Auto Review Hybrid Shot Planning"
   },
   "implementation": {
-    "checkpoint_shas": [],
+    "checkpoint_shas": [
+      "2481b386fe356db56e2152edc9452041bececee5"
+    ],
     "mapping": [],
     "source_paths": [
       "apps/web/client/src/components/marketplaceCapture/StagedCheckpointReviewPanel.tsx",
@@ -108,6 +120,7 @@
       "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
       "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
       "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts",
+      "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
       "apps/web/shared/hyperframes/runtimeApiSchemas.ts",
       "packages/remotion-render/src/hybridInsertQa.ts",
       "packages/remotion-render/src/renderVideoJob.ts"
@@ -117,9 +130,9 @@
   },
   "integration": {
     "canonical_ref": "origin/main",
-    "canonical_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+    "canonical_sha": "2481b386fe356db56e2152edc9452041bececee5",
     "integrated": true,
-    "integrated_at": "2026-12-24T02:49:58.133138+00:00"
+    "integrated_at": "2026-12-24T03:06:10Z"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -151,10 +164,20 @@
           "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
           "kind": "NORMATIVE_SPEC",
           "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+        },
+        {
+          "kind": "IMPLEMENTATION",
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "kind": "VERIFICATION",
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
-      "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
-      "rationale": "Owner requested Phase 2. Hybrid generation and mixed composition integrated. Live provider and executor validation remains open.",
+      "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
+      "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open.",
       "residual_requirements": []
     },
     "disposition": {
@@ -244,8 +267,8 @@
         "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L194",
         "blocker": null,
         "current_relevance": "UNASSESSED",
-        "evidence_freshness": "UNKNOWN",
-        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -255,10 +278,18 @@
           {
             "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
             "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
         "requirement_digest": "1a9987b9dcda9ed1ab9175247850be15848d9a533fd8a1b0c8be2e04f5278c18",
         "requirement_id": "REQ-0330D563FF0F",
         "requirement_text": "7. Planner สามารถเลือกไม่เพิ่ม animation ได้เมื่อไม่ช่วยการเล่าเรื่อง",
@@ -276,9 +307,17 @@
           {
             "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
             "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "packages/remotion-render/src/hybridInsertQa.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
-        "verification_method": "Focused Vitest checks and pending live render review"
+        "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
       },
       "REQ-0E0C9AD121C0": {
         "applicability": "APPLICABLE",
@@ -288,8 +327,8 @@
         "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L190",
         "blocker": null,
         "current_relevance": "UNASSESSED",
-        "evidence_freshness": "UNKNOWN",
-        "evidence_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
         "final_state": "VALIDATION_PENDING",
         "implementation_evidence": [
           {
@@ -311,10 +350,22 @@
           {
             "path": "packages/remotion-render/src/hybridInsertQa.ts",
             "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+        "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
         "requirement_digest": "5faf98bd317f48fd83c49e55828f63e7a6520ba5be5eba515609e814efd58e67",
         "requirement_id": "REQ-0E0C9AD121C0",
         "requirement_text": "3. Planner ตัดสินใจรายช็อตได้เอง โดยอ้างอิงบทพูดและ visual intent",
@@ -332,9 +383,17 @@
           {
             "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptDialogueFallback.test.ts",
             "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "packages/remotion-render/src/hybridInsertQa.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
-        "verification_method": "Vitest and FFmpeg fixtures plus pending live render review"
+        "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
       },
       "REQ-4EC1BAD63562": {
         "applicability": "APPLICABLE",
@@ -344,8 +403,8 @@
         "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L196",
         "blocker": null,
         "current_relevance": "UNASSESSED",
-        "evidence_freshness": "UNKNOWN",
-        "evidence_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
         "final_state": "VALIDATION_PENDING",
         "implementation_evidence": [
           {
@@ -367,10 +426,26 @@
           {
             "path": "packages/remotion-render/src/hybridInsertQa.ts",
             "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "packages/remotion-render/src/hybridInsertQa.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+        "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
         "requirement_digest": "feed294e7366aadb2a25da0ade32783a4f128d64cd3e7ce36198279262fffa56",
         "requirement_id": "REQ-4EC1BAD63562",
         "requirement_text": "9. งานและผล render บันทึก source refs, skill/model refs, shot plan version และ artifact refs เพื่อให้ตรวจย้อนหลังได้",
@@ -388,9 +463,17 @@
           {
             "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptDialogueFallback.test.ts",
             "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
+          },
+          {
+            "path": "packages/remotion-render/src/hybridInsertQa.ts",
+            "sha": "2481b386fe356db56e2152edc9452041bececee5"
           }
         ],
-        "verification_method": "Vitest and FFmpeg fixtures plus pending live render review"
+        "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
       },
       "REQ-61A5CFD6EA36": {
         "applicability": "APPLICABLE",
@@ -702,7 +785,7 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-24T02:26:21.241206Z",
+    "reconciled_at": "2026-12-24T03:04:22.996900Z",
     "sources": [
       {
         "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -775,7 +858,7 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-24T02:49:58.237145Z",
+  "updated_at": "2026-12-24T03:08:31.656249Z",
   "verification": {
     "baseline_issues": [
       "MarketplaceAutoReviewSetupPage.test.tsx expects a Compliance panel in the unchanged wrapper while mocking its detail component.",
@@ -800,14 +883,23 @@
         "scope": "Vitest using staged versions of modified TS modules, 30s timeout. marketplaceAutoReview HybridInsert, HybridShotPlanner, VideoPromptDialogueFallback, StagedRemotionRender, StagedRemotionRender.fallbackImage, Automation.recovery and FinalRenderRetryPolicy. pnpm run build in packages/remotion-render.",
         "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
         "time": "2026-12-24T09:48:54+07:00"
+      },
+      {
+        "outcome": "14 focused Vitest checks passed; Remotion render package declaration and bundles built successfully.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+        "profile": "quick + package",
+        "resource": "MemAvailable 25420308 KiB before and 25290524 KiB after; no OOM, exit 137, or SIGKILL.",
+        "scope": "pnpm --dir apps/web exec vitest run server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts; pnpm --dir packages/remotion-render build",
+        "sha": "2481b386fe356db56e2152edc9452041bececee5",
+        "time": "2026-12-24T03:05:17Z"
       }
     ],
-    "freshness": "UNKNOWN",
+    "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+    "sha": "2481b386fe356db56e2152edc9452041bececee5",
     "status": "PARTIAL",
     "task_regressions": []
   }

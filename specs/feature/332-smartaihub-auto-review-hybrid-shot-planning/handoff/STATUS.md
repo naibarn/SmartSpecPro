@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_OPTIONAL` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.
-- Manifest generation: 5
+- Next action: Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.
+- Manifest generation: 9
 
 ## Source-declared status and relationship claims
 

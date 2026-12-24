@@ -1,5 +1,5 @@
 {
-  "generation": 3,
+  "generation": 4,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -110,8 +110,8 @@
       "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L190",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
       "final_state": "VALIDATION_PENDING",
       "implementation_evidence": [
         {
@@ -133,10 +133,22 @@
         {
           "path": "packages/remotion-render/src/hybridInsertQa.ts",
           "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+      "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
       "requirement_digest": "5faf98bd317f48fd83c49e55828f63e7a6520ba5be5eba515609e814efd58e67",
       "requirement_id": "REQ-0E0C9AD121C0",
       "requirement_text": "3. Planner ตัดสินใจรายช็อตได้เอง โดยอ้างอิงบทพูดและ visual intent",
@@ -154,9 +166,17 @@
         {
           "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptDialogueFallback.test.ts",
           "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "packages/remotion-render/src/hybridInsertQa.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
-      "verification_method": "Vitest and FFmpeg fixtures plus pending live render review"
+      "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
     },
     {
       "applicability": "APPLICABLE",
@@ -326,8 +346,8 @@
       "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L194",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -337,10 +357,18 @@
         {
           "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
           "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+      "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
       "requirement_digest": "1a9987b9dcda9ed1ab9175247850be15848d9a533fd8a1b0c8be2e04f5278c18",
       "requirement_id": "REQ-0330D563FF0F",
       "requirement_text": "7. Planner สามารถเลือกไม่เพิ่ม animation ได้เมื่อไม่ช่วยการเล่าเรื่อง",
@@ -358,9 +386,17 @@
         {
           "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
           "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "packages/remotion-render/src/hybridInsertQa.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
-      "verification_method": "Focused Vitest checks and pending live render review"
+      "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
     },
     {
       "applicability": "APPLICABLE",
@@ -418,8 +454,8 @@
       "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L196",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2481b386fe356db56e2152edc9452041bececee5",
       "final_state": "VALIDATION_PENDING",
       "implementation_evidence": [
         {
@@ -441,10 +477,26 @@
         {
           "path": "packages/remotion-render/src/hybridInsertQa.ts",
           "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "packages/remotion-render/src/hybridInsertQa.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+      "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
       "requirement_digest": "feed294e7366aadb2a25da0ade32783a4f128d64cd3e7ce36198279262fffa56",
       "requirement_id": "REQ-4EC1BAD63562",
       "requirement_text": "9. งานและผล render บันทึก source refs, skill/model refs, shot plan version และ artifact refs เพื่อให้ตรวจย้อนหลังได้",
@@ -462,9 +514,17 @@
         {
           "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptDialogueFallback.test.ts",
           "sha": "6ef3d41ebfddc00467b2032e49ec54a44e83f71e"
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
+        },
+        {
+          "path": "packages/remotion-render/src/hybridInsertQa.ts",
+          "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
-      "verification_method": "Vitest and FFmpeg fixtures plus pending live render review"
+      "verification_method": "Focused Vitest (14/14) and Remotion package build; live provider/render review remains pending."
     },
     {
       "applicability": "APPLICABLE",

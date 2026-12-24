@@ -5628,7 +5628,7 @@
       "decision": "CONTINUE_OPTIONAL",
       "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "priority": "P4",
-      "rationale": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
+      "rationale": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
       "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "spec_id": "332"
     },
