@@ -5628,7 +5628,7 @@
       "decision": "CONTINUE_OPTIONAL",
       "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "priority": "P4",
-      "rationale": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
+      "rationale": "Keep paid live provider/render validation paused; continue with prompt-only video output. Reopen live render validation only after explicit owner opt-in.",
       "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "spec_id": "332"
     },

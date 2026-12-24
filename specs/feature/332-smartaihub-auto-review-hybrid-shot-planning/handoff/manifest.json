@@ -21,15 +21,15 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+    "expected_canonical_sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
     "expected_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a"
   },
   "continuation": {
-    "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
+    "next_action": "Keep paid live provider/render validation paused; continue with prompt-only video output. Reopen live render validation only after explicit owner opt-in.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Live provider validation for mixed insert and mascot render",
-    "waiting_predicate": null
+    "resume_point": "Prompt-only video default deployed; paid live render validation remains optional.",
+    "waiting_predicate": "Owner explicitly opts in to paid live video render validation."
   },
   "continuation_assessment": {
     "confidence": "HIGH",
@@ -51,8 +51,8 @@
         "sha": "2481b386fe356db56e2152edc9452041bececee5"
       }
     ],
-    "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
-    "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open.",
+    "next_action": "Keep paid live provider/render validation paused; continue with prompt-only video output. Reopen live render validation only after explicit owner opt-in.",
+    "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open. Prompt-only video generation is deployed; do not start paid live provider/render validation unless the owner explicitly opts in.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -62,7 +62,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:83ed3eb11398cc12026df40859b8aa90649b1a95cf94ec5d82a12b6a18df6e82",
+    "artifact_digest": "sha256:d1f45b18de7969e8aa8532fba573205b1b149c3c738bb31d44b4d4d971ead8e9",
     "environment": "DEV (legacy-debian-dev; smartaihub.app)",
     "evidence": [
       {
@@ -103,10 +103,36 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:24efab2adce5672b0f419367b5dcbacb3876e710437e43567d1cb06c2432a39d",
+        "deployed_at": "2026-12-24T07:48:54.182177+00:00",
+        "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/handoff/deployment-evidence-2026-12-24-prompt-only-default.md",
+        "public_health": {
+          "status": 200,
+          "tls_valid": true
+        },
+        "receipt_path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-62dfc7c99fda98dff61abd99c03024f589873064-5223d0f0252e-1179.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "62dfc7c99fda98dff61abd99c03024f589873064",
+        "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:d1f45b18de7969e8aa8532fba573205b1b149c3c738bb31d44b4d4d971ead8e9",
+        "deployed_at": "2026-12-24T07:59:05.248383+00:00",
+        "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/handoff/deployment-evidence-2026-12-24-prompt-only-default-final.md",
+        "public_health": {
+          "status": 200,
+          "tls_valid": true
+        },
+        "receipt_path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-8b3aaac1d98b60eb42f644dc50edf475788f67a0-39687a87a024-1180.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": false,
-    "source_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+    "source_sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
     "status": "DEPLOYED_VERIFIED"
   },
   "disposition": {
@@ -121,7 +147,7 @@
     "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 12,
+  "generation": 14,
   "identity": {
     "canonical_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
     "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -140,7 +166,9 @@
   "implementation": {
     "checkpoint_shas": [
       "2481b386fe356db56e2152edc9452041bececee5",
-      "f2f751a6778d8caa3f6ca915f2fb2105cd578707"
+      "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+      "62dfc7c99fda98dff61abd99c03024f589873064",
+      "8b3aaac1d98b60eb42f644dc50edf475788f67a0"
     ],
     "mapping": [],
     "source_paths": [
@@ -164,16 +192,18 @@
       "apps/web/server/services/marketplaceAutoReviewVisualLanguage.ts",
       "apps/web/shared/hyperframes/runtimeApiSchemas.ts",
       "packages/remotion-render/src/hybridInsertQa.ts",
-      "packages/remotion-render/src/renderVideoJob.ts"
+      "packages/remotion-render/src/renderVideoJob.ts",
+      "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator.tsx",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts"
     ],
     "started": true,
     "status": "PARTIAL"
   },
   "integration": {
     "canonical_ref": "origin/main",
-    "canonical_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+    "canonical_sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
     "integrated": true,
-    "integrated_at": "2026-12-24T07:09:33Z"
+    "integrated_at": "2026-12-24T07:55:39Z"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -217,8 +247,8 @@
           "sha": "2481b386fe356db56e2152edc9452041bececee5"
         }
       ],
-      "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
-      "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open.",
+      "next_action": "Keep paid live provider/render validation paused; continue with prompt-only video output. Reopen live render validation only after explicit owner opt-in.",
+      "rationale": "Phase 3 mascot and visual language registry are integrated at 2481b386fe356db56e2152edc9452041bececee5. Focused planner QA and the Remotion package build pass. Live render validation for visual continuity and narration sync remains open. Prompt-only video generation is deployed; do not start paid live provider/render validation unless the owner explicitly opts in.",
       "residual_requirements": []
     },
     "disposition": {
@@ -899,7 +929,7 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-24T07:20:54.527735Z",
+  "updated_at": "2026-12-24T08:01:16.539586Z",
   "verification": {
     "baseline_issues": [
       "MarketplaceAutoReviewSetupPage.test.tsx expects a Compliance panel in the unchanged wrapper while mocking its detail component.",
@@ -942,6 +972,24 @@
         "scope": "pnpm --dir apps/web exec vitest run server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
         "sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
         "time": "2026-12-24T14:19:28+07:00"
+      },
+      {
+        "outcome": "34/34 tests passed; no provider job or video render was started.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "profile": "quick",
+        "resource": "MemAvailable 25,588,968 KiB before and 25,650,700 KiB after; no OOM, exit 137, or SIGKILL.",
+        "scope": "pnpm exec vitest run server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "sha": "62dfc7c99fda98dff61abd99c03024f589873064",
+        "time": "2026-12-24T07:51:04Z"
+      },
+      {
+        "outcome": "34/34 tests passed; no provider job or video render was started.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "profile": "quick",
+        "resource": "MemAvailable 25,556,796 KiB before and 25,541,040 KiB after; no OOM, exit 137, or SIGKILL.",
+        "scope": "pnpm exec vitest run server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
+        "time": "2026-12-24T08:00:25Z"
       }
     ],
     "freshness": "FRESH",
@@ -949,7 +997,7 @@
       "quick",
       "package"
     ],
-    "sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+    "sha": "8b3aaac1d98b60eb42f644dc50edf475788f67a0",
     "status": "PARTIAL",
     "task_regressions": []
   }

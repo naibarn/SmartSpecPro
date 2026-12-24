@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_OPTIONAL` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.
-- Manifest generation: 12
+- Next action: Keep paid live provider/render validation paused; continue with prompt-only video output. Reopen live render validation only after explicit owner opt-in.
+- Manifest generation: 14
 
 ## Source-declared status and relationship claims
 
