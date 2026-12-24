@@ -80,7 +80,7 @@ describe("SPEC-332 staged hybrid overlays", () => {
     expect(layers.slice(0, 3)).toEqual((await render()).layers);
     expect(worker.durationInFrames).toBe(450);
     expect(result.hybridPlan).toMatchObject({
-      version: 1,
+      version: 3,
       revision: 2,
       jobId: "job-1",
       templateHash: worker.remotionTemplateHash,
@@ -98,7 +98,7 @@ describe("SPEC-332 staged hybrid overlays", () => {
     });
     expect(layers[3].type === "svg" && layers[3].markup).not.toContain(oil);
     expect(layers[4]).toMatchObject({ type: "text", content: oil });
-    expect(layers[6].type === "text" && layers[6].content).toBe(
+    expect(layers[7].type === "text" && layers[7].content).toBe(
       "ความจุ 4 ลิตร"
     );
   });
@@ -120,6 +120,54 @@ describe("SPEC-332 staged hybrid overlays", () => {
       ],
     });
     expect(layers).toHaveLength(4);
+  });
+  it("adds a mouthless animated guide on at most two spaced explanatory shots", async () => {
+    const { result, worker, layers } = await render({
+      hybridShotPlanning: true,
+      shots: [
+        { shotId: 1, dialogue: oil, visualIntent: "ชี้ไปทางซ้าย" },
+        { shotId: 2, dialogue: "ความจุ 4 ลิตร" },
+        { shotId: 3, dialogue: oil, visualIntent: "สาธิตจริงและถือสินค้า" },
+        { shotId: 4, dialogue: "ขั้นตอนดูแลอย่างใส่ใจ" },
+      ],
+    });
+    const mascots = layers.filter(layer => layer.id.startsWith("mascot-shot-"));
+    expect(result.hybridPlan).toMatchObject({
+      version: 3,
+      plannerSignals: {
+        mascotEligibleShotIds: [1, 2, 4],
+        mascotSelectedShotIds: [1, 4],
+        mascotSkipped: [{ shotId: 2, reason: "adjacent_mascot" }],
+      },
+    });
+    expect(mascots).toHaveLength(2);
+    expect(mascots[0]).toMatchObject({
+      type: "svg",
+      animation: "pulse",
+      x: 82,
+      y: 36,
+      width: 14,
+      height: 13,
+    });
+    expect(mascots[0].type === "svg" && mascots[0].markup).not.toMatch(
+      /mouth|lip[-_ ]?sync|voice/i
+    );
+    expect(result.hybridPlan?.shots[0]).toMatchObject({
+      mascotPlan: {
+        pose: "point_left",
+        anchor: "middle_right",
+        motion: "gentle_pulse",
+        sourceRef: "visual-language:precision_guide/v1",
+        assetHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      },
+    });
+    expect(result.hybridPlan?.shots[3]).toMatchObject({
+      mascotPlan: {
+        visualLanguage: "warm_guide/v1",
+        pose: "wave",
+      },
+    });
+    expect(worker.remotionTemplate.id).toBe("staged-hybrid-inserts-v2");
   });
   it("gives priority to manual overlays and mandatory disclosure", async () => {
     const { layers } = await render({
@@ -216,7 +264,7 @@ describe("SPEC-332 mixed Explainer inserts", () => {
       shots: mixed,
     });
     expect(result.hybridPlan).toMatchObject({
-      version: 2,
+      version: 3,
       shots: [
         { renderMode: "realistic" },
         { renderMode: "explainer_insert" },
@@ -278,5 +326,36 @@ describe("SPEC-332 mixed Explainer inserts", () => {
     await expect(
       checkHybridOutput({ ...options, durationSec: 10 })
     ).rejects.toThrow("hybrid_duration_mismatch");
+  });
+  it("records mascot visibility and rejects a mascot outside its shot", async () => {
+    const { worker } = await render({
+      hybridShotPlanning: true,
+      shots: [{ shotId: 7, dialogue: oil }],
+    });
+    const options = {
+      template: worker.remotionTemplate,
+      path: "fixture.mp4",
+      durationSec: 5,
+      ffmpeg: async () => ({ code: 0, stderr: "" }),
+      hasAudio: async () => true,
+    };
+    expect(await checkHybridOutput(options)).toMatchObject({
+      mascotQa: {
+        status: "passed",
+        layerCount: 1,
+        frameCount: 134,
+        durationSec: 134 / 30,
+        voiceLayersAdded: 0,
+        lipSyncEnabled: false,
+      },
+    });
+    const invalidTemplate = structuredClone(worker.remotionTemplate);
+    const mascot = invalidTemplate.layers.find(layer =>
+      layer.id.startsWith("mascot-shot-")
+    );
+    if (mascot) mascot.startFrame = invalidTemplate.durationInFrames;
+    await expect(
+      checkHybridOutput({ ...options, template: invalidTemplate })
+    ).rejects.toThrow("hybrid_mascot_timing_invalid");
   });
 });

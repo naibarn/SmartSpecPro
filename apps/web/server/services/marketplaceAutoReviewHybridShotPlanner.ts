@@ -1,8 +1,15 @@
+import { createHash } from "crypto";
 import type {
   RemotionLayer,
   RemotionTemplateConfig,
 } from "../../shared/remotion/layerTemplateSchemas";
 import type { StagedRemotionRenderShotInput } from "./marketplaceAutoReviewStagedRemotionRender";
+import {
+  AUTO_REVIEW_MASCOT_VISUAL_LANGUAGE_VERSION,
+  buildAutoReviewMascotSvg,
+  resolveAutoReviewMascotPlacement,
+  resolveAutoReviewMascotVisualLanguage,
+} from "./marketplaceAutoReviewVisualLanguage";
 
 // Only fixed artwork goes into SVG. Approved speech stays in the text component.
 const flow =
@@ -10,7 +17,7 @@ const flow =
 const feature =
   /คุณสมบัติ|ส่วนประกอบ|ประกอบด้วย|ทำจาก|ความจุ|ขั้นตอน|\b(capacity|contains|made of|step)\b/i;
 const keepClear =
-  /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|close[- ]?up|facial|reaction|top of (the )?frame/i;
+  /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|ถือสินค้า|สาธิตจริง|ทดลองใช้|product close[- ]?up|close[- ]?up|facial|reaction|hands[- ]?on|presenter holds|top of (the )?frame/i;
 const art = {
   diagram:
     '<path d="M45 60H195M90 44L106 60 90 76M143 44L159 60 143 76" stroke="#59e3cf" stroke-width="7" fill="none"/><circle cx="45" cy="60" r="12" fill="#59e3cf"/><circle cx="195" cy="60" r="12" fill="#59e3cf"/>',
@@ -28,6 +35,11 @@ export function planHybridShots(input: {
 }) {
   const { template, revision } = input;
   const layers: RemotionLayer[] = [];
+  let mascotCount = 0;
+  let lastMascotSequenceIndex = -2;
+  const mascotEligibleShotIds: number[] = [];
+  const mascotSelectedShotIds: number[] = [];
+  const mascotSkipped: Array<{ shotId: number; reason: string }> = [];
   const shots = input.shots.map((shot, index) => {
     // The staged builder emits exactly one primary layer per assembly entry first.
     const clip = template.layers[index];
@@ -48,6 +60,15 @@ export function planHybridShots(input: {
           : feature.test(label)
             ? "callout"
             : null;
+    const mascotEligible = Boolean(
+      kind &&
+        clip.type === "video" &&
+        !shot.insert &&
+        (shot.dialogueTurns?.length ?? 0) <= 1 &&
+        !keepClear.test(`${intent} ${label}`) &&
+        !input.occupied.has(shot.shotId)
+    );
+    if (mascotEligible) mascotEligibleShotIds.push(shot.shotId);
     const length = Array.from(label).length;
     let reason: string | null = null;
     if (clip.type !== "video") reason = "still_fallback";
@@ -137,10 +158,71 @@ export function planHybridShots(input: {
         color: "#ffffff",
       }
     );
+    const canAddMascot =
+      mascotEligible &&
+      mascotCount < 2 &&
+      index - lastMascotSequenceIndex > 1 &&
+      template.layers.length + layers.length < input.layerLimit;
+    let mascotPlan: Record<string, unknown> | null = null;
+    if (canAddMascot) {
+      const visualLanguage = resolveAutoReviewMascotVisualLanguage(
+        `${shot.storyBeat ?? ""} ${intent} ${label}`
+      );
+      const placement = resolveAutoReviewMascotPlacement(
+        `${intent} ${label}`
+      );
+      const mascotLayerId = `mascot-shot-${shot.shotId}`;
+      const mascotSvg = buildAutoReviewMascotSvg({
+        language: visualLanguage,
+        pose: placement.pose,
+      });
+      const mascotAssetHash = createHash("sha256")
+        .update(mascotSvg)
+        .digest("hex");
+      layers.push({
+        id: mascotLayerId,
+        type: "svg",
+        startFrame: clip.startFrame + inset,
+        durationFrames: clip.durationFrames - inset * 2,
+        x: placement.x,
+        y: placement.y,
+        width: placement.width,
+        height: placement.height,
+        opacity: 0.96,
+        rotationDeg: 0,
+        zIndex: 9,
+        animation: "pulse",
+        markup: mascotSvg,
+      });
+      mascotPlan = {
+        layerId: mascotLayerId,
+        visualLanguage: `${visualLanguage.id}/v${visualLanguage.version}`,
+        pose: placement.pose,
+        anchor: placement.anchor,
+        motion: "gentle_pulse",
+        sourceRef: `visual-language:${visualLanguage.id}/v${visualLanguage.version}`,
+        assetHash: mascotAssetHash,
+        exclusions: ["voice", "lip_sync", "face", "product", "captions"],
+      };
+      mascotCount += 1;
+      lastMascotSequenceIndex = index;
+      mascotSelectedShotIds.push(shot.shotId);
+    } else if (mascotEligible) {
+      mascotSkipped.push({
+        shotId: shot.shotId,
+        reason:
+          mascotCount >= 2
+            ? "mascot_limit"
+            : index - lastMascotSequenceIndex <= 1
+              ? "adjacent_mascot"
+              : "layer_budget",
+      });
+    }
     return {
       ...common,
       renderMode: "animation_overlay" as const,
       reason: kind === "diagram" ? "explain_flow" : "highlight_feature",
+      ...(mascotPlan ? { mascotPlan } : {}),
       overlayPlan: {
         ...box,
         kind,
@@ -155,9 +237,14 @@ export function planHybridShots(input: {
   return {
     layers,
     plan: {
-      version: input.shots.some(shot => shot.insert) ? 2 : 1,
+      version: mascotCount > 0 ? 3 : input.shots.some(shot => shot.insert) ? 2 : 1,
       revision,
       fps: template.fps,
+      plannerSignals: {
+        mascotEligibleShotIds,
+        mascotSelectedShotIds,
+        mascotSkipped,
+      },
       shots,
     },
   };

@@ -12,6 +12,41 @@ export async function checkHybridOutput(input: {
 }) {
   const { template, durationSec, path } = input;
   if (template.id !== "staged-hybrid-inserts-v2") return;
+  const mascotLayers = template.layers.filter(
+    layer => layer.id.startsWith("mascot-shot-")
+  );
+  const mascotFrameCount = mascotLayers.reduce(
+    (total, layer) => total + layer.durationFrames,
+    0
+  );
+  for (const layer of mascotLayers) {
+    const valid =
+      layer.type === "svg" &&
+      layer.animation === "pulse" &&
+      layer.x >= 0 &&
+      layer.y >= 0 &&
+      layer.width <= 16 &&
+      layer.height <= 16 &&
+      layer.x + layer.width <= 100 &&
+      layer.y + layer.height <= 100 &&
+      !/mouth|lip[-_ ]?sync|voice|audio/i.test(layer.markup);
+    if (!valid) throw new Error("hybrid_mascot_layout_invalid");
+    const footage = template.layers.find(
+      candidate =>
+        candidate.type === "video" &&
+        layer.startFrame >= candidate.startFrame &&
+        layer.startFrame + layer.durationFrames <=
+          candidate.startFrame + candidate.durationFrames
+    );
+    if (
+      !footage ||
+      layer.startFrame < footage.startFrame ||
+      layer.startFrame + layer.durationFrames >
+        footage.startFrame + footage.durationFrames
+    ) {
+      throw new Error("hybrid_mascot_timing_invalid");
+    }
+  }
   const expected = input.keptDurationSec ?? template.durationInFrames / template.fps;
   const tolerance = Math.max(0.15, 2 / template.fps);
   if (
@@ -54,5 +89,18 @@ export async function checkHybridOutput(input: {
     /lavfi\.freezedetect\.freeze_start/.test(stderr)
   )
     throw new Error("hybrid_frozen_frames");
-  return { status: "passed", durationSec, expectedDurationSec: expected, expectsSpeech };
+  return {
+    status: "passed",
+    durationSec,
+    expectedDurationSec: expected,
+    expectsSpeech,
+    mascotQa: {
+      status: "passed",
+      layerCount: mascotLayers.length,
+      frameCount: mascotFrameCount,
+      durationSec: mascotFrameCount / template.fps,
+      voiceLayersAdded: 0,
+      lipSyncEnabled: false,
+    },
+  };
 }

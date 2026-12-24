@@ -1146,6 +1146,10 @@ export async function submitStagedRemotionFinalRender(
           : (input.productVideoOverlays ?? []).map(item => item.shotId)),
       })
     : null;
+  const hasMascot = Boolean(
+    hybrid?.plan.shots.some(shot => "mascotPlan" in shot && shot.mascotPlan)
+  );
+  if (hasMascot && !mixed) template.id = "staged-hybrid-inserts-v2";
   if (hybrid && (mixed || hybrid.layers.length)) {
     template.layers = RemotionTemplateConfigSchema.parse({
       ...template, layers: [...template.layers, ...hybrid.layers],
