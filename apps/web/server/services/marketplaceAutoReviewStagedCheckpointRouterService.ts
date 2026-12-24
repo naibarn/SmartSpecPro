@@ -2199,6 +2199,7 @@ export async function getStagedAutoReviewCheckpointState(
     reviewTone,
     storytellingStructure,
     visualStyle,
+    hybridShotPlanning: base.hybridShotPlanning === true,
     planningArchitecture: metadata.planningArchitecture,
     planningArchitectureVersion: metadata.planningArchitectureVersion,
     humanApprovalPolicy: metadata.humanApprovalPolicy,

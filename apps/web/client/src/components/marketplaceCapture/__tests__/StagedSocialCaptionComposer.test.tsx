@@ -256,6 +256,25 @@ describe("StagedSocialCaptionComposer social post images", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows whether storytelling animation was enabled", () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-animation"
+        state={stateFixture({
+          storyPlan: { contentMode: "tips_knowledge_commerce" },
+          hybridShotPlanning: true,
+        }) as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByText((_content, element) =>
+        element?.textContent === "เพิ่มแอนิเมชันช่วยเล่าเรื่อง: เปิดใช้"
+      )
+    ).toBeInTheDocument();
+  });
+
   it("uses a supported ratio for a model that cannot create the saved square ratio", async () => {
     mocks.userPreferences = {
       marketplaceAutoReviewSocialPostAspectRatio: "1:1",

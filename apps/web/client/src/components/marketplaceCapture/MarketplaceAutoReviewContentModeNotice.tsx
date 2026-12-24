@@ -87,6 +87,7 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
   tone?: string | null;
   storytellingStructure?: string | null;
   visualStyle?: string | null;
+  hybridShotPlanning?: boolean;
   shotCount?: number | null;
   storyPlan?: {
     title?: string | null;
@@ -193,6 +194,12 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
         {props.visualStyle !== undefined ? (
           <Text type="supporting" color="primary">
             <strong>แนวภาพและเอฟเฟกต์ที่เลือก:</strong> {visualStyleLabel}
+          </Text>
+        ) : null}
+        {props.hybridShotPlanning !== undefined ? (
+          <Text type="supporting" color="primary">
+            <strong>เพิ่มแอนิเมชันช่วยเล่าเรื่อง:</strong>{" "}
+            {props.hybridShotPlanning ? "เปิดใช้" : "ไม่ได้เปิดใช้"}
           </Text>
         ) : null}
         {props.tone !== undefined ? (

@@ -208,6 +208,7 @@ export type StagedReviewState = {
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   visualStyle?: string | null;
+  hybridShotPlanning?: boolean;
   stateDigest: string;
   planRevision: number;
   planReview: { status: string; redraftCount?: number };
@@ -4150,6 +4151,13 @@ export function StagedCheckpointReviewPanel(props: {
                         ? "ภาพซ้อนในช็อต " + props.state.finalRender.hybridOverlayShots.join(", ")
                         : null,
                     ].filter(Boolean).join(" · ") || "ใช้ภาพรีวิวเดิมทุกช็อต"}
+                  </p>
+                ) : null}
+                {props.state?.finalRender && !props.state.finalRender.hybridOverlayShots ? (
+                  <p aria-label="สรุปแอนิเมชัน">
+                    {props.state.hybridShotPlanning
+                      ? "เปิดตัวเลือกแอนิเมชันไว้ แต่ยังไม่มีช็อตที่ระบบแทรกภาพอธิบายหรือภาพซ้อน"
+                      : "ไม่ได้เปิดใช้แอนิเมชันช่วยเล่าเรื่อง"}
                   </p>
                 ) : null}
                 {finalVideoUrl ? (
