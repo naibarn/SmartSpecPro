@@ -68,7 +68,17 @@ type MarketplaceSocialImageUsageRequest = Pick<
 >;
 
 export type MarketplaceSocialImageVariant =
-  "caption_source" | "character_reference" | "product_reference";
+  | "caption_source" | "character_reference" | "product_reference"
+  | "carousel_1" | "carousel_2" | "carousel_3"
+  | "carousel_4" | "carousel_5" | "carousel_6";
+
+export function marketplaceSocialImageBaseVariant(
+  variant: MarketplaceSocialImageVariant
+): "caption_source" | "character_reference" | "product_reference" {
+  if (!variant.startsWith("carousel_")) return variant;
+  const slide = Number(variant.slice("carousel_".length));
+  return (["caption_source", "character_reference", "product_reference"] as const)[(slide - 1) % 3] ?? "caption_source";
+}
 export type MarketplaceSocialImageReferenceRole =
   "caption_context" | "character_reference" | "product_reference";
 
@@ -79,6 +89,7 @@ export type GenerateMarketplaceSocialImagePromptInput = {
   runId: string;
   requestIdempotencyKey: string;
   variant: MarketplaceSocialImageVariant;
+  carouselTotal?: number;
   language: "th" | "en";
   caption: string;
   product: {
@@ -392,6 +403,10 @@ export async function generateMarketplaceSocialImagePrompt(
   if (images.length === 0) {
     throw new Error("MARKETPLACE_SOCIAL_IMAGE_REFERENCE_REQUIRED");
   }
+  const baseVariant = marketplaceSocialImageBaseVariant(input.variant);
+  const carouselDirections = input.variant.startsWith("carousel_")
+    ? `Carousel slide ${input.variant.slice("carousel_".length)} of ${input.carouselTotal ?? 6}: use a clearly different camera angle, crop, scene moment, and visual hierarchy from the other slides. Treat the approved copy as source material; use only the supplied headline, supporting line, and selected verified points. Reuse an approved phrase only when it improves continuity, and never invent claims.`
+    : "";
   const compositionDirection = input.transparentOverlay
     ? {
         caption_source:
@@ -400,7 +415,7 @@ export async function generateMarketplaceSocialImagePrompt(
           "Make a compact lower-third product-ad graphic led by the exact physical product, with concise generic benefit copy and a small decorative accent.",
         product_reference:
           "Make a compact lower-third product-ad graphic led by the exact physical product and one concise generic callout based on verified facts.",
-      }[input.variant]
+      }[baseVariant]
     : {
         caption_source:
           "Story-led: show a believable everyday moment related to the caption-source image, with the product naturally present and open space for copy.",
@@ -408,12 +423,13 @@ export async function generateMarketplaceSocialImagePrompt(
           "Character-led: show the referenced person naturally interacting with the product in a distinct lifestyle scene, with open space for copy.",
         product_reference:
           "Product-led: make the referenced product the clear visual focus in a scene suited to its use, using a different view from the other variants and leaving natural space for copy.",
-      }[input.variant];
+      }[baseVariant];
   const userPromptText = JSON.stringify({
     language: input.language,
     platform: input.transparentOverlay ? "Facebook, Instagram, TikTok" : "Facebook",
     variant: input.variant,
     compositionDirection,
+    carouselDirections,
     caption: input.caption.trim().slice(0, 2000),
     product: {
       name: input.product.productName.trim().slice(0, 240),

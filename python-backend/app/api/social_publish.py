@@ -327,6 +327,42 @@ async def publish_page_photo(
             raise HTTPException(status_code=502, detail="Meta photo publication could not be confirmed; check the Page before retry") from exc
 
 
+@router.post("/photos/carousel-publish")
+async def publish_page_photo_carousel(
+    request: Request,
+    x_meta_access_token: str = Header(..., min_length=1, max_length=8192),
+    x_meta_page_id: str = Header(..., pattern=r"^\d+$", max_length=255),
+    _auth: None = Depends(_verify_internal_token),
+) -> dict[str, Any]:
+    try:
+        form = await request.form()
+        caption = form.get("caption")
+        uploads = form.getlist("photos")
+        if not isinstance(caption, str) or len(caption) > 2000 or not 2 <= len(uploads) <= 10:
+            raise HTTPException(status_code=400, detail="Invalid Facebook carousel")
+        photos: list[tuple[str, bytes, str]] = []
+        total_size = 0
+        for upload in uploads:
+            if not hasattr(upload, "read") or not isinstance(getattr(upload, "filename", None), str):
+                raise HTTPException(status_code=400, detail="Invalid Facebook carousel photo")
+            content_type = str(getattr(upload, "content_type", ""))
+            if content_type not in PHOTO_CONTENT_TYPES:
+                raise HTTPException(status_code=415, detail="Unsupported photo content type")
+            content = await upload.read(PHOTO_MAX_UPLOAD_BYTES + 1)
+            total_size += len(content)
+            if not content or len(content) > PHOTO_MAX_UPLOAD_BYTES or total_size > 60 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Facebook carousel upload exceeds its size limit")
+            photos.append((upload.filename, content, content_type))
+        async with MetaGraphClient(x_meta_access_token, page_id=x_meta_page_id) as client:
+            return await client.publish_page_photo_carousel(message=caption, photos=photos)
+    except HTTPException:
+        raise
+    except (TokenExpiredError, PermissionDeniedError) as exc:
+        raise _raise_reels_meta_error(exc, "Meta carousel publication could not be confirmed; check the Page before retry") from exc
+    except (MetaApiError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Meta carousel publication could not be confirmed; check the Page before retry") from exc
+
+
 @router.post("/photos/status")
 async def get_page_photo_status(request: PhotoStatus, _auth: None = Depends(_verify_internal_token)) -> dict[str, Any]:
     async with MetaGraphClient(request.access_token, page_id=request.page_id) as client:

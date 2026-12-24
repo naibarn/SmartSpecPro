@@ -106,7 +106,7 @@ vi.mock("@astryxdesign/core/Collapsible", async () => {
     return <section><button aria-expanded={open} onClick={() => setOpen(!open)}>{trigger}</button>{open ? children : null}</section>;
   } };
 });
-vi.mock("@astryxdesign/core/CheckboxInput", () => ({ CheckboxInput: ({ label, value, onChange }: any) => <label><input type="checkbox" checked={value} onChange={event => onChange(event.target.checked)} />{label}</label> }));
+vi.mock("@astryxdesign/core/CheckboxInput", () => ({ CheckboxInput: ({ label, value, onChange, isDisabled }: any) => <label><input type="checkbox" checked={value} disabled={isDisabled} onChange={event => onChange(event.target.checked)} />{label}</label> }));
 vi.mock("@astryxdesign/core/DateTimeInput", () => ({ DateTimeInput: ({ label, value, min, onChange }: any) => <label>{label}<input type="datetime-local" value={value ?? ""} min={min} onChange={event => onChange(event.target.value)} /></label> }));
 vi.mock("@astryxdesign/core/Heading", () => ({ Heading: ({ children }: any) => <h3>{children}</h3> }));
 vi.mock("@astryxdesign/core/HStack", () => ({ HStack: ({ children }: any) => <section>{children}</section> }));
@@ -420,7 +420,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
     expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Photo one story");
     expect(screen.getByLabelText("Hashtag สำหรับภาพนี้")).toHaveValue("#photo_one");
-    fireEvent.click(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "ภาพอ้างอิงสินค้า" }));
     expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Photo three story");
     fireEvent.change(screen.getByLabelText("Caption สำหรับภาพนี้"), { target: { value: "Edited photo three story" } });
     fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
@@ -770,17 +770,39 @@ describe("FacebookReelsPublishCard", () => {
     expect(screen.getByRole("img", { name: "Character image" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Caption image" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Product image" })).toBeInTheDocument();
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" }));
+    expect(screen.getAllByRole("checkbox", { name: /ภาพ/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole("checkbox", { name: "ภาพอ้างอิงสินค้า" }));
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     const publish = screen.getByRole("button", { name: "เผยแพร่ Photo Post" });
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
     expect(mocks.photoMutate).toHaveBeenCalledWith({
       runId: "run-1", pageId: 12,
-      snapshot: { variant: "product_reference", caption: "Product photo story", hashtags: ["#กระเป๋า"], affiliateMode: "first_comment", commercialDisclosure: "" },
+      snapshot: { variant: "product_reference", variants: ["product_reference"], caption: "Product photo story", hashtags: ["#กระเป๋า"], affiliateMode: "first_comment", commercialDisclosure: "" },
     });
-    expect(screen.getAllByRole("radio").filter((radio: HTMLElement) => (radio as HTMLInputElement).checked)).toHaveLength(1);
+    expect(screen.getAllByRole("checkbox", { name: /ภาพ/ }).filter((checkbox: HTMLElement) => (checkbox as HTMLInputElement).checked)).toHaveLength(1);
+  });
+
+  it("publishes four selected carousel images together in one Photo Post request", () => {
+    mocks.photoReadiness.imageVariants.push(
+      { variant: "carousel_1", status: "completed", imageUrl: "/slide-1.png", sourceLabel: "Slide 1" },
+      { variant: "carousel_2", status: "completed", imageUrl: "/slide-2.png", sourceLabel: "Slide 2" },
+      { variant: "carousel_3", status: "completed", imageUrl: "/slide-3.png", sourceLabel: "Slide 3" },
+      { variant: "carousel_4", status: "completed", imageUrl: "/slide-4.png", sourceLabel: "Slide 4" },
+    );
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    for (const label of ["ภาพชุดที่ 1", "ภาพชุดที่ 2", "ภาพชุดที่ 3", "ภาพชุดที่ 4"]) {
+      fireEvent.click(screen.getByRole("checkbox", { name: label }));
+    }
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({
+        variant: "carousel_1",
+        variants: ["carousel_1", "carousel_2", "carousel_3", "carousel_4"],
+      }),
+    }));
   });
 
   it("prevents selecting a previously published image while allowing a different generated image", () => {
@@ -799,12 +821,12 @@ describe("FacebookReelsPublishCard", () => {
     }} />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
 
-    const previouslyPublished = screen.getByRole("radio", { name: "ภาพจาก Caption" });
+    const previouslyPublished = screen.getByRole("checkbox", { name: "ภาพจาก Caption" });
     expect(previouslyPublished).toBeDisabled();
-    expect(screen.getByRole("radio", { name: "ภาพอ้างอิงตัวละคร" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "ภาพอ้างอิงตัวละคร" })).toBeChecked();
     const publish = screen.getByRole("button", { name: "เผยแพร่ Photo Post" });
     expect(publish).toBeEnabled();
-    fireEvent.click(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "ภาพอ้างอิงสินค้า" }));
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
     expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
@@ -818,7 +840,7 @@ describe("FacebookReelsPublishCard", () => {
   it("keeps the selected image while collapsing the panel and switching formats", () => {
     render(<FacebookReelsPublishCard runId="run-1" />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
-    fireEvent.click(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "ภาพอ้างอิงสินค้า" }));
     const disclosure = screen.getByRole("button", { name: "เผยแพร่บน Facebook · Marketplace Auto Review" });
     fireEvent.click(disclosure);
     expect(screen.queryByLabelText("Caption สำหรับ Photo Post")).not.toBeInTheDocument();
@@ -826,7 +848,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Facebook Reel" }));
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
     expect(screen.queryByLabelText("Caption สำหรับ Photo Post")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "ภาพอ้างอิงสินค้า" })).toBeChecked();
   });
 
   it("publishes Photo Post without an affiliate link when the user selects that option", () => {

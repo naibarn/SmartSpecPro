@@ -24,6 +24,7 @@ import {
   type MarketplaceSocialImageReferenceRole,
   type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
+  marketplaceSocialImageBaseVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
   mediaGenerationService,
@@ -98,6 +99,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
   aspectRatio: MarketplaceSocialPostAspectRatio;
   transparentOverlay?: boolean;
   variant: MarketplaceSocialImageVariant;
+  carouselTotal?: number;
   language: "th" | "en";
   caption: string;
   product: {
@@ -213,7 +215,8 @@ function buildFallbackSocialImagePrompt(
   input: GenerateMarketplaceSocialPostImageInput,
   creditsUsed: number,
 ): MarketplaceSocialImagePromptResult {
-  const direction = SOCIAL_IMAGE_PORTFOLIO_DIRECTIONS[input.variant];
+  const baseVariant = marketplaceSocialImageBaseVariant(input.variant);
+  const direction = SOCIAL_IMAGE_PORTFOLIO_DIRECTIONS[baseVariant];
   const references = input.sources.map((source, index) => ({
     index: index + 1,
     roles: source.roles,
@@ -233,7 +236,10 @@ function buildFallbackSocialImagePrompt(
   const characterInstruction = characterIndexes
     ? "Include every referenced character exactly once in the same scene, preserving their identity and apparent age."
     : "Do not invent a specific character identity.";
-  const composition = input.language === "th" ? direction.th : direction.en;
+  const carouselDirection = input.variant.startsWith("carousel_")
+    ? `Carousel slide ${input.variant.slice("carousel_".length)} of ${input.carouselTotal ?? 6}. Use a different camera angle, crop, scene moment, and visual hierarchy from the other slides while preserving the exact product and campaign identity.`
+    : "";
+  const composition = `${input.language === "th" ? direction.th : direction.en} ${carouselDirection}`;
   const imagePrompt = input.transparentOverlay
     ? `Create one ${input.aspectRatio} transparent social commerce video overlay. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} as the only source for the exact product and packaging. ${direction.label}: ${direction.videoOverlay.en} Show an isolated product cutout with the exact generic copy "${direction.videoOverlay.headline[input.language]} — ${direction.videoOverlay.support[input.language]}". Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No people, room, scenery, surface, background, panel, banner, or unsupported product claim.`
     : `Create one polished ${input.aspectRatio} portrait Facebook advertising photograph. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} for the product${characterIndexes ? ` and character reference image${characterIndexes} for the people` : ""}${storyIndexes ? `; use caption-context image${storyIndexes} as scene context` : ""}. ${direction.label}: ${composition} ${characterInstruction} Show the product naturally in a campaign scene with a clear focal point and a composition distinct from the other variants. Let the image model choose the art direction; do not invent product claims, prices, promotions, or guarantees.`;
@@ -467,6 +473,7 @@ function firstDescriptionFacts(
 export function buildMarketplaceSocialPostAdCopy(
   input: BuildMarketplaceSocialPostAdCopyInput
 ): MarketplaceSocialPostAdCopy {
+  const variant = marketplaceSocialImageBaseVariant(input.variant);
   const facts = collectProductFacts(input.product.specs, input);
   const descriptionFacts = firstDescriptionFacts(input).filter(
     item => !facts.some(fact => fact.text === item.text)
@@ -475,9 +482,9 @@ export function buildMarketplaceSocialPostAdCopy(
   const factFor = (...kinds: MarketplaceSocialPostFactKind[]) =>
     allFacts.find(fact => kinds.includes(fact.kind));
   const chosen =
-    input.variant === "caption_source"
+    variant === "caption_source"
       ? factFor("use", "suitability", "detail", "ingredient", "benefit")
-      : input.variant === "character_reference"
+      : variant === "character_reference"
         ? factFor("benefit", "ingredient", "suitability", "detail", "use")
         : factFor("use", "detail", "ingredient", "suitability", "benefit");
   const additionalFacts = allFacts.filter(fact => fact !== chosen);
@@ -488,22 +495,22 @@ export function buildMarketplaceSocialPostAdCopy(
   const language = input.language;
   const headline = chosen
     ? truncateCopy(chosen.text, 28, language)
-    : input.variant === "caption_source"
+    : variant === "caption_source"
       ? language === "th" ? "เลือกให้ตรงกับการใช้งาน" : "Choose for your needs"
-      : input.variant === "character_reference"
+      : variant === "character_reference"
         ? language === "th" ? "รายละเอียดที่ควรดู" : "Details worth a look"
         : language === "th" ? "มองรายละเอียดก่อนเลือก" : "A closer look before choosing";
   const supporting = supportingFact
     ? truncateCopy(supportingFact.text, 70, language)
     : language === "th"
-      ? input.variant === "caption_source"
+      ? variant === "caption_source"
         ? "ดูข้อมูลสินค้าในบริบทการใช้งาน"
-        : input.variant === "character_reference"
+        : variant === "character_reference"
           ? "พิจารณาจากรายละเอียดสินค้าที่มี"
           : "ตรวจข้อมูลสินค้าให้ตรงกับความต้องการ"
-      : input.variant === "caption_source"
+      : variant === "caption_source"
         ? "See the product in an everyday context"
-        : input.variant === "character_reference"
+        : variant === "character_reference"
           ? "Consider the product details provided"
           : "Compare the product details with your needs";
   const formattedPoints = points.map(fact => formatProductFact(fact, language));
@@ -939,6 +946,7 @@ export async function generateMarketplaceSocialPostImage(
         runId: input.runId,
         batchId: input.batchId,
         variant: input.variant,
+        carouselTotal: input.carouselTotal,
         modelId: model.modelId,
         aspectRatio: model.aspectRatio,
         type: "reservation",
@@ -970,6 +978,7 @@ export async function generateMarketplaceSocialPostImage(
         runId: input.runId,
         requestIdempotencyKey: input.requestIdempotencyKey,
         variant: input.variant,
+        carouselTotal: input.carouselTotal,
         language: input.language,
         caption: input.caption,
         product: input.product,

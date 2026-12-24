@@ -40,7 +40,8 @@ const photoPostPublishProcedure = tenantPhotoPostProcedure.use(async ({ ctx, nex
 });
 
 const publishSnapshotSchema = z.object({
-  variant: z.enum(["caption_source", "character_reference", "product_reference"]),
+  variant: z.enum(["caption_source", "character_reference", "product_reference", "carousel_1", "carousel_2", "carousel_3", "carousel_4", "carousel_5", "carousel_6"]),
+  variants: z.array(z.enum(["caption_source", "character_reference", "product_reference", "carousel_1", "carousel_2", "carousel_3", "carousel_4", "carousel_5", "carousel_6"])).min(1).max(10).optional(),
   caption: z.string().trim().max(2000),
   hashtags: z.array(z.string().trim().regex(AUTO_REVIEW_PUBLISH_HASHTAG)).max(AUTO_REVIEW_PUBLISH_MAX_HASHTAGS),
   affiliateMode: z.enum(["description", "first_comment", "manual_native", "none"]),
@@ -178,6 +179,7 @@ export const marketplaceAutoReviewPhotoPostsRouter = router({
           status,
           scheduledAt: row.scheduledAt,
           selectedVariant: metadata.selectedPhotoVariant ?? null,
+          selectedVariants: Array.isArray(metadata.selectedPhotoVariants) ? metadata.selectedPhotoVariants : [],
           affiliateLinkStatus: metadata.affiliateLinkStatus ?? "unknown",
           affiliateCommentStatus: metadata.affiliateCommentStatus ?? null,
           commercialDisclosureStatus: metadata.commercialDisclosureStatus ?? "unknown",

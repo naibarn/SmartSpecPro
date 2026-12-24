@@ -3,6 +3,42 @@ import { fetchWithResilience } from "../_core/fetchWithResilience";
 
 const PHOTO_API = "/api/internal/social/photos";
 const PHOTO_TIMEOUT_MS = 90_000;
+const PHOTO_CAROUSEL_TIMEOUT_MS = 8 * 60_000;
+
+export async function publishFacebookPagePhotoCarousel(input: {
+  pageId: string;
+  accessToken: string;
+  caption: string;
+  photos: Array<{ filename: string; body: Uint8Array; contentType: "image/png" }>;
+}): Promise<Record<string, unknown>> {
+  if (!/^\d+$/.test(input.pageId) || input.photos.length < 2 || input.photos.length > 10 || input.photos.some(photo => photo.body.byteLength <= 0 || photo.body.byteLength > 10 * 1024 * 1024)) {
+    throw new Error("FACEBOOK_PHOTO_UPLOAD_RANGE_INVALID");
+  }
+  const runtime = await getAppRuntimeConfig();
+  const internalToken = await getPreferredInternalToken();
+  const form = new FormData();
+  form.set("caption", input.caption);
+  for (const photo of input.photos) {
+    form.append("photos", new Blob([photo.body as BlobPart], { type: photo.contentType }), photo.filename);
+  }
+  const response = await fetchWithResilience(
+    `${runtime.pythonBackendUrl}${PHOTO_API}/carousel-publish`,
+    {
+      method: "POST",
+      headers: {
+        "x-meta-access-token": input.accessToken,
+        "x-meta-page-id": input.pageId,
+        ...(internalToken ? { "x-internal-token": internalToken } : {}),
+      },
+      body: form,
+      redirect: "error",
+      timeoutMs: PHOTO_TIMEOUT_MS,
+      retryPolicy: "off",
+      label: "social:facebook-photo-carousel:publish",
+    },
+  );
+  return decodeResponse(response);
+}
 
 async function decodeResponse(response: Response): Promise<Record<string, unknown>> {
   const body = await response.json().catch(() => ({}));
@@ -47,7 +83,7 @@ export async function publishFacebookPagePhoto(input: {
       },
       body: input.body as BodyInit,
       redirect: "error",
-      timeoutMs: PHOTO_TIMEOUT_MS,
+      timeoutMs: PHOTO_CAROUSEL_TIMEOUT_MS,
       retryPolicy: "off",
       label: "social:facebook-photo:publish",
     },

@@ -345,6 +345,65 @@ class MetaGraphClient(SocialProviderClient):
             raise MetaApiError("Meta did not return a photo publication ID")
         return payload
 
+    async def publish_page_photo_carousel(
+        self, *, message: str, photos: list[tuple[str, bytes, str]],
+    ) -> dict[str, Any]:
+        """Publish a single Page feed story with two to ten uploaded photos."""
+        if not self.page_id or not self.page_id.isascii() or not self.page_id.isdigit():
+            raise ValueError("Invalid Meta Page ID")
+        if not isinstance(message, str) or len(message) > 2000:
+            raise ValueError("Invalid Facebook Page photo caption")
+        if not 2 <= len(photos) <= 10:
+            raise ValueError("Facebook Page carousels require two to ten photos")
+        base_url = f"https://graph.facebook.com/{PHOTO_GRAPH_API_VERSION}"
+        photo_ids: list[str] = []
+        for filename, content, content_type in photos:
+            if content_type not in PHOTO_CONTENT_TYPES or not isinstance(content, bytes) or not 0 < len(content) <= PHOTO_MAX_BYTES:
+                raise ValueError("Invalid Facebook Page photo")
+            signature, extension = PHOTO_CONTENT_TYPES[content_type]
+            if not content.startswith(signature) or not filename or any(char in filename for char in "\\/\r\n"):
+                raise ValueError("Invalid Facebook Page photo content")
+            try:
+                response = await self._get_client().request(
+                    "POST", f"{base_url}/{self.page_id}/photos",
+                    data={"access_token": self.access_token, "published": "false"},
+                    files={"source": (f"marketplace-review{extension}", content, content_type)},
+                    follow_redirects=False,
+                )
+            except httpx.RequestError as exc:
+                raise MetaApiError(f"Meta carousel upload outcome is uncertain: {exc.__class__.__name__}") from exc
+            if response.status_code >= 300:
+                raise self._parse_error(response)
+            try:
+                payload = response.json()
+            except Exception as exc:
+                raise MetaApiError("Meta returned an invalid photo upload receipt") from exc
+            photo_id = payload.get("id") if isinstance(payload, dict) else None
+            if not isinstance(photo_id, str) or not photo_id.isascii() or not photo_id.isdigit():
+                raise MetaApiError("Meta did not return a valid Page photo ID")
+            photo_ids.append(photo_id)
+
+        post_data: dict[str, str] = {"message": message}
+        for index, photo_id in enumerate(photo_ids):
+            post_data[f"attached_media[{index}]"] = json.dumps({"media_fbid": photo_id})
+        try:
+            response = await self._get_client().request(
+                "POST", f"{base_url}/{self.page_id}/feed",
+                data={"access_token": self.access_token, **post_data},
+                follow_redirects=False,
+            )
+        except httpx.RequestError as exc:
+            raise MetaApiError(f"Meta carousel publish outcome is uncertain: {exc.__class__.__name__}") from exc
+        if response.status_code >= 300:
+            raise self._parse_error(response)
+        try:
+            payload = response.json()
+        except Exception as exc:
+            raise MetaApiError("Meta returned an invalid carousel publication receipt") from exc
+        if not isinstance(payload, dict) or not isinstance(payload.get("id"), str):
+            raise MetaApiError("Meta did not return a valid carousel publication ID")
+        return {**payload, "photo_ids": photo_ids}
+
     async def get_page_photo_status(self, photo_id: str) -> dict[str, Any]:
         """Read a saved photo receipt and its published Page story identifier."""
         if not isinstance(photo_id, str) or not photo_id.isascii() or not photo_id.isdigit():

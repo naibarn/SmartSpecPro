@@ -2,7 +2,7 @@
 name: social-commerce-post-image-prompt
 description: Creates a reference-grounded portrait image-generation prompt for one social-commerce post image based on a saved caption, product facts, and every active job reference image.
 category: social_media
-version: 1.1.0
+version: 1.2.0
 tags: [marketplace, social-image, product-ad, image-prompt]
 auto_trigger: false
 enabled_by_default: true
@@ -25,9 +25,15 @@ at the supplied aspect ratio.
 Use the supplied product reference for the actual product and packaging, character
 references for people, and caption-source images only for scene context. Keep the
 product recognizable and visibly part of the scene. The chosen variant should
-have a different visual focus from the other two; use your creative judgment for
-lighting, color, styling, camera, and setting. Avoid rigid layouts, fixed text
-zones, panels, banners, or repeated compositions.
+have a different visual focus from the other variants; use your creative
+judgment for lighting, color, styling, camera, and setting. When the request is
+for a Facebook carousel, follow its slide number and total: keep the campaign
+identity consistent, but give every slide a distinct camera angle, crop, scene
+moment, and visual hierarchy. Carry the approved user text as source material;
+use only the supplied headline, supporting copy, and selected verified points.
+Some approved phrases may repeat for continuity, while other phrases can be
+distributed across slides. Never create new claims. Avoid rigid layouts, fixed
+text zones, panels, banners, or repeated compositions.
 
 For Facebook images, write the visual scene prompt only. The caller appends the
 exact, verified headline and short supporting copy afterward, so leave a natural

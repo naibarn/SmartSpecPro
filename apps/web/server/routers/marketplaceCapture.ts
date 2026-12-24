@@ -2893,10 +2893,12 @@ export const marketplaceCaptureRouter = router({
               "caption_source",
               "character_reference",
               "product_reference",
+              "carousel_1", "carousel_2", "carousel_3",
+              "carousel_4", "carousel_5", "carousel_6",
             ])
           )
           .min(1)
-          .max(3)
+          .max(6)
           .refine(values => new Set(values).size === values.length, {
             message: "variants must be unique",
           }),
@@ -2930,6 +2932,8 @@ export const marketplaceCaptureRouter = router({
                 "caption_source",
                 "character_reference",
                 "product_reference",
+              "carousel_1", "carousel_2", "carousel_3",
+              "carousel_4", "carousel_5", "carousel_6",
               ]),
               z.string().trim().max(500)
             )
@@ -2940,6 +2944,8 @@ export const marketplaceCaptureRouter = router({
                 "caption_source",
                 "character_reference",
                 "product_reference",
+                "carousel_1", "carousel_2", "carousel_3",
+                "carousel_4", "carousel_5", "carousel_6",
               ]),
               z.object({
                 headline: z.string().trim().max(160),
@@ -2955,10 +2961,12 @@ export const marketplaceCaptureRouter = router({
                 "caption_source",
                 "character_reference",
                 "product_reference",
+                "carousel_1", "carousel_2", "carousel_3",
+                "carousel_4", "carousel_5", "carousel_6",
               ])
             )
             .min(1)
-            .max(3)
+            .max(6)
             .refine(values => new Set(values).size === values.length, {
               message: "variants must be unique",
             }),

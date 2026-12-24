@@ -37,7 +37,9 @@ type CaptionSourceOption = {
 };
 
 type SocialImageVariant =
-  "caption_source" | "character_reference" | "product_reference";
+  | "caption_source" | "character_reference" | "product_reference"
+  | "carousel_1" | "carousel_2" | "carousel_3"
+  | "carousel_4" | "carousel_5" | "carousel_6";
 type SocialPostAspectRatio = "1:1" | "4:5" | "9:16";
 type SocialPostAdCopy = {
   headline: string;
@@ -69,6 +71,11 @@ const SOCIAL_IMAGE_VARIANTS: Array<{
   { key: "character_reference", label: "โฆษณาเน้นตัวละครพร้อมสินค้า" },
   { key: "product_reference", label: "โฆษณาเน้นสินค้าพร้อมตัวละคร" },
 ];
+const CAROUSEL_IMAGE_VARIANTS: Array<{ key: SocialImageVariant; label: string }> =
+  Array.from({ length: 6 }, (_, index) => ({
+    key: `carousel_${index + 1}` as SocialImageVariant,
+    label: `ภาพชุดที่ ${index + 1}`,
+  }));
 
 const ACTIVE_JOB_STATUSES = new Set([
   "pending",
@@ -145,6 +152,8 @@ export function StagedSocialCaptionComposer(props: {
 }) {
   const [selectedSource, setSelectedSource] = useState("");
   const [selectedImageModel, setSelectedImageModel] = useState("");
+  const [postImageMode, setPostImageMode] = useState<"three_variants" | "carousel">("three_variants");
+  const [carouselImageCount, setCarouselImageCount] = useState<4 | 5 | 6>(4);
   const [repairInstructions, setRepairInstructions] = useState<
     Partial<Record<SocialImageVariant, string>>
   >({});
@@ -264,9 +273,15 @@ export function StagedSocialCaptionComposer(props: {
   );
   const captionClipboard = useClipboard({ announce: "คัดลอก Caption แล้ว" });
   const hashtagClipboard = useClipboard({ announce: "คัดลอก Hashtag แล้ว" });
+  const activePostImageVariants = useMemo(
+    () => postImageMode === "carousel"
+      ? CAROUSEL_IMAGE_VARIANTS.slice(0, carouselImageCount)
+      : SOCIAL_IMAGE_VARIANTS,
+    [postImageMode, carouselImageCount]
+  );
   const galleryImages = useMemo(
     () =>
-      SOCIAL_IMAGE_VARIANTS.flatMap(variant => {
+      activePostImageVariants.flatMap(variant => {
         const image = postImages?.variants[variant.key];
         return image?.status === "completed" && image.imageUrl
           ? [
@@ -279,7 +294,7 @@ export function StagedSocialCaptionComposer(props: {
             ]
           : [];
       }),
-    [postImages]
+    [postImages, activePostImageVariants]
   );
   const lightbox = useLightbox({
     media:
@@ -519,11 +534,9 @@ export function StagedSocialCaptionComposer(props: {
       ...(options?.adCopyOverrides
         ? { adCopyOverrides: options.adCopyOverrides }
         : {}),
-      variants: options?.variants ?? [
-        "caption_source",
-        "character_reference",
-        "product_reference",
-      ],
+      variants: options?.variants ?? (postImageMode === "carousel"
+        ? CAROUSEL_IMAGE_VARIANTS.slice(0, carouselImageCount).map(item => item.key)
+        : SOCIAL_IMAGE_VARIANTS.map(item => item.key)),
     });
   };
 
@@ -551,14 +564,14 @@ export function StagedSocialCaptionComposer(props: {
     image?: { adCopy?: SocialPostAdCopy | null } | null
   ) => editedAdCopy[variant] ?? image?.adCopy ?? null;
 
-  const readyCaptionVariants = SOCIAL_IMAGE_VARIANTS.filter(variant => {
+  const readyCaptionVariants = (postImageMode === "carousel" ? [] : activePostImageVariants).filter(variant => {
     const image = postImages?.variants[variant.key];
     return image?.status === "completed" && Boolean(image.imageUrl);
   }).map(variant => variant.key);
   const missingPhotoCaptions = readyCaptionVariants.filter(
     variant => photoCaptions?.variants[variant]?.status !== "completed"
   );
-  const readyPostImageCount = SOCIAL_IMAGE_VARIANTS.filter(variant => {
+  const readyPostImageCount = activePostImageVariants.filter(variant => {
     const image = postImages?.variants[variant.key];
     return image?.status === "completed" && Boolean(image.imageUrl);
   }).length;
@@ -783,7 +796,7 @@ export function StagedSocialCaptionComposer(props: {
               <Text type="label">ภาพสำหรับโพสต์ Facebook</Text>
               <Text type="supporting" color="secondary">
                 {activePostImageJob ? "· กำลังสร้าง · " : "· "}
-                {`พร้อมแล้ว ${readyPostImageCount}/3 ภาพ`}
+                {`พร้อมแล้ว ${readyPostImageCount}/${activePostImageVariants.length} ภาพ`}
               </Text>
             </HStack>
           }
@@ -791,8 +804,8 @@ export function StagedSocialCaptionComposer(props: {
         >
           <VStack gap={3}>
             <Text type="supporting" color="secondary">
-              ทั้งสามภาพใช้ Caption ภาพต้นทาง ตัวละคร และสินค้าจาก job
-              ร่วมกันเป็นภาพโฆษณาใหม่ โดยปรับองค์ประกอบให้ต่างกันอัตโนมัติ
+              เลือกสร้างภาพโฆษณาสามแนวเดิม หรือสร้างชุดภาพ 4–6 ใบสำหรับโพสต์เดียว
+              โดย Skill ใช้ข้อความที่ยืนยันแล้วและจัดมุมภาพกับข้อความให้แตกต่างกัน
               ระบบสร้างภาพตามอัตราส่วนที่เลือก และคิดเครดิต prompt
               ตามการใช้งานจริงพร้อมเครดิตภาพตามโมเดล
             </Text>
@@ -802,6 +815,40 @@ export function StagedSocialCaptionComposer(props: {
                 title="ยังขาด Caption"
                 description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ได้"
                 collapsible={false}
+              />
+            ) : null}
+            <Selector
+              label="รูปแบบการสร้างภาพ"
+              options={[
+                { value: "three_variants", label: "3 ภาพโฆษณาคนละแนว" },
+                { value: "carousel", label: "ชุดภาพสำหรับโพสต์เดียว · 4–6 ภาพ" },
+              ]}
+              value={postImageMode}
+              onChange={value => {
+                if (value !== "three_variants" && value !== "carousel") return;
+                setPostImageMode(value);
+                setEditedAdCopy({});
+                setActionError(null);
+              }}
+              isDisabled={activePostImageJob}
+              width="100%"
+            />
+            {postImageMode === "carousel" ? (
+              <Selector
+                label="จำนวนภาพในโพสต์"
+                options={[
+                  { value: "4", label: "4 ภาพ" },
+                  { value: "5", label: "5 ภาพ" },
+                  { value: "6", label: "6 ภาพ" },
+                ]}
+                value={String(carouselImageCount)}
+                onChange={value => {
+                  if (value !== "4" && value !== "5" && value !== "6") return;
+                  setCarouselImageCount(Number(value) as 4 | 5 | 6);
+                  setEditedAdCopy({});
+                }}
+                isDisabled={activePostImageJob}
+                width="100%"
               />
             ) : null}
             <Selector
@@ -858,11 +905,11 @@ export function StagedSocialCaptionComposer(props: {
             <HStack hAlign="end" wrap="wrap">
               <Button
                 label={
-                  SOCIAL_IMAGE_VARIANTS.every(variant =>
+                  activePostImageVariants.every(variant =>
                     Boolean(adCopyForVariant(variant.key, postImages?.variants[variant.key]))
                   )
-                    ? "ยืนยันข้อความและสร้างภาพ 3 ภาพ"
-                    : "เตรียมข้อความบนภาพ 3 แบบ"
+                    ? `ยืนยันข้อความและสร้างภาพ ${activePostImageVariants.length} ภาพ`
+                    : `เตรียมข้อความบนภาพ ${activePostImageVariants.length} แบบ`
                 }
                 variant="secondary"
                 isLoading={
@@ -879,13 +926,13 @@ export function StagedSocialCaptionComposer(props: {
                   preparePostImageAdCopyMutation.isPending
                 }
                 onClick={() => {
-                  const allHaveAdCopy = SOCIAL_IMAGE_VARIANTS.every(variant =>
+                  const allHaveAdCopy = activePostImageVariants.every(variant =>
                     Boolean(adCopyForVariant(variant.key, postImages?.variants[variant.key]))
                   );
                   if (allHaveAdCopy) {
                     generateSocialPostImages({
                       adCopyOverrides: Object.fromEntries(
-                        SOCIAL_IMAGE_VARIANTS.flatMap(variant => {
+                        activePostImageVariants.flatMap(variant => {
                           const adCopy = adCopyForVariant(
                             variant.key,
                             postImages?.variants[variant.key]
@@ -896,7 +943,7 @@ export function StagedSocialCaptionComposer(props: {
                     });
                   } else {
                     prepareSocialPostAdCopy(
-                      SOCIAL_IMAGE_VARIANTS.filter(
+                      activePostImageVariants.filter(
                         variant =>
                           !adCopyForVariant(
                             variant.key,
@@ -910,7 +957,7 @@ export function StagedSocialCaptionComposer(props: {
             </HStack>
             {!postImages ? (
               <Grid columns={{ minWidth: 240, max: 3 }} gap={2}>
-                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+                {activePostImageVariants.map(variant => {
                   const adCopy = editedAdCopy[variant.key];
                   const updateAdCopy = (
                     update: (current: SocialPostAdCopy) => SocialPostAdCopy
@@ -1032,7 +1079,7 @@ export function StagedSocialCaptionComposer(props: {
                   ระบบแจ้งเหตุขัดข้องด้านการสร้างและไฟล์ภาพได้ หากภาพไม่ผ่านด้านข้อความ สี หรือองค์ประกอบ ให้ระบุจุดที่ต้องแก้ในช่องของภาพนั้น แล้วสร้างใหม่เฉพาะใบนั้น
                 </Text>
                 <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
-                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+                {activePostImageVariants.map(variant => {
                   const image = postImages.variants[variant.key];
                   const adCopy = adCopyForVariant(variant.key, image);
                   const updateAdCopy = (

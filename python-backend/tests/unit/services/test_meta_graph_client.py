@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -227,6 +228,41 @@ async def test_publish_page_photo_streams_private_binary_once_to_pinned_photos_e
     assert len(observed) == 1
     assert observed[0].method == "POST"
     assert observed[0].url.path == "/v27.0/123/photos"
+
+
+@pytest.mark.asyncio
+async def test_publish_page_photo_carousel_uploads_unpublished_photos_then_creates_one_feed_story() -> None:
+    observed: list[httpx.Request] = []
+    png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        observed.append(request)
+        assert "access_token" not in str(request.url)
+        if request.url.path.endswith("/photos"):
+            body = await request.aread()
+            assert b'name="published"' in body and b"false" in body
+            assert png in body
+            return httpx.Response(200, json={"id": f"photo-{len(observed)}"})
+        form = parse_qs((await request.aread()).decode())
+        assert form["message"] == ["Carousel caption"]
+        assert form["attached_media[0]"] == ['{"media_fbid": "photo-1"}']
+        assert form["attached_media[1]"] == ['{"media_fbid": "photo-2"}']
+        return httpx.Response(200, json={"id": "page-post-123"})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    async with MetaGraphClient("private-token", page_id="123", client=client, api_version="v25.0") as api:
+        receipt = await api.publish_page_photo_carousel(
+            message="Carousel caption",
+            photos=[("first.png", png, "image/png"), ("second.png", png, "image/png")],
+        )
+
+    assert receipt == {"id": "page-post-123", "photo_ids": ["photo-1", "photo-2"]}
+    assert len(observed) == 3
+    assert [request.url.path for request in observed] == [
+        "/v27.0/123/photos",
+        "/v27.0/123/photos",
+        "/v27.0/123/feed",
+    ]
 
 
 @pytest.mark.asyncio

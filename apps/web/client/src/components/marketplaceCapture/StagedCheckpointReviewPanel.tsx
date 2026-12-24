@@ -182,7 +182,8 @@ type StagedSocialImageSet = {
   createdAt?: string;
   updatedAt?: string;
   variants: Record<
-    "caption_source" | "character_reference" | "product_reference",
+    "caption_source" | "character_reference" | "product_reference" |
+    "carousel_1" | "carousel_2" | "carousel_3" | "carousel_4" | "carousel_5" | "carousel_6",
     {
       status: "pending" | "running" | "completed" | "review_required" | "failed";
       imageUrl: string | null;

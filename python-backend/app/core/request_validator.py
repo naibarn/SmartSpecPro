@@ -17,6 +17,7 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
     MAX_REQUEST_SIZE = 10 * 1024 * 1024  # 10MB
     MAX_REQUEST_SIZE_BY_PATH = {
         "/api/internal/social/reels/upload": 1024 * 1024 * 1024,  # 1GB; route enforces its configured streaming limit
+        "/api/internal/social/photos/carousel-publish": 64 * 1024 * 1024,  # route caps total photo bytes at 60 MiB
     }
     MAX_JSON_DEPTH = 20
 
@@ -27,6 +28,7 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
     ]
     BINARY_UPLOAD_EXACT_PATHS = {
         "/api/internal/social/reels/upload",
+        "/api/internal/social/photos/carousel-publish",
     }
     BINARY_UPLOAD_CONTENT_TYPES_BY_PATH = {
         "/api/internal/social/photos/publish": {"image/png"},

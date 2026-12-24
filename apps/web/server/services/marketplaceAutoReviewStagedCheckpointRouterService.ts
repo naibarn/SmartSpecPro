@@ -116,10 +116,11 @@ import {
   type MarketplaceSocialPostAspectRatio,
   type MarketplaceSocialPostImageResult,
 } from "./marketplaceAutoReviewSocialPostImagesService";
-import type {
-  MarketplaceSocialImagePromptResult,
-  MarketplaceSocialImageReferenceRole,
-  MarketplaceSocialImageVariant,
+import {
+  marketplaceSocialImageBaseVariant,
+  type MarketplaceSocialImagePromptResult,
+  type MarketplaceSocialImageReferenceRole,
+  type MarketplaceSocialImageVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
   refreshSequentialShotPromptWithSkillDirect,
@@ -728,7 +729,7 @@ function stagedSocialPhotoCaptionsProjection(value: unknown) {
       : "pending",
     updatedAt: stagedTextOrEmpty(photoCaptions.updatedAt).slice(0, 64),
     variants: Object.fromEntries(
-      STAGED_SOCIAL_IMAGE_VARIANTS.map(variant => {
+      STAGED_SOCIAL_PHOTO_CAPTION_VARIANTS.map(variant => {
         const entry = record(variants[variant]);
         const status = ["queued", "running", "completed", "failed"].includes(
           String(entry.status)
@@ -819,6 +820,17 @@ export function projectStagedSocialCaptionForTest(value: unknown) {
 }
 
 const STAGED_SOCIAL_IMAGE_VARIANTS = [
+  "caption_source",
+  "character_reference",
+  "product_reference",
+  "carousel_1",
+  "carousel_2",
+  "carousel_3",
+  "carousel_4",
+  "carousel_5",
+  "carousel_6",
+] as const satisfies readonly MarketplaceSocialImageVariant[];
+const STAGED_SOCIAL_PHOTO_CAPTION_VARIANTS = [
   "caption_source",
   "character_reference",
   "product_reference",
@@ -2570,6 +2582,12 @@ const STAGED_SOCIAL_PHOTO_STORY_ANGLES: Record<
   caption_source: "lifestyle_daily_story",
   character_reference: "conversational_discovery",
   product_reference: "desire_driven_story",
+  carousel_1: "lifestyle_daily_story",
+  carousel_2: "conversational_discovery",
+  carousel_3: "desire_driven_story",
+  carousel_4: "lifestyle_daily_story",
+  carousel_5: "conversational_discovery",
+  carousel_6: "desire_driven_story",
 };
 
 function safeSocialPostImageStorageKey(input: {
@@ -2583,7 +2601,7 @@ function safeSocialPostImageStorageKey(input: {
     value.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 100);
   const prefix = `marketplace-auto-review/${safePart(input.tenantId)}/${safePart(input.runId)}/media/image/`;
   const name = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-  return /^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) &&
+  return /^social-post-[a-zA-Z0-9_-]+-[a-z0-9_]+-[a-f0-9]{64}\.png$/.test(name) &&
     name.includes(`-${input.variant}-`)
     ? key
     : null;
@@ -3037,13 +3055,13 @@ export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
           updatedAt: new Date().toISOString(),
         },
       };
-      const statuses = STAGED_SOCIAL_IMAGE_VARIANTS.map(item =>
+      const statuses = STAGED_SOCIAL_PHOTO_CAPTION_VARIANTS.map(item =>
         stagedTextOrEmpty(record(nextVariants[item]).status)
       );
       const completedCount = statuses.filter(status => status === "completed").length;
       const groupStatus = statuses.some(status => ["queued", "running"].includes(status))
         ? "running"
-        : completedCount === STAGED_SOCIAL_IMAGE_VARIANTS.length
+        : completedCount === STAGED_SOCIAL_PHOTO_CAPTION_VARIANTS.length
           ? "completed"
           : completedCount > 0
             ? "partial"
@@ -3420,7 +3438,7 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   }
   const adCopyByVariant = Object.fromEntries(
     variants.map(variant => {
-      const generatedCopy = generated.adCopyByVariant![variant];
+      const generatedCopy = generated.adCopyByVariant![marketplaceSocialImageBaseVariant(variant)];
       if (isMarketplaceSocialPostAdCopySafe(generatedCopy)) {
         return [variant, generatedCopy];
       }
@@ -3430,7 +3448,7 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
       // variant with copy assembled from product facts that pass the same
       // conservative fact filter used by image generation.
       const fallbackCopy = buildMarketplaceSocialPostAdCopy({
-        variant,
+        variant: marketplaceSocialImageBaseVariant(variant),
         language: context.language,
         caption: context.caption,
         product: context.product,
@@ -3967,7 +3985,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           ? { photoCaptions: nextPhotoCaptions }
           : {}),
       };
-      const statuses = STAGED_SOCIAL_IMAGE_VARIANTS.map(item =>
+      const statuses = variants.map(item =>
         stagedTextOrEmpty(record(nextVariants[item]).status)
       );
       const groupStatus = statuses.every(status => status === "completed")
@@ -4188,6 +4206,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         runId: run.id,
         batchId: input.batchId,
         requestIdempotencyKey: input.requestIdempotencyKey,
+        ...(variant.startsWith("carousel_") ? { carouselTotal: variants.length } : {}),
         resumeProviderTask,
         onProviderTaskCreated: async taskId => {
           await persistVariant(variant, {
@@ -4494,7 +4513,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       };
     }
   }
-  const completedCount = STAGED_SOCIAL_IMAGE_VARIANTS.filter(
+  const completedCount = variants.filter(
     variant =>
       record(finalVariantStates[variant]).status === "completed" &&
       storedSocialPostImageUrl(
@@ -4503,6 +4522,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   ).length;
   const captionTargets = imageSet === "social_post" ? variants.filter(
     variant =>
+      !variant.startsWith("carousel_") &&
       record(finalVariantStates[variant]).status === "completed" &&
       record(finalVariantStates[variant]).lastRepairStatus !== "failed" &&
       storedSocialPostImageUrl(
@@ -4531,13 +4551,13 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     status:
       autoRetry
         ? "queued"
-        : completedCount === STAGED_SOCIAL_IMAGE_VARIANTS.length
+        : completedCount === variants.length
         ? "completed"
         : completedCount > 0
           ? "partial"
           : "failed",
     completedCount,
-    totalCount: STAGED_SOCIAL_IMAGE_VARIANTS.length,
+    totalCount: variants.length,
     ...(autoRetry ? { autoRetryWorkerJobId: autoRetry.workerJobId } : {}),
     ...(photoCaptionWorkerJobId ? { photoCaptionWorkerJobId } : {}),
   };

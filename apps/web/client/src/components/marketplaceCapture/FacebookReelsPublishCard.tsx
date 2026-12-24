@@ -28,12 +28,14 @@ const IN_PROGRESS = new Set([
 ]);
 const PHOTO_IN_PROGRESS = new Set(["queued", "uploading", "publish_requested", "reconciling"]);
 const PHOTO_VARIANT_BLOCKING = new Set(["queued", "scheduled", "preflight", "token_check", "uploading", "processing", "publish_requested", "reconciling", "needs_user_action", "published"]);
-const PHOTO_VARIANT_LABELS: Record<string, string> = {
+const PHOTO_VARIANT_LABELS = {
   caption_source: "ภาพจาก Caption",
   character_reference: "ภาพอ้างอิงตัวละคร",
   product_reference: "ภาพอ้างอิงสินค้า",
-};
-type PhotoVariant = "caption_source" | "character_reference" | "product_reference";
+  carousel_1: "ภาพชุดที่ 1", carousel_2: "ภาพชุดที่ 2", carousel_3: "ภาพชุดที่ 3",
+  carousel_4: "ภาพชุดที่ 4", carousel_5: "ภาพชุดที่ 5", carousel_6: "ภาพชุดที่ 6",
+} as const;
+type PhotoVariant = keyof typeof PHOTO_VARIANT_LABELS;
 type OverlayPosition = "bottom_center" | "bottom_left" | "bottom_right" | "top_left" | "top_center" | "top_right";
 const OVERLAY_POSITION_OPTIONS = [
   { value: "bottom_center", label: "ล่างกลาง" },
@@ -291,6 +293,7 @@ export function FacebookReelsPublishCard(props: {
     overlayScalePercent: number;
   } | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
+  const [photoVariants, setPhotoVariants] = useState<PhotoVariant[]>(["caption_source"]);
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
   >({});
@@ -488,9 +491,10 @@ export function FacebookReelsPublishCard(props: {
   const reelHashtags = sourceHashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ");
   const selectedPhotoVariant = photoVariant as PhotoVariant;
   const savedPhotoCaption = props.initialPhotoCaptions?.[selectedPhotoVariant];
+  const usesSharedCarouselCaption = photoVariants.length > 1 || selectedPhotoVariant.startsWith("carousel_");
   const photoDraft = photoDrafts[selectedPhotoVariant] ?? {
-    caption: savedPhotoCaption?.caption ?? "",
-    hashtags: (savedPhotoCaption?.hashtags ?? []).map(tag => `#${tag.replace(/^#+/, "")}`).join(" "),
+    caption: usesSharedCarouselCaption ? photoReadiness.data?.savedCaption ?? savedPhotoCaption?.caption ?? "" : savedPhotoCaption?.caption ?? "",
+    hashtags: (usesSharedCarouselCaption ? photoReadiness.data?.savedHashtags ?? savedPhotoCaption?.hashtags ?? [] : savedPhotoCaption?.hashtags ?? []).map(tag => `#${tag.replace(/^#+/, "")}`).join(" "),
   };
   const caption = format === "photo" ? photoDraft.caption : reelCaption;
   const hashtags = format === "photo" ? photoDraft.hashtags : reelHashtags;
@@ -503,6 +507,7 @@ export function FacebookReelsPublishCard(props: {
     setOverlayScalePercent(100);
     setCompositionJobToWatch(null);
     setPhotoVariant("caption_source");
+    setPhotoVariants(["caption_source"]);
     setPhotoDrafts({});
     setAffiliateMode("first_comment");
     setAiGenerated(true);
@@ -631,8 +636,12 @@ export function FacebookReelsPublishCard(props: {
     const firstReady = photoReadiness.data?.imageVariants.find(image => image.status === "completed");
     if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === photoVariant && image.status === "completed")) {
       setPhotoVariant(firstReady.variant);
+      setPhotoVariants([firstReady.variant as PhotoVariant]);
     }
-  }, [photoReadiness.data, photoVariant]);
+    if (photoVariants.length && !photoVariants.every(variant => photoReadiness.data?.imageVariants.some(image => image.variant === variant && image.status === "completed"))) {
+      setPhotoVariants(firstReady ? [firstReady.variant as PhotoVariant] : []);
+    }
+  }, [photoReadiness.data, photoVariant, photoVariants]);
 
   useEffect(() => {
     const firstReady = photoReadiness.data?.imageVariants.find(image => image.status === "completed" && image.imageUrl);
@@ -658,7 +667,11 @@ export function FacebookReelsPublishCard(props: {
     for (const item of photoHistory.data ?? []) {
       if (!PHOTO_VARIANT_BLOCKING.has(String(item.status))) continue;
       if (typeof item.selectedVariant === "string" && item.selectedVariant) blocked.add(item.selectedVariant);
-      else for (const variant of Object.keys(PHOTO_VARIANT_LABELS)) blocked.add(variant);
+      if (Array.isArray(item.selectedVariants)) {
+        for (const variant of item.selectedVariants) if (typeof variant === "string") blocked.add(variant);
+      } else if (typeof item.selectedVariant !== "string") {
+        for (const variant of Object.keys(PHOTO_VARIANT_LABELS)) blocked.add(variant);
+      }
     }
     return blocked;
   }, [photoHistory.data]);
@@ -666,7 +679,10 @@ export function FacebookReelsPublishCard(props: {
   useEffect(() => {
     if (!blockedPhotoVariants.has(photoVariant)) return;
     const nextVariant = photoReadiness.data?.imageVariants.find(image => image.status === "completed" && !blockedPhotoVariants.has(image.variant));
-    if (nextVariant) setPhotoVariant(nextVariant.variant);
+    if (nextVariant) {
+      setPhotoVariant(nextVariant.variant);
+      setPhotoVariants([nextVariant.variant as PhotoVariant]);
+    }
   }, [blockedPhotoVariants, photoReadiness.data, photoVariant]);
 
   const pages = readiness.data?.pages ?? [];
@@ -759,17 +775,21 @@ export function FacebookReelsPublishCard(props: {
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
   const selectedPhotoPage = (photoReadiness.data?.pages ?? []).find(page => String(page.id) === pageId);
-  const selectedPhotoHistory = (photoHistory.data ?? []).filter(item => item.selectedVariant === photoVariant || (
-    !item.selectedVariant && PHOTO_VARIANT_BLOCKING.has(String(item.status))
-  ));
+  const selectedPhotoHistory = (photoHistory.data ?? []).filter(item => {
+    const historicalVariants = Array.isArray(item.selectedVariants) && item.selectedVariants.length
+      ? item.selectedVariants
+      : item.selectedVariant ? [item.selectedVariant] : [];
+    return historicalVariants.some(variant => photoVariants.includes(variant as PhotoVariant)) ||
+      (!historicalVariants.length && PHOTO_VARIANT_BLOCKING.has(String(item.status)));
+  });
   const photoHistoryHasUncertain = selectedPhotoHistory.some(item => PHOTO_VARIANT_BLOCKING.has(String(item.status)));
   const selectedPhotoAlreadyPublished = selectedPhotoHistory.some(item => String(item.status) === "published");
   const photoCanPublish = Boolean(
-    !photoReadiness.isFetching && photoReadiness.data?.featureEnabled && readyPhotoVariants.some(image => image.variant === photoVariant) && selectedPhotoPage?.publishingReady && caption.trim() && caption.length <= 2000 &&
+    !photoReadiness.isFetching && photoReadiness.data?.featureEnabled && photoVariants.length > 0 && (photoVariants.length === 1 || (photoVariants.length >= 4 && photoVariants.length <= 6)) && photoVariants.every(variant => readyPhotoVariants.some(image => image.variant === variant)) && selectedPhotoPage?.publishingReady && caption.trim() && caption.length <= 2000 &&
     commercialDisclosure.length <= 500 && !invalidHashtags &&
     (photoAffiliateMode === "description" ? photoReadiness.data?.hasAffiliateLink : photoAffiliateMode === "first_comment" ? photoReadiness.data?.hasAffiliateLink : photoAffiliateMode === "none" || photoAffiliateMode === "manual_native") &&
     !photoHistoryHasUncertain &&
-    !blockedPhotoVariants.has(photoVariant) &&
+    photoVariants.every(variant => !blockedPhotoVariants.has(variant)) &&
     !photoHistory.isLoading && !photoHistory.isError && !publishPhoto.isPending && !savePagePreference.isPending
   );
 
@@ -792,7 +812,7 @@ export function FacebookReelsPublishCard(props: {
       pageId: Number(pageId),
       ...(useSeriesPage ? { useSeriesPage: true as const } : {}),
       ...(scheduleEnabled ? { scheduledAt: new Date(scheduleAt).toISOString() } : {}),
-      snapshot: { variant: photoVariant as "caption_source" | "character_reference" | "product_reference", caption, hashtags: parsedHashtags, affiliateMode: photoAffiliateMode, commercialDisclosure },
+      snapshot: { variant: photoVariants[0] ?? "caption_source", variants: photoVariants, caption, hashtags: parsedHashtags, affiliateMode: photoAffiliateMode, commercialDisclosure },
     });
   };
 
@@ -806,7 +826,7 @@ export function FacebookReelsPublishCard(props: {
               <Button label="Facebook Reel" variant="secondary" onClick={() => setFormat("reel")} />
               <Button label="Facebook Photo Post" variant="primary" onClick={() => setFormat("photo")} />
             </HStack>
-            <Text type="supporting" color="secondary">เลือกรูปที่สร้างไว้แล้วเพียง 1 ภาพ ระบบไม่สร้างภาพหรือเรนเดอร์วิดีโอซ้ำ</Text>
+            <Text type="supporting" color="secondary">เลือกรูปเดียวสำหรับโพสต์ภาพปกติ หรือเลือก 4–6 ภาพเพื่อรวมเป็น Facebook โพสต์เดียว ระบบไม่สร้างภาพซ้ำ</Text>
             {photoReadiness.isFetching ? <Text>กำลังตรวจรูปและความพร้อมเผยแพร่</Text> : null}
             {photoReadiness.isError ? <Banner title="ตรวจความพร้อม Photo Post ไม่สำเร็จ" collapsible={false}><Text>กรุณาลองโหลดส่วนนี้ใหม่ก่อนเผยแพร่</Text></Banner> : null}
             {photoReadiness.data && !photoReadiness.data.featureEnabled ? <Banner title="ยังไม่ได้เปิด Meta Channels" collapsible={false}><Text>เปิดใช้ Meta Channels สำหรับ Workspace นี้ก่อนเผยแพร่</Text><Link href="/social/channels">ไปที่ Social Channels</Link></Banner> : null}
@@ -818,18 +838,26 @@ export function FacebookReelsPublishCard(props: {
               </Banner>
             ) : null}
             {readyPhotoVariants.length ? (
-              <RadioList
-                label="เลือกรูปสำหรับ Facebook Photo Post"
-                value={photoVariant}
-                onChange={setPhotoVariant}
-                orientation="horizontal"
-                controlStyle={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, calc(var(--spacing-12) * 4.5)), calc(var(--spacing-12) * 4.5)))",
-                }}
-              >
+              <VStack gap={2}>
+                <Text type="label">เลือกรูปสำหรับ Facebook Photo Post</Text>
                 {readyPhotoVariants.map(image => (
-                  <RadioListItem key={image.variant} value={image.variant} align="first-line" isDisabled={blockedPhotoVariants.has(image.variant)} label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel} description={
+                  <Card key={image.variant} variant="muted">
+                    <CheckboxInput
+                      label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}
+                      value={photoVariants.includes(image.variant as PhotoVariant)}
+                      isDisabled={blockedPhotoVariants.has(image.variant)}
+                      onChange={checked => {
+                        const variant = image.variant as PhotoVariant;
+                        setPhotoVariant(variant);
+                        setPhotoVariants(current => {
+                          if (!checked) return current.filter(item => item !== variant);
+                          if (current.includes(variant)) return current;
+                          if (current.length === 1 && !current[0].startsWith("carousel_") && !variant.startsWith("carousel_")) return [variant];
+                          if (current.length === 1 && !current[0].startsWith("carousel_") && variant.startsWith("carousel_")) return [variant];
+                          return [...current, variant];
+                        });
+                      }}
+                    />
                     <AuthenticatedMediaImage
                       src={image.imageUrl!}
                       alt={image.sourceLabel}
@@ -840,9 +868,12 @@ export function FacebookReelsPublishCard(props: {
                         width: "min(100%, calc(var(--spacing-12) * 3.5))",
                       }}
                     />
-                  } />
+                  </Card>
                 ))}
-              </RadioList>
+                <Text type="supporting" color={photoVariants.length === 1 || (photoVariants.length >= 4 && photoVariants.length <= 6) ? "secondary" : "primary"}>
+                  เลือกอยู่ {photoVariants.length} ภาพ · โพสต์ชุดต้องเลือก 4–6 ภาพ
+                </Text>
+              </VStack>
             ) : null}
             {blockedPhotoVariants.size ? <Text type="supporting" color="secondary">ปิดตัวเลือกภาพที่เผยแพร่แล้วหรือมีคำขอส่งอยู่ เพื่อป้องกันการโพสต์ภาพเดิมซ้ำ</Text> : null}
             <Selector
@@ -1064,6 +1095,7 @@ export function FacebookReelsPublishCard(props: {
       runId: props.runId,
       snapshot: {
         variant: selectedPhotoVariant,
+        variants: photoVariants,
         caption,
         hashtags: parsedHashtags,
         affiliateMode: photoAffiliateMode,
@@ -1103,7 +1135,11 @@ export function FacebookReelsPublishCard(props: {
     if (!snapshot || typeof snapshot.caption !== "string" || !snapshot.caption.trim() || !hashtags || !isAffiliateMode(snapshot.affiliateMode) ||
         typeof snapshot.variant !== "string" || !Object.hasOwn(PHOTO_VARIANT_LABELS, snapshot.variant)) return;
     const variant = snapshot.variant as PhotoVariant;
+    const variants = Array.isArray(snapshot.variants)
+      ? snapshot.variants.filter((value): value is PhotoVariant => typeof value === "string" && Object.hasOwn(PHOTO_VARIANT_LABELS, value))
+      : [variant];
     setPhotoVariant(variant);
+    setPhotoVariants(variants.length ? variants : [variant]);
     setPhotoDrafts(current => ({ ...current, [variant]: { caption: snapshot.caption as string, hashtags: hashtags.join(" ") } }));
     setAffiliateMode(snapshot.affiliateMode);
     setCommercialDisclosure(typeof snapshot.commercialDisclosure === "string" ? snapshot.commercialDisclosure : "");

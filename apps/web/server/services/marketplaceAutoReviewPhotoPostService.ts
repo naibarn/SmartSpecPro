@@ -21,7 +21,7 @@ import { storageStreamFile } from "../storage";
 import { decrypt } from "./crypto";
 import { createControlPlaneJob } from "./jobControlPlaneGateway";
 import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewScheduledAt } from "./marketplaceAutoReviewPublishJobKeys";
-import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
+import { publishFacebookPagePhoto, publishFacebookPagePhotoCarousel, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
 import { FACEBOOK_PAGE_POST_MIN_LEAD_MS, resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
@@ -33,7 +33,10 @@ export const MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE = "social.facebook.phot
 const PHOTO_POST_CONTRACT_VERSION = "feature-187-v1";
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_PHOTO_CAPTION_LENGTH = 2000;
-const PHOTO_VARIANTS = ["caption_source", "character_reference", "product_reference"] as const;
+const PHOTO_VARIANTS = [
+  "caption_source", "character_reference", "product_reference",
+  "carousel_1", "carousel_2", "carousel_3", "carousel_4", "carousel_5", "carousel_6",
+] as const;
 const affiliateModeSchema = z.enum(["description", "first_comment", "manual_native", "none"]);
 
 export type MarketplaceAutoReviewPhotoVariant = typeof PHOTO_VARIANTS[number];
@@ -55,6 +58,7 @@ export function resolveUnstartedPhotoPublicationStatus(input: {
 
 const snapshotSchema = z.object({
   variant: z.enum(PHOTO_VARIANTS),
+  variants: z.array(z.enum(PHOTO_VARIANTS)).min(1).max(10).optional(),
   caption: z.string().trim().min(1).max(2000),
   hashtags: z.array(z.string().trim().regex(AUTO_REVIEW_PUBLISH_HASHTAG)).max(AUTO_REVIEW_PUBLISH_MAX_HASHTAGS),
   affiliateMode: affiliateModeSchema,
@@ -149,7 +153,7 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
   const validKey = Boolean(
     storageKey?.startsWith(prefix) &&
     !storageKey.includes("..") &&
-    /^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) &&
+    /^social-post-[a-zA-Z0-9_-]+-[a-z0-9_]+-[a-f0-9]{64}\.png$/.test(name) &&
     name.includes(`-${input.variant}-`),
   );
   if (!storageKey || !validKey) throw new Error("PHOTO_VARIANT_SCOPE_MISMATCH");
@@ -186,7 +190,7 @@ export function resolveMarketplaceAutoReviewVideoOverlayVariant(
   const validKey = Boolean(
     storageKey?.startsWith(prefix) &&
     !storageKey.includes("..") &&
-    /^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) &&
+    /^social-post-[a-zA-Z0-9_-]+-[a-z0-9_]+-[a-f0-9]{64}\.png$/.test(name) &&
     name.includes(`-${input.variant}-`),
   );
   if (!storageKey || !validKey) throw new Error("VIDEO_OVERLAY_VARIANT_SCOPE_MISMATCH");
@@ -424,12 +428,19 @@ export async function saveMarketplaceAutoReviewPhotoPostDraft(input: {
   snapshot: z.infer<typeof snapshotSchema>;
 }) {
   const snapshot = snapshotSchema.parse(input.snapshot);
+  const selectedVariants = snapshot.variants ?? [snapshot.variant];
+  if (new Set(selectedVariants).size !== selectedVariants.length || selectedVariants[0] !== snapshot.variant) {
+    fail("PHOTO_VARIANTS_INVALID", "The selected Facebook photo set is invalid", "BAD_REQUEST");
+  }
+  if (selectedVariants.length !== 1 && (selectedVariants.length < 4 || selectedVariants.length > 6)) {
+    fail("PHOTO_VARIANTS_INVALID", "Select one image or a carousel of four to six images", "BAD_REQUEST");
+  }
   return saveMarketplaceAutoReviewUnpublishedDraft({
     tenantId: input.tenantId,
     userId: input.userId,
     runId: input.runId,
     format: "facebook_photo_post",
-    snapshot,
+    snapshot: { ...snapshot, variants: selectedVariants },
   });
 }
 
@@ -442,6 +453,13 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   snapshot: z.infer<typeof snapshotSchema>;
 }) {
   const snapshot = snapshotSchema.parse(input.snapshot);
+  const selectedVariants = snapshot.variants ?? [snapshot.variant];
+  if (new Set(selectedVariants).size !== selectedVariants.length || selectedVariants[0] !== snapshot.variant) {
+    fail("PHOTO_VARIANTS_INVALID", "The selected Facebook photo set is invalid", "BAD_REQUEST");
+  }
+  if (selectedVariants.length !== 1 && (selectedVariants.length < 4 || selectedVariants.length > 6)) {
+    fail("PHOTO_VARIANTS_INVALID", "Select one image or a carousel of four to six images", "BAD_REQUEST");
+  }
   let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
   const db = await resolveDb();
   const pkg = await loadPhotoPackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
@@ -453,7 +471,8 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
       ? "none"
       : snapshot.affiliateMode;
   if (scheduledAt && affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
-  const image = resolveMarketplaceAutoReviewPhotoVariant(pkg.runMetadata, { tenantId: input.tenantId, runId: pkg.run.id, variant: snapshot.variant });
+  const images = selectedVariants.map(variant => resolveMarketplaceAutoReviewPhotoVariant(pkg.runMetadata, { tenantId: input.tenantId, runId: pkg.run.id, variant }));
+  const image = images[0];
   const selectedPage = await verifySelectedPage(input);
   if (scheduledAt) {
     scheduledAt = await resolveFacebookPageScheduledAt(db, {
@@ -463,7 +482,8 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     });
   }
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
-  const inspected = await readAndInspectPhoto(image.storageKey);
+  const inspectedImages = await Promise.all(images.map(item => readAndInspectPhoto(item.storageKey)));
+  const inspected = inspectedImages[0];
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
   const affiliateUrl = affiliateMode === "none" ? null : pkg.affiliateUrl;
   const publishCaption = assertFacebookPhotoPostCaptionLength(composeFacebookPhotoPostCaption({ caption: snapshot.caption, hashtags: snapshot.hashtags, commercialDisclosure: snapshot.commercialDisclosure, affiliateUrl: affiliateMode === "description" ? pkg.affiliateUrl : null }));
@@ -475,8 +495,10 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     targetPageId: input.pageId,
     publicationFormat: "facebook_photo_post",
     selectedVariant: snapshot.variant,
+    selectedVariants,
     imageStorageKey: image.storageKey,
     imageChecksum: inspected.checksum,
+    photoAssets: images.map((item, index) => ({ variant: item.variant, storageKey: item.storageKey, checksum: inspectedImages[index].checksum, sizeBytes: inspectedImages[index].size, contentType: inspectedImages[index].contentType })),
     imageSizeBytes: inspected.size,
     imageContentType: inspected.contentType,
     caption: snapshot.caption,
@@ -585,8 +607,10 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     snapshot: canonical,
     creativeAttribution: buildMarketplaceAutoReviewCreativeAttribution(pkg.runMetadata),
     selectedPhotoVariant: snapshot.variant,
+    selectedPhotoVariants: selectedVariants,
     imageStorageKey: image.storageKey,
     imageChecksum: inspected.checksum,
+    photoAssets: images.map((item, index) => ({ variant: item.variant, storageKey: item.storageKey, checksum: inspectedImages[index].checksum, sizeBytes: inspectedImages[index].size, contentType: inspectedImages[index].contentType })),
     imageSizeBytes: inspected.size,
     imageContentType: inspected.contentType,
     photoPublicationStatus: affiliateMode === "manual_native" ? "needs_user_action" : scheduledAt ? "scheduled" : "queued",
@@ -596,7 +620,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     commercialDisclosureStatus: snapshot.commercialDisclosure ? "included_in_caption" : "not_provided",
     attributionVerificationStatus: "unverified",
     reconciliation: { state: "not_started" },
-    ...(affiliateMode === "manual_native" ? { manualHandoff: { state: "prepared", selectedPhotoVariant: snapshot.variant, imageUrl: image.imageUrl, affiliateUrl: pkg.affiliateUrl, instructions: "เปิดภาพและข้อความตัวอย่างใน Auto Review แล้วนำไปเผยแพร่ใน Facebook Page โดยใช้ native product tag และ commercial partnership disclosure ของ Facebook" } } : {}),
+    ...(affiliateMode === "manual_native" ? { manualHandoff: { state: "prepared", selectedPhotoVariant: snapshot.variant, imageUrl: image.imageUrl, imageUrls: images.map(item => item.imageUrl), affiliateUrl: pkg.affiliateUrl, instructions: "เปิดภาพและข้อความตัวอย่างใน Auto Review แล้วนำภาพทั้งหมดไปเผยแพร่รวมเป็นโพสต์เดียวใน Facebook Page พร้อม native product tag และ commercial partnership disclosure ของ Facebook" } } : {}),
   };
   let post: { id: number } | undefined;
   if (existing) {
@@ -767,19 +791,29 @@ export async function executeMarketplaceAutoReviewPhotoPostPublish(input: {
     return { status: "needs_connection" };
   }
   await input.reportProgress?.({ progress: 10, stage: "preflight" });
-  let inspected: Awaited<ReturnType<typeof readAndInspectPhoto>>;
+  let inspectedPhotos: Awaited<ReturnType<typeof readAndInspectPhoto>>[] = [];
   try {
     const [run] = await db.select().from(marketplaceAutoReviewRuns).where(and(eq(marketplaceAutoReviewRuns.id, input.runId), eq(marketplaceAutoReviewRuns.tenantId, input.tenantId), eq(marketplaceAutoReviewRuns.userId, input.userId))).limit(1);
     if (!run) fail("AUTO_REVIEW_RUN_NOT_FOUND", "The Auto Review run is unavailable", "NOT_FOUND");
-    const image = resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, { tenantId: input.tenantId, runId: input.runId, variant: snapshot.selectedVariant });
-    if (image.storageKey !== metadata.imageStorageKey) fail("PHOTO_VARIANT_CHANGED", "The selected Auto Review image changed after the publish intent was created");
-    inspected = await readAndInspectPhoto(image.storageKey);
-    if (inspected.checksum !== metadata.imageChecksum || inspected.size !== metadata.imageSizeBytes || inspected.contentType !== metadata.imageContentType) fail("PHOTO_ARTIFACT_CHANGED", "The selected image changed after the publish intent was created");
+    const variants = Array.isArray(snapshot.selectedVariants) ? snapshot.selectedVariants : [snapshot.selectedVariant];
+    const assets = Array.isArray(metadata.photoAssets) ? metadata.photoAssets : [];
+    for (let index = 0; index < variants.length; index += 1) {
+      const image = resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, { tenantId: input.tenantId, runId: input.runId, variant: variants[index] as MarketplaceAutoReviewPhotoVariant });
+      const savedAsset = record(assets[index]);
+      const expectedStorageKey = text(savedAsset.storageKey) ?? (index === 0 ? metadata.imageStorageKey : null);
+      if (image.storageKey !== expectedStorageKey) fail("PHOTO_VARIANT_CHANGED", "A selected Auto Review image changed after the publish intent was created");
+      const inspected = await readAndInspectPhoto(image.storageKey);
+      const expectedChecksum = text(savedAsset.checksum) ?? (index === 0 ? metadata.imageChecksum : null);
+      const expectedSize = Number(savedAsset.sizeBytes ?? metadata.imageSizeBytes);
+      if (inspected.checksum !== expectedChecksum || inspected.size !== expectedSize) fail("PHOTO_ARTIFACT_CHANGED", "A selected image changed after the publish intent was created");
+      inspectedPhotos.push(inspected);
+    }
   } catch (error) {
     await patchMetadata({ failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "PHOTO_PREFLIGHT_FAILED", reconciliation: { state: "not_started", checkedAt: new Date().toISOString() } }, "failed");
     await db.update(socialPosts).set({ status: "failed", errorMessage: "The selected Auto Review image failed preflight. Auto Review was not changed.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
     return { status: "failed" };
   }
+  const inspected = inspectedPhotos[0];
   await input.reportProgress?.({ progress: 25, stage: "token_check" });
   const caption = composeFacebookPhotoPostCaption({ caption: String(snapshot.caption ?? ""), hashtags: Array.isArray(snapshot.hashtags) ? snapshot.hashtags.map(String) : [], commercialDisclosure: String(snapshot.commercialDisclosure ?? ""), affiliateUrl: snapshot.affiliateMode === "description" && typeof snapshot.affiliateUrl === "string" ? snapshot.affiliateUrl : null });
   if (caption.length > MAX_PHOTO_CAPTION_LENGTH) {
@@ -789,7 +823,31 @@ export async function executeMarketplaceAutoReviewPhotoPostPublish(input: {
   }
   await patchMetadata({ photoPublishRequestedAt: new Date().toISOString(), mediaPreflight: { status: "passed", contentType: inspected.contentType, sizeBytes: inspected.size, checksum: inspected.checksum, width: inspected.width, height: inspected.height }, reconciliation: { state: "publish_requested", checkedAt: new Date().toISOString() } }, "publish_requested");
   try {
-    const receipt = await publishFacebookPagePhoto({ pageId: row.page.providerPageId, accessToken, caption, filename: `${input.runId}-${snapshot.selectedVariant}.png`, contentType: inspected.contentType, fileSize: inspected.size, body: inspected.bytes });
+    const receipt = inspectedPhotos.length > 1
+      ? await publishFacebookPagePhotoCarousel({
+          pageId: row.page.providerPageId,
+          accessToken,
+          caption,
+          photos: inspectedPhotos.map((photo, index) => ({
+            filename: `${input.runId}-${String(snapshot.selectedVariants?.[index] ?? snapshot.selectedVariant)}.png`,
+            contentType: photo.contentType,
+            body: photo.bytes,
+          })),
+        })
+      : await publishFacebookPagePhoto({ pageId: row.page.providerPageId, accessToken, caption, filename: `${input.runId}-${snapshot.selectedVariant}.png`, contentType: inspected.contentType, fileSize: inspected.size, body: inspected.bytes });
+    if (inspectedPhotos.length > 1) {
+      const pageStoryId = text(receipt.id);
+      if (!pageStoryId) {
+        await patchMetadata({ reconciliation: { state: "uncertain", reason: "meta_carousel_post_id_missing", checkedAt: new Date().toISOString() } }, "needs_user_action");
+        await db.update(socialPosts).set({ status: "draft", errorMessage: "Facebook may have received this photo set. Check the Page before sending again.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
+        return { status: "needs_user_action" };
+      }
+      const permalink = safeFacebookPhotoLink(receipt.permalink_url);
+      await patchMetadata({ externalPostId: pageStoryId, providerReceipt: { id: pageStoryId, photoIds: receipt.photo_ids }, permalink, publishedAt: new Date().toISOString(), reconciliation: { state: "published", checkedAt: new Date().toISOString() }, affiliateLinkStatus: snapshot.affiliateMode === "description" ? "included_unverified" : snapshot.affiliateMode === "none" ? "none" : "manual_handoff" }, "published");
+      await db.update(socialPosts).set({ status: "published", providerPostId: pageStoryId, publishedAt: new Date(), errorMessage: null, updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
+      await queueAndPublishPhotoAffiliateComment({ db, postId: input.postId, tenantId: input.tenantId, userId: input.userId, metadata, affiliateUrl: text(snapshot.affiliateUrl), page: row.page, connection: row.connection });
+      return { status: "published", providerPostId: pageStoryId, permalink };
+    }
     const photoId = text(receipt.id);
     if (!photoId) {
       await patchMetadata({ reconciliation: { state: "uncertain", reason: "meta_photo_id_missing", checkedAt: new Date().toISOString() } }, "needs_user_action");
