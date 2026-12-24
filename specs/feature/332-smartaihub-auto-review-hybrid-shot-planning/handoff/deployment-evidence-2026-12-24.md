@@ -16,6 +16,6 @@
 - Release controller health: HTTP 200; anonymous diagnostics: HTTP 403.
 - Public `https://smartaihub.app` health check: HTTP 200 in 77 ms; TLS valid; no health-check issues.
 - API smoke check: 12 routes reachable, 0 server errors, average response 86 ms.
-- Smoke tool reported two existing site-level observations: `/api/health` has no CORS header and `/404-test-page` returns the app shell with HTTP 200. These do not block service health and were not changed in this deployment.
+- Smoke tool reported two site-level observations during this run: `/api/health` has no CORS header and `/404-test-page` returns the app shell with HTTP 200. These do not block service health and were not changed in this deployment.
 
 The deployment confirms runtime availability. SPEC acceptance still requires a live provider/render review for visual continuity, face/product clearance, legibility, and narration sync.
