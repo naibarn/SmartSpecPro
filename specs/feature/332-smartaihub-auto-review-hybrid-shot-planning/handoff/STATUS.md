@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_OPTIONAL` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.
-- Manifest generation: 3
+- Next action: Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.
+- Manifest generation: 5
 
 ## Source-declared status and relationship claims
 

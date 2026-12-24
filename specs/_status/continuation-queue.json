@@ -5628,7 +5628,7 @@
       "decision": "CONTINUE_OPTIONAL",
       "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "priority": "P4",
-      "rationale": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+      "rationale": "Validate a Thai oil-flow insert with a live provider and updated Remotion executor. Check visual continuity, legibility and narration sync. Phase 3 mascot work is separate.",
       "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "spec_id": "332"
     },
