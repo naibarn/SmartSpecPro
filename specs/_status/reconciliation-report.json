@@ -150825,7 +150825,7 @@
     {
       "acceptance": "UNKNOWN",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "2481b386fe356db56e2152edc9452041bececee5",
+      "canonical_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",
@@ -150879,7 +150879,7 @@
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-12-24T03:04:22.996900Z",
+      "last_reconciled": "2026-12-24T07:17:58.484790Z",
       "lifecycle": "PARTIAL_INTEGRATED",
       "next_action": "Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.",
       "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",

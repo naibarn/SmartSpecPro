@@ -21,7 +21,7 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "2481b386fe356db56e2152edc9452041bececee5",
+    "expected_canonical_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
     "expected_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a"
   },
   "continuation": {
@@ -62,7 +62,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:ebe40580335caec1ce3c2ba52627d3f3e5a1e93b03fe34a5061f8d445f35f233",
+    "artifact_digest": "sha256:83ed3eb11398cc12026df40859b8aa90649b1a95cf94ec5d82a12b6a18df6e82",
     "environment": "DEV (legacy-debian-dev; smartaihub.app)",
     "evidence": [
       {
@@ -84,10 +84,29 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "31cc6fb07355d3c99d316c1ad9ce764fed33ab6b",
         "target": "legacy-debian-dev"
+      },
+      {
+        "api_smoke": {
+          "average_response_time_ms": 253,
+          "reachable": 3,
+          "routes_tested": 3,
+          "server_errors": 0
+        },
+        "artifact_digest": "sha256:83ed3eb11398cc12026df40859b8aa90649b1a95cf94ec5d82a12b6a18df6e82",
+        "deployed_at": "2026-12-24T07:13:09.350001+00:00",
+        "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/handoff/deployment-evidence-2026-12-24-stability-fix.md",
+        "public_health": {
+          "response_time_ms": 263,
+          "status": 200
+        },
+        "receipt_path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-f2f751a6778d8caa3f6ca915f2fb2105cd578707-6d21ab851cf4-1178.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": false,
-    "source_sha": "31cc6fb07355d3c99d316c1ad9ce764fed33ab6b",
+    "source_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
     "status": "DEPLOYED_VERIFIED"
   },
   "disposition": {
@@ -102,13 +121,13 @@
     "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 10,
+  "generation": 12,
   "identity": {
     "canonical_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
     "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-24T03:04:22.996900Z",
+      "last_evidence_at": "2026-12-24T07:17:58.484790Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-24T09:26:34+07:00",
       "spec_last_changed_at": "2026-12-24T09:26:34+07:00"
@@ -120,7 +139,8 @@
   },
   "implementation": {
     "checkpoint_shas": [
-      "2481b386fe356db56e2152edc9452041bececee5"
+      "2481b386fe356db56e2152edc9452041bececee5",
+      "f2f751a6778d8caa3f6ca915f2fb2105cd578707"
     ],
     "mapping": [],
     "source_paths": [
@@ -151,9 +171,9 @@
   },
   "integration": {
     "canonical_ref": "origin/main",
-    "canonical_sha": "2481b386fe356db56e2152edc9452041bececee5",
+    "canonical_sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
     "integrated": true,
-    "integrated_at": "2026-12-24T03:06:10Z"
+    "integrated_at": "2026-12-24T07:09:33Z"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -806,7 +826,7 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-24T03:04:22.996900Z",
+    "reconciled_at": "2026-12-24T07:17:58.484790Z",
     "sources": [
       {
         "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -879,7 +899,7 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-24T04:02:58.654843Z",
+  "updated_at": "2026-12-24T07:20:54.527735Z",
   "verification": {
     "baseline_issues": [
       "MarketplaceAutoReviewSetupPage.test.tsx expects a Compliance panel in the unchanged wrapper while mocking its detail component.",
@@ -913,6 +933,15 @@
         "scope": "pnpm --dir apps/web exec vitest run server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts; pnpm --dir packages/remotion-render build",
         "sha": "2481b386fe356db56e2152edc9452041bececee5",
         "time": "2026-12-24T03:05:17Z"
+      },
+      {
+        "outcome": "33/33 tests passed; no live provider or render was started.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "profile": "quick",
+        "resource": "MemAvailable 25,823,980 kB before and 25,779,052 kB after; exit 0, no OOM, exit 137, or SIGKILL.",
+        "scope": "pnpm --dir apps/web exec vitest run server/services/__tests__/marketplaceAutoReviewAutomation.recovery.test.ts",
+        "sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
+        "time": "2026-12-24T14:19:28+07:00"
       }
     ],
     "freshness": "FRESH",
@@ -920,7 +949,7 @@
       "quick",
       "package"
     ],
-    "sha": "2481b386fe356db56e2152edc9452041bececee5",
+    "sha": "f2f751a6778d8caa3f6ca915f2fb2105cd578707",
     "status": "PARTIAL",
     "task_regressions": []
   }
