@@ -4,11 +4,14 @@ import {
   buildStagedVideoPrompt,
   isStagedCastMemberMinor,
   isStagedProductVisibleInShot,
+  isProductShowcasePersonShot,
+  resolveProductShowcaseCastIdsForShot,
   type StagedCastMember,
   type StagedStoryArcPlan,
   type StagedStoryArcShot,
   type StagedDialogueTurn,
 } from "./marketplaceAutoReviewStoryArcPlanner";
+import { stripStagedDialogueSpeakerLabels } from "../../shared/marketplaceAutoReview/stagedDialogue";
 import {
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
@@ -115,13 +118,16 @@ export function buildValidatedStagedImagePromptFallback(input: {
   const allCharacters = activeReferences.filter(
     reference => reference.role === "character"
   );
-  const selectedCastIds = new Set(input.shot.castInShot ?? []);
+  const selectedCastIds = new Set(
+    resolveProductShowcaseCastIdsForShot(input.plan, input.shot)
+  );
   const hasExplicitCastSelection = Array.isArray(input.shot.castInShot);
   const selectedCharacters = allCharacters
     .map((reference, castIndex) => ({ reference, castIndex }))
     .filter(({ castIndex }) =>
-      input.plan.contentMode !== "product_showcase" &&
-      (!hasExplicitCastSelection ||
+      (input.plan.contentMode === "product_showcase"
+        ? selectedCastIds.has(castIdForCharacterIndex(castIndex))
+        : !hasExplicitCastSelection ||
         selectedCastIds.has(castIdForCharacterIndex(castIndex)))
     );
   const productOffset = productReferences.length;
@@ -142,7 +148,9 @@ export function buildValidatedStagedImagePromptFallback(input: {
   const minorPresent = selectedCast.some(isStagedCastMemberMinor);
   const productLock = productReferences.length
     ? input.plan.contentMode === "product_showcase"
-      ? `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference and keep it clearly visible as the hero object for the entire frame. Never replace it with a person, an empty setting, or a generic prop. Do not depict any person, presenter, character, face, body, hand, or human silhouette; narration is off-camera voice-over only. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
+      ? isProductShowcasePersonShot(input.plan, input.shot.shotId)
+        ? `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference and keep it clearly visible as the hero object for the entire frame. This is the single designated person shot: include exactly one small adult person or selected character only as a secondary scale cue. Keep the product unobstructed; no presenter, visible speaker, or lip-sync. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
+        : `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference and keep it clearly visible as the hero object for the entire frame. Never replace it with a person, an empty setting, or a generic prop. Do not depict any person, presenter, character, face, body, hand, or human silhouette; narration is off-camera voice-over only. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
       : `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
     : "Do not introduce the specific product into this shot; use only generic props from the approved direction.";
   const prompt = [
@@ -156,7 +164,7 @@ export function buildValidatedStagedImagePromptFallback(input: {
       : "Use a clear cinematic camera composition with realistic lighting and focus.",
     input.shot.dialogue
       ? input.plan.contentMode === "product_showcase"
-        ? `Treat this only as off-camera voice-over. Do not depict a speaker or turn the narration into people in the image: ${compactPromptText(input.shot.dialogue, 220)}`
+        ? `Treat this only as off-camera voice-over. Do not depict a speaker or turn the narration into people in the image: ${compactPromptText(stripStagedDialogueSpeakerLabels(input.shot.dialogue), 220)}`
         : `Reflect this dialogue and emotion without rendering it as text: ${compactPromptText(input.shot.dialogue, 220)}`
       : "Reflect the approved shot's emotion and situation.",
     productLock,

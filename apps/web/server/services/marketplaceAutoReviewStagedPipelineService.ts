@@ -41,6 +41,7 @@ import {
   generateStagedStoryArcPlanWithLLM,
   isStagedCastMemberMinor,
   isStagedProductVisibleInShot,
+  resolveProductShowcaseCastIdsForShot,
   removeStagedMinorDialogueLines,
   type StagedCastMember,
   type StagedStoryArcLanguagePlan,
@@ -2478,13 +2479,22 @@ async function handleImageProvider(params: {
       plan: params.plan,
       shotId: params.shotId,
     });
+    const castInShot = params.plan.contentMode === "product_showcase"
+      ? resolveProductShowcaseCastIdsForShot(params.plan, shot)
+      : shotCastSelection.castInShot;
     const { ordered: orderedItems, shotCharacterItems } =
       buildShotOrderedReferenceItems({
         productItems: productVisible ? productItems : [],
-        characterItems: params.plan.contentMode === "product_showcase" ? [] : allCharacterItems,
+        characterItems: allCharacterItems,
         environmentItems,
-        castInShot: shotCastSelection.castInShot,
-        castLooks: shotCastSelection.castLooks,
+        castInShot,
+        castLooks: params.plan.contentMode === "product_showcase"
+          ? Object.fromEntries(
+              Object.entries(shotCastSelection.castLooks ?? {}).filter(([castId]) =>
+                castInShot.includes(castId)
+              )
+            )
+          : shotCastSelection.castLooks,
       });
     characterItems = shotCharacterItems;
     // Products first (@Image1, ...), then this shot's characters (@Image2, ...)

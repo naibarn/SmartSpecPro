@@ -29,6 +29,7 @@ import {
 import {
   normalizeStagedDialogueTranscript,
   normalizeStagedSpeakerLine,
+  stripStagedDialogueSpeakerLabels,
 } from "../../shared/marketplaceAutoReview/stagedDialogue";
 import {
   marketplaceAutoReviewVisualStyleLabel,
@@ -245,6 +246,7 @@ function normalizeStagedCreativeMetadata(value: unknown):
     "productExposureLevel",
     "visualEntertainmentFormat",
     "narrationMode",
+    "narrationVoiceProfile",
     "plotStructure",
     "audioMode",
     "musicDirection",
@@ -1754,6 +1756,29 @@ export function isStagedProductVisibleInShot(
   return /\b(?:product|appliance|machine|device|fountain)\b|สินค้า|ผลิตภัณฑ์|ตัวเครื่อง|น้ำพุแมว|เครื่องชงกาแฟ|สินค้าอ้างอิง/u.test(visualText);
 }
 
+export function isProductShowcasePersonShot(
+  plan: Pick<StagedStoryArcPlan, "contentMode" | "shots">,
+  shotId: number,
+): boolean {
+  if (plan.contentMode !== "product_showcase") return false;
+  const personShot = plan.shots[1] ?? plan.shots[0];
+  return personShot?.shotId === shotId;
+}
+
+export function resolveProductShowcaseCastIdsForShot(
+  plan: Pick<StagedStoryArcPlan, "contentMode" | "shots" | "cast">,
+  shot: Pick<StagedStoryArcShot, "shotId" | "castInShot">,
+): string[] {
+  if (plan.contentMode !== "product_showcase") return shot.castInShot ?? [];
+  if (!isProductShowcasePersonShot(plan, shot.shotId)) return [];
+  const adultCast = (plan.cast ?? []).filter(member => !isStagedCastMemberMinor(member));
+  const plannedAdultCastId = shot.castInShot?.find(castId =>
+    adultCast.some(member => member.castId === castId)
+  );
+  const adultCastId = plannedAdultCastId ?? adultCast[0]?.castId;
+  return adultCastId ? [adultCastId] : [];
+}
+
 export type StagedStoryArcLanguagePlan = {
   summaryLanguage: "th" | "en";
   dialogueLanguage: "th" | "en";
@@ -1811,6 +1836,7 @@ export type StagedStoryArcPlan = {
     visualEventTypes?: string[];
     visualEvents?: string[];
     narrationMode?: string;
+    narrationVoiceProfile?: string;
     plotStructure?: string;
     audioMode?: string;
     musicDirection?: string;
@@ -1877,6 +1903,7 @@ export function buildStagedImagePrompt(input: {
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
   const isProductShowcaseContent = contentMode === "product_showcase";
+  const showcasePersonShot = isProductShowcasePersonShot(input.plan, input.shot.shotId);
   const productShowcaseVisualProfile = isProductShowcaseContent
     ? resolveMarketplaceAutoReviewProductShowcaseProfile({
         productName: input.plan.product.productName,
@@ -1884,7 +1911,10 @@ export function buildStagedImagePrompt(input: {
         specs: input.plan.product.specs,
       })
     : "";
-  const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
+  const normalizedDialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
+  const dialogue = isProductShowcaseContent
+    ? stripStagedDialogueSpeakerLabels(normalizedDialogue)
+    : normalizedDialogue;
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
   );
@@ -1909,16 +1939,18 @@ export function buildStagedImagePrompt(input: {
   // indexing them by position in the filtered list would attribute shot 3's
   // lone supporting character to `cast-1`.
   const allCharacterItems = activeItems.filter(item => item.role === "character");
-  const shotCastIds = new Set(input.shot.castInShot ?? []);
+  const shotCastIds = new Set(
+    resolveProductShowcaseCastIdsForShot(input.plan, input.shot)
+  );
   const hasExplicitCastSelection = Array.isArray(input.shot.castInShot);
   const characterEntries = allCharacterItems
     .map((item, castIndex) => ({ item, castIndex }))
     .filter(entry =>
       isProductShowcaseContent
-        ? false
+        ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
         : hasExplicitCastSelection
-          ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
-          : true
+        ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
+        : true
     );
   const characterItems = characterEntries.map(entry => entry.item);
   const minorNamesInShot = characterEntries
@@ -2099,13 +2131,17 @@ export function buildStagedImagePrompt(input: {
         : []),
       hasProduct
         ? isProductShowcaseContent
-          ? "จัดองค์ประกอบให้สินค้าเป็นวัตถุหลักที่ต้องเห็นชัดและคงอยู่ในทุกเฟรม ห้ามแทนสินค้าด้วยคน ฉากว่าง หรือพร็อพทั่วไป"
+          ? showcasePersonShot
+            ? "จัดองค์ประกอบให้สินค้าเป็นวัตถุหลักที่ต้องเห็นชัดและคงอยู่ในทุกเฟรม มีคนหรือตัวละครผู้ใหญ่เพียงหนึ่งคนเป็นตัวเทียบสเกลขนาดเล็กในช็อตนี้ โดยห้ามบังหรือแทนสินค้า"
+            : "จัดองค์ประกอบให้สินค้าเป็นวัตถุหลักที่ต้องเห็นชัดและคงอยู่ในทุกเฟรม ห้ามแทนสินค้าด้วยคน ฉากว่าง หรือพร็อพทั่วไป"
           : isProductInspiredContent || isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
-            ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
-            : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
+          ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
+          : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
         : "จัดองค์ประกอบตามการกระทำหลักของช็อต โดยคงพร็อพให้เป็นของทั่วไปและไม่ให้สินค้าจริงเข้าฉาก",
       isProductShowcaseContent
-        ? `แสดงสินค้าหรือสถาปัตยกรรมจริงตามภาพอ้างอิงเป็นวัตถุหลักของช็อต: ${input.shot.movementDirection || input.shot.visualSummary}. ห้ามแสดงคน ใบหน้า ร่างกาย มือ หรือเงาคน; บทพูดเป็นเสียงบรรยายนอกจอเท่านั้น`
+        ? showcasePersonShot
+          ? `แสดงสินค้าหรือสถาปัตยกรรมจริงตามภาพอ้างอิงเป็นวัตถุหลักของช็อต: ${input.shot.movementDirection || input.shot.visualSummary}. ให้มีคนหรือตัวละครผู้ใหญ่เพียงหนึ่งคนขนาดเล็กเป็นตัวเทียบสเกล ห้ามบังหรือแย่งจุดเด่นจากสินค้า และห้ามเป็นผู้พูดหน้ากล้อง; บทพูดเป็นเสียงบรรยายนอกจอเท่านั้น`
+          : `แสดงสินค้าหรือสถาปัตยกรรมจริงตามภาพอ้างอิงเป็นวัตถุหลักของช็อต: ${input.shot.movementDirection || input.shot.visualSummary}. ห้ามแสดงคน ใบหน้า ร่างกาย มือ หรือเงาคน; บทพูดเป็นเสียงบรรยายนอกจอเท่านั้น`
         : `แสดงการกระทำนี้กำลังเกิดขึ้นจริง ณ จังหวะต้นของภาพ: ${input.shot.movementDirection || input.shot.visualSummary}. ให้มือและท่าทางทำสิ่งที่บทพูดระบุโดยตรง ห้ามแทนด้วยการนั่งคุยหรือวางสินค้าไว้ข้างหน้าเฉย ๆ`,
       ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
         ? ["การดูแลเส้นผมต้องดูเป็นกิจวัตรจริงและสุภาพ: เห็นเฉพาะศีรษะ/เส้นผมกับมือที่กำลังทำงาน เสื้อผ้าทึบแสงปกปิดไหล่และลำตัว ไม่มีภาพเปลือยหรือท่าทางเชิงยั่วยุ"]
@@ -2190,7 +2226,9 @@ export function buildStagedImagePrompt(input: {
       : []),
     ...(isProductShowcaseContent
       ? [
-          "PRODUCT SHOWCASE VISUAL PRIORITY: The exact supplied product, building, vehicle, furnishing, or architectural installation must be visible and remain the visual hero for this entire shot. Keep it in frame throughout; never replace it with a person, an empty setting, or a generic prop. Use a striking product-first composition, elegant scale, truthful materials, considered lighting, craftsmanship details, and a believable setting. Product-only imagery: do not depict any person, presenter, character, face, body, hand, or human silhouette, even when mentioned in the approved shot brief; narration is off-camera voice-over only. Preserve the product's exact identity and geometry. For installed fixtures show them installed in their intended elevated/location context; for vehicles prioritize exterior form and meaningful interior details; for jewelry use refined macro/detail views. Do not invent features or change the design.",
+          showcasePersonShot
+            ? "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the exact supplied product clearly visible as the hero in every frame. This is the single designated person shot: include exactly one small, adult person or selected character as a secondary scale/context cue. Keep them unobtrusive; they must never cover, replace, hold, or present the product. No other people, visible speaker, or lip-sync. All other shots are product-only. Treat dialogue as off-camera voice-over. Preserve the product's exact identity and geometry."
+            : "PRODUCT SHOWCASE VISUAL PRIORITY: The exact supplied product, building, vehicle, furnishing, or architectural installation must be visible and remain the visual hero for this entire shot. Keep it in frame throughout; never replace it with a person, an empty setting, or a generic prop. Use a striking product-first composition, elegant scale, truthful materials, considered lighting, craftsmanship details, and a believable setting. Product-only imagery: do not depict any person, presenter, character, face, body, hand, or human silhouette, even when mentioned in the approved shot brief; narration is off-camera voice-over only. Preserve the product's exact identity and geometry. For installed fixtures show them installed in their intended elevated/location context; for vehicles prioritize exterior form and meaningful interior details; for jewelry use refined macro/detail views. Do not invent features or change the design.",
           productShowcaseVisualProfile,
         ]
       : []),
@@ -2240,11 +2278,15 @@ export function buildStagedImagePrompt(input: {
       : []),
     hasProduct
       ? isProductShowcaseContent
-        ? "Compose the frame around the exact supplied product as the clear hero object, visible throughout. Never replace it with a person, an empty setting, or a generic prop."
+        ? showcasePersonShot
+          ? "Compose the frame around the exact supplied product as the clear hero object, visible throughout, with one small adult person as a secondary scale cue."
+          : "Compose the frame around the exact supplied product as the clear hero object, visible throughout. Never replace it with a person, an empty setting, or a generic prop."
         : "Compose the frame around the story and its main action. Include the product only as the shot direction calls for it; let it read as a natural story object, not a sales display."
       : "Compose the frame around the shot's main action. Keep any prop generic as described and leave the specific product out of frame.",
     isProductShowcaseContent
-      ? `Show the exact supplied product as the hero at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. No people, faces, bodies, hands, silhouettes, presenters, or visible speakers; approved dialogue is off-camera voice-over only.`
+      ? showcasePersonShot
+        ? `Show the exact supplied product as the hero at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Include exactly one small adult person or selected character only as a secondary scale cue; keep the product unobstructed and visually dominant, with no presenter or lip-sync. Approved dialogue is off-camera voice-over only.`
+        : `Show the exact supplied product as the hero at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. No people, faces, bodies, hands, silhouettes, presenters, or visible speakers; approved dialogue is off-camera voice-over only.`
       : `Show this exact action visibly in progress at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Hands and body posture must perform what the dialogue says; do not replace it with people sitting and talking or a product merely placed beside them.`,
     ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
       ? ["For hair-care actions, show a natural, modest routine: focus on the head/hair and working hands; wear opaque clothing that covers shoulders and torso; no nudity or suggestive posing."]
@@ -2261,7 +2303,9 @@ export function buildStagedImagePrompt(input: {
     "Photorealistic cinematic image, vertical 9:16. Do not invent accessories, claims, added text, price, badges, logos, watermarks, or marketplace UI. Preserve all existing product labels and printed marks from the reference.",
     hasProduct
       ? isProductShowcaseContent
-        ? "Keep the exact supplied product clearly visible as the hero object for the entire frame. No person or human body part may appear. Do not render dialogue as on-screen text."
+        ? showcasePersonShot
+          ? "Keep the exact supplied product clearly visible as the hero object for the entire frame. Include exactly one small adult person or selected character as a secondary scale cue, with no other person or human body part. Do not render dialogue as on-screen text."
+          : "Keep the exact supplied product clearly visible as the hero object for the entire frame. No person or human body part may appear. Do not render dialogue as on-screen text."
         : "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
     visualStyleDirective,
@@ -2332,12 +2376,21 @@ export function buildStagedVideoPrompt(input: {
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
   const isProductShowcaseContent = contentMode === "product_showcase";
+  const showcasePersonShot = isProductShowcasePersonShot(input.plan, input.shot.shotId);
   const productShowcaseVisualProfile = isProductShowcaseContent
     ? resolveMarketplaceAutoReviewProductShowcaseProfile({
         productName: input.plan.product.productName,
         description: input.plan.product.description ?? "",
         specs: input.plan.product.specs,
       })
+    : "";
+  const configuredNarrationVoice = clean(input.plan.creativeMetadata?.narrationVoiceProfile);
+  const narrationVoiceDirective = isProductShowcaseContent
+    ? configuredNarrationVoice
+      ? `VOICE CONTINUITY LOCK: Use the same off-camera narrator voice in every shot: ${configuredNarrationVoice}. Do not change speaker identity, gender presentation, pitch, timbre, accent, pacing, or delivery between clips.`
+      : input.plan.languagePlan?.dialogueLanguage === "en"
+        ? "VOICE CONTINUITY LOCK: Use one consistent off-camera adult female narrator in every shot: warm, polished mid-low register, clear neutral English diction, calm confident delivery, and measured pacing. Keep the same speaker identity, pitch, timbre, accent, and delivery across all clips. Never read speaker-name labels aloud."
+        : "ล็อกเสียงบรรยายให้คงที่ทุกช็อต: ใช้ผู้บรรยายหญิงวัยผู้ใหญ่คนเดิม เสียงโทนอุ่น นุ่มลึกช่วงกลางค่อนไปทางต่ำ ออกเสียงภาษาไทยชัด สำเนียงไทยกลาง จังหวะสุขุม มั่นใจ และเว้นวรรคพอดี ใช้เอกลักษณ์เสียง ระดับเสียง เนื้อเสียง สำเนียง และวิธีพูดเดิมทุกคลิป ห้ามอ่านชื่อผู้พูดออกเสียง"
     : "";
   const durationSeconds = input.shot.durationSeconds;
   const emotionalHint = composeSceneEmotionHintBestEffort(
@@ -2362,7 +2415,10 @@ export function buildStagedVideoPrompt(input: {
   // to a prompt. Vertical Drama uses the same pattern: resolve each spoken
   // name against labeled character portraits, then bind it to the matching
   // face in the accepted start frame.
-  const safeDialogue = removeStagedMinorDialogueLines(input.shot.dialogue, cast);
+  const safeDialogueSource = removeStagedMinorDialogueLines(input.shot.dialogue, cast);
+  const safeDialogue = isProductShowcaseContent
+    ? stripStagedDialogueSpeakerLabels(safeDialogueSource)
+    : safeDialogueSource;
   const namedDialogue = parseSpeakerNamedDialogue(safeDialogue);
   const minorCast = cast.filter(isStagedCastMemberMinor);
   const usesSpeakerBinding = !isProductShowcaseContent &&
@@ -2504,8 +2560,11 @@ export function buildStagedVideoPrompt(input: {
         ? [documentaryMascotVideoInstruction, "รักษาภาพและการเคลื่อนไหวให้ตรงกับข้อเท็จจริงหรือขั้นตอนที่ช็อตนี้กำลังอธิบาย ห้ามเพิ่มตัวเลข ป้าย หรือข้อมูลใหม่"]
         : []),
       ...(isProductShowcaseContent
-        ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product or architecture as the hero throughout this shot. Use slow, deliberate camera movement that reveals form, finish, scale, installation, exterior or interior detail as appropriate. No presenter, character action, lip-sync, or person in frame unless the approved shot brief explicitly requires a person; any such person stays secondary. Use the approved dialogue only as voice-over narration. Preserve exact product design and do not invent features.", productShowcaseVisualProfile]
+      ? [showcasePersonShot
+        ? "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product clearly visible as the hero throughout this shot. Include exactly one small adult person or selected character only as a secondary scale cue. No presenter, visible speaker, or lip-sync. Treat approved dialogue as voice-over narration."
+        : "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product or architecture as the hero throughout this shot. Use slow, deliberate camera movement that reveals form, finish, scale, installation, exterior or interior detail as appropriate. No presenter, character action, lip-sync, or person in frame. Use the approved dialogue only as voice-over narration. Preserve exact product design and do not invent features.", productShowcaseVisualProfile]
         : []),
+      ...(narrationVoiceDirective ? [narrationVoiceDirective] : []),
       ...stagedCreativePromptLines(input.plan.creativeMetadata, "th"),
       ...(input.plan.creativeMetadata?.narrativeApproach
         ? [`แนวทางการเล่า: ${input.plan.creativeMetadata.narrativeApproach}`]
@@ -2589,8 +2648,11 @@ export function buildStagedVideoPrompt(input: {
       ? [documentaryMascotVideoInstruction, "Keep motion and visuals faithful to the fact or process this shot explains. Do not add numbers, labels, or new information."]
       : []),
     ...(isProductShowcaseContent
-      ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product, building, vehicle, furnishing, or installation clearly visible as the visual hero for the entire shot. Reveal its form, finish, scale, installed context, exterior/interior detail, or supported assembly state with slow, deliberate camera movement. Product-only visuals: no presenter, character action, visible speaker, lip-sync, person, face, body, hand, or human silhouette, even if the approved shot brief describes one. Treat the approved dialogue only as off-camera voice-over. Preserve exact product geometry and component continuity; do not invent features or parts.", productShowcaseVisualProfile]
+      ? [showcasePersonShot
+        ? "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product clearly visible as the hero throughout this shot. Include exactly one small adult person or selected character only as a secondary scale cue. No presenter, visible speaker, or lip-sync. Treat approved dialogue as off-camera voice-over."
+        : "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product, building, vehicle, furnishing, or installation clearly visible as the visual hero for the entire shot. Reveal its form, finish, scale, installed context, exterior/interior detail, or supported assembly state with slow, deliberate camera movement. Product-only visuals: no presenter, character action, visible speaker, lip-sync, person, face, body, hand, or human silhouette, even if the approved shot brief describes one. Treat the approved dialogue only as off-camera voice-over. Preserve exact product geometry and component continuity; do not invent features or parts.", productShowcaseVisualProfile]
       : []),
+    ...(narrationVoiceDirective ? [narrationVoiceDirective] : []),
     ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
     ...(input.plan.creativeMetadata?.narrativeApproach
       ? [`Narrative approach: ${input.plan.creativeMetadata.narrativeApproach}`]
@@ -3574,6 +3636,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       productExposureLevel: z.string().trim().min(1).max(160).optional(),
       visualEntertainmentFormat: z.string().trim().min(1).max(120).optional(),
       narrationMode: z.string().trim().min(1).max(120).optional(),
+      narrationVoiceProfile: z.string().trim().min(1).max(300).optional(),
       plotStructure: z.string().trim().min(1).max(240).optional(),
       visualEventTypes: z.array(z.string().trim().min(1).max(100)).max(12).optional(),
       visualEvents: z.array(z.string().trim().min(1).max(160)).max(24).optional(),

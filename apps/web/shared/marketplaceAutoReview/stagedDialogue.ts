@@ -48,3 +48,16 @@ export function normalizeStagedDialogueTranscript(value: string): string {
     return `${leadingWhitespace}${prefix.speakerName}: ${spokenLine}`;
   });
 }
+
+/** Remove transcript speaker labels when the text is rendered as narration. */
+export function stripStagedDialogueSpeakerLabels(value: string): string {
+  return value
+    .split(/\r?\n/)
+    .map(rawLine => {
+      const line = rawLine.trim();
+      const prefix = parseSpeakerPrefix(line);
+      return prefix?.line ? prefix.line : line;
+    })
+    .filter(Boolean)
+    .join("\n");
+}

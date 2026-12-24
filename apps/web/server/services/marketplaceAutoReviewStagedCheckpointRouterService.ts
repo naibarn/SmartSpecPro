@@ -53,6 +53,7 @@ import {
   generateStagedStoryArcPlanWithLLM,
   isStagedCastMemberMinor,
   isStagedProductVisibleInShot,
+  resolveProductShowcaseCastIdsForShot,
   getStagedDialogueSpeakerLabels,
   parseStagedDialogueTurns,
   removeStagedMinorDialogueLines,
@@ -7473,6 +7474,9 @@ export function buildStagedSingleShotRefreshInput(input: {
     plan,
     shotId: input.shotId,
   });
+  const castInShot = plan.contentMode === "product_showcase"
+    ? resolveProductShowcaseCastIdsForShot(plan, planShot)
+    : shotCastSelection.castInShot;
   const wardrobeCastIds = new Set(
     (plan.cast ?? [])
       .filter(member => member.storyWardrobeContinuity === true)
@@ -7530,14 +7534,18 @@ export function buildStagedSingleShotRefreshInput(input: {
             : available;
         })()
       : [],
-    characterItems: plan.contentMode === "product_showcase"
-      ? []
-      : activeManifestItems.filter((item: any) => item.role === "character"),
+    characterItems: activeManifestItems.filter((item: any) => item.role === "character"),
     environmentItems: activeManifestItems.filter(
       (item: any) => item.role === "environment"
     ),
-    castInShot: shotCastSelection.castInShot,
-    castLooks: shotCastSelection.castLooks,
+    castInShot,
+    castLooks: plan.contentMode === "product_showcase"
+      ? Object.fromEntries(
+          Object.entries(shotCastSelection.castLooks ?? {}).filter(([castId]) =>
+            castInShot.includes(castId)
+          )
+        )
+      : shotCastSelection.castLooks,
   }).ordered;
 
   const baseReferenceManifest: SequentialReferenceManifestEntry[] =

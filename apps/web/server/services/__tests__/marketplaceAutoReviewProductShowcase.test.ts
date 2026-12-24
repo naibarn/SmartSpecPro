@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildStagedImagePrompt,
   buildStagedVideoPrompt,
+  isProductShowcasePersonShot,
   isStagedProductVisibleInShot,
+  resolveProductShowcaseCastIdsForShot,
   resolveMarketplaceAutoReviewProductShowcaseProfile,
   type StagedStoryArcPlan,
 } from "../marketplaceAutoReviewStoryArcPlanner";
+import { buildValidatedStagedImagePromptFallback } from "../marketplaceAutoReviewStagedPromptCompiler";
+import { stripStagedDialogueSpeakerLabels } from "../../../shared/marketplaceAutoReview/stagedDialogue";
 
 describe("Auto Review product showcase visual profiles", () => {
   it.each([
@@ -80,7 +84,7 @@ describe("Auto Review product showcase visual profiles", () => {
     expect(videoPrompt).toContain("voice-over narration");
   });
 
-  it("keeps the product reference visible and removes character references from every showcase shot", () => {
+  it("keeps every shot product-first and includes one small adult character in one shot", () => {
     const shot = {
       shotId: 1,
       title: "Crystal chandelier",
@@ -91,6 +95,13 @@ describe("Auto Review product showcase visual profiles", () => {
       durationSeconds: 8,
       productInShot: false,
       castInShot: ["cast-1"],
+    };
+    const personShot = {
+      ...shot,
+      shotId: 2,
+      title: "Chandelier scale",
+      visualSummary: "The installed chandelier fills the grand stairwell.",
+      movementDirection: "The camera slowly reveals the chandelier's full scale.",
     };
     const plan: StagedStoryArcPlan = {
       planRevision: 1,
@@ -104,7 +115,7 @@ describe("Auto Review product showcase visual profiles", () => {
         specs: {},
         imageUrls: ["https://example.test/chandelier.png"],
       },
-      shots: [shot],
+      shots: [shot, personShot],
       referenceManifestHash: "manifest-hash",
       storyPlanHash: "plan-hash",
       source: "llm_story_arc",
@@ -125,13 +136,54 @@ describe("Auto Review product showcase visual profiles", () => {
         { url: "https://example.test/presenter.png", role: "character" },
       ],
     });
+    const personImagePrompt = buildStagedImagePrompt({
+      plan,
+      shot: personShot,
+      customManifest: [
+        { url: "https://example.test/chandelier.png", role: "product" },
+        { url: "https://example.test/presenter.png", role: "character" },
+      ],
+    });
     const videoPrompt = buildStagedVideoPrompt({ plan, shot });
+    const personVideoPrompt = buildStagedVideoPrompt({ plan, shot: personShot });
+    const fallbackPersonPrompt = buildValidatedStagedImagePromptFallback({
+      plan,
+      shot: personShot,
+      maxChars: 1800,
+      customManifest: [
+        { url: "https://example.test/chandelier.png", role: "product" },
+        { url: "https://example.test/presenter.png", role: "character" },
+      ],
+    });
 
     expect(isStagedProductVisibleInShot(shot, plan.product.productName, plan.contentMode)).toBe(true);
+    expect(isProductShowcasePersonShot(plan, shot.shotId)).toBe(false);
+    expect(isProductShowcasePersonShot(plan, personShot.shotId)).toBe(true);
+    expect(resolveProductShowcaseCastIdsForShot(plan, shot)).toEqual([]);
+    expect(resolveProductShowcaseCastIdsForShot(plan, personShot)).toEqual(["cast-1"]);
     expect(imagePrompt).toContain("Use @Image1 as the primary product reference");
     expect(imagePrompt).not.toContain("@Image2");
     expect(imagePrompt).toContain("do not depict any person, presenter, character, face, body, hand, or human silhouette");
+    expect(personImagePrompt).toContain("Use @Image1 as the primary product reference");
+    expect(personImagePrompt).toContain("Use @Image2 as the primary person/character reference");
+    expect(personImagePrompt).toContain("exactly one small adult person or selected character");
     expect(videoPrompt).toContain("no presenter, character action, visible speaker, lip-sync, person, face, body, hand, or human silhouette");
-    expect(videoPrompt).not.toContain("unless the approved shot brief explicitly requires");
+    expect(videoPrompt).toContain("The crystal chandelier catches the light.");
+    expect(videoPrompt).not.toContain("Narrator:");
+    expect(videoPrompt).toContain("ล็อกเสียงบรรยายให้คงที่ทุกช็อต: ใช้ผู้บรรยายหญิงวัยผู้ใหญ่คนเดิม");
+    expect(personVideoPrompt).toContain("exactly one small adult person or selected character only as a secondary scale cue");
+    expect(personVideoPrompt).not.toContain("Product-only visuals");
+    expect(personVideoPrompt).toContain("The crystal chandelier catches the light.");
+    expect(personVideoPrompt).not.toContain("Narrator:");
+    expect(personVideoPrompt.match(/ล็อกเสียงบรรยายให้คงที่ทุกช็อต:[^\n]+/)?.[0]).toEqual(
+      videoPrompt.match(/ล็อกเสียงบรรยายให้คงที่ทุกช็อต:[^\n]+/)?.[0],
+    );
+    expect(fallbackPersonPrompt).toContain("single designated person shot");
+  });
+
+  it("strips speaker labels from multi-line product-showcase voiceover only", () => {
+    expect(stripStagedDialogueSpeakerLabels("มินตรา: ฐานทรงสี่เหลี่ยมเป็นเส้นสายหลัก\nNarrator: แสงสะท้อนบนพื้นผิว")).toBe(
+      "ฐานทรงสี่เหลี่ยมเป็นเส้นสายหลัก\nแสงสะท้อนบนพื้นผิว",
+    );
   });
 });
