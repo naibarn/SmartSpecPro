@@ -197,7 +197,7 @@ describe("SPEC-332 product comparison overlays", () => {
       shots: [
         {
           shotId: 1,
-          dialogue: "Nida: รุ่นนี้มีดำ เขียวเข้ม แล้วก็เบจ",
+          dialogue: "Nida: รุ่นนี้มีดำ เขียวเข้ม แล้วก็เบจ\nSunita: หยิบมาเรียงให้ดูทีละตัว",
           dialogueTurns: [
             { speakerName: "Nida", line: "รุ่นนี้มีดำ เขียวเข้ม แล้วก็เบจ" },
             { speakerName: "Sunita", line: "หยิบมาเรียงให้ดูทีละตัว" },

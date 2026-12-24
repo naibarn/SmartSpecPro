@@ -119,7 +119,7 @@ export function planHybridShots(input: {
     else if (!kind) reason = "no_explanation";
     else if (
       length > 42 ||
-      /[<>\r\n]/.test(label) ||
+      /[<>\r\n]/.test(overlayLabel) ||
       clip.durationFrames < template.fps * Math.max(2, length / 12 + 0.5)
     )
       reason = "readability";
