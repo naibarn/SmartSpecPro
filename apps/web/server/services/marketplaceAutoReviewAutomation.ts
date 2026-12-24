@@ -1537,7 +1537,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   }
   const hasSubmittedMedia = Object.values(record(record(persisted.stagedPipeline).tasks))
     .some(task => ["pending", "processing", "submitted", "waiting_external"].includes(text(record(task).status)));
-  if (persisted.generateVideo !== false && !hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
+  if (persisted.generateVideo === true && !hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
     enabled: persisted.allowBasicVideoFallback,
     runStatus: run.status,
     outputMode: run.outputMode,
@@ -2536,7 +2536,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           }));
           return;
         }
-        if (rawMetadata.generateVideo === false) {
+        if (rawMetadata.generateVideo !== true) {
           await completePromptOnlyRun({
             db,
             run,
@@ -2646,7 +2646,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "video_generation") {
-      if (rawMetadata.generateVideo === false) {
+      if (rawMetadata.generateVideo !== true) {
         if (allPromptsReady(shots, checkpoints, "video")) {
           await completePromptOnlyRun({
             db,

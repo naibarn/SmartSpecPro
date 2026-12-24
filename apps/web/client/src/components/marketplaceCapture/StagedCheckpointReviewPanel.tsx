@@ -3004,7 +3004,7 @@ export function StagedCheckpointReviewPanel(props: {
     video_prompts: `Prompt วิดีโอ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
     video_generation: `คลิปวิดีโอ ${autoContinuationShots.filter(shot => shot.videoArtifactHash && shot.videoArtifactUrl).length}/${autoContinuationTotalShots} ช็อต`,
     complete:
-      props.state?.generateVideo === false
+      props.state?.generateVideo !== true
         ? "Prompt วิดีโอครบแล้ว · หยุดก่อนสร้างคลิป"
         : "วิดีโอฉบับเต็มพร้อมตรวจ",
   };
@@ -3194,7 +3194,7 @@ export function StagedCheckpointReviewPanel(props: {
                 : autoContinuationStalled
                   ? `งานอัตโนมัติหยุดรอ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
                 : autoContinuation.status === "completed"
-                  ? props.state?.generateVideo === false
+                  ? props.state?.generateVideo !== true
                     ? "สร้าง Prompt วิดีโอครบทุกช็อตแล้ว · หยุดก่อนสร้างคลิป"
                     : "วิดีโอฉบับเต็มพร้อมตรวจแล้ว"
                   : `กำลังทำงานอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
@@ -3214,7 +3214,7 @@ export function StagedCheckpointReviewPanel(props: {
                 : autoContinuationWaiting
                   ? autoContinuation.safeMessage ?? autoContinuationWorkerStatusLabel
               : autoContinuation.status === "completed"
-                ? props.state?.generateVideo === false
+                ? props.state?.generateVideo !== true
                   ? "Prompt วิดีโอทั้งหมดบันทึกไว้แล้ว ระบบไม่ได้สร้างคลิปหรือรวมวิดีโอตามตัวเลือก"
                   : "ระบบสร้างวิดีโอฉบับเต็มพร้อมให้ตรวจแล้ว"
                 : autoContinuationWorkerStatusLabel}
@@ -3222,7 +3222,7 @@ export function StagedCheckpointReviewPanel(props: {
           <Stepper
             activeStep={autoContinuationStageIndex}
             label={
-              props.state?.generateVideo === false
+              props.state?.generateVideo !== true
                 ? "ขั้นตอนสร้าง Prompt วิดีโออัตโนมัติ"
                 : "ขั้นตอนสร้างวิดีโอฉบับเต็มอัตโนมัติ"
             }

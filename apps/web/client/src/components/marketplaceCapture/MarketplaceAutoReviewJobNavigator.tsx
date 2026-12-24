@@ -428,7 +428,7 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   if (continuation?.status === "completed") {
     return {
       label:
-        run.metadataJson?.generateVideo === false
+        run.metadataJson?.generateVideo !== true
           ? "Prompt วิดีโอพร้อมแล้ว · หยุดก่อนสร้างคลิป"
           : "วิดีโอฉบับเต็มพร้อมตรวจ",
       className: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -553,7 +553,7 @@ function stagedStageLabel(run: MarketplaceAutoReviewJobSummary): string {
     return `ทำอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(continuation.stage)}`;
   }
   if (continuation?.status === "completed") {
-    return run.metadataJson?.generateVideo === false
+    return run.metadataJson?.generateVideo !== true
       ? "Prompt วิดีโอครบแล้ว · หยุดก่อนสร้างคลิป"
       : "วิดีโอฉบับเต็มพร้อมตรวจ";
   }

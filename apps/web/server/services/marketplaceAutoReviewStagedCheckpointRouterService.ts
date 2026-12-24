@@ -2195,7 +2195,7 @@ export async function getStagedAutoReviewCheckpointState(
     runStatus: run.status,
     currentStage: run.currentStage,
     outputMode: run.outputMode,
-    generateVideo: base.generateVideo !== false,
+    generateVideo: base.generateVideo === true,
     reviewTone,
     storytellingStructure,
     visualStyle,

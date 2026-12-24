@@ -553,6 +553,7 @@ describe("automatic image results", () => {
     async status => {
       vi.clearAllMocks();
       const { auth, db, row } = imageResultRun(status);
+      row.metadataJson.generateVideo = true;
       Object.assign(
         row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0],
         {
@@ -732,6 +733,56 @@ describe("automatic image results", () => {
       expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
     }
   );
+
+  it("does not generate clips when the run has no explicit generateVideo choice", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row, stageRows } = imageResultRun("running");
+    row.outputMode = "full_video";
+    delete row.metadataJson.generateVideo;
+    row.metadataJson.stagedPipeline.autoContinuation.stage = "video_prompts";
+    const shot = row.metadataJson.stagedSequentialStoryboard.shots[0];
+    shot.state = "image_result_approved";
+    Object.assign(shot, {
+      videoPrompt: "Camera moves gently toward the product.",
+      videoPromptHash: "video-prompt-hash",
+      speakerVisualBindings: { ธีร์: "person-1" },
+      speakerVisualBindingsImageHash: "current-image",
+    });
+    Object.assign(row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0], {
+      state: "approved",
+      approvedHash: "current-image",
+      approvedByUserId: auth.userId,
+      approvedAt: "2026-11-29T03:00:00.000Z",
+    });
+    row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints.push(
+      buildStagedCheckpoint({
+        checkpointId: "video-prompt-1",
+        kind: "video_prompt",
+        shotId: 1,
+        revision: 3,
+        contentHash: "video-prompt-hash",
+        model: "prompt-model",
+        provider: "prompt-provider",
+        estimatedCredits: 0,
+        referenceManifestHash: "current-references",
+        autoApprove: { userId: auth.userId },
+      })
+    );
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.status).toBe("completed");
+    expect(row.metadataJson).toMatchObject({
+      generateVideo: false,
+      videoGenerationMode: "prompts_only",
+      stagedPipeline: {
+        autoContinuation: { status: "completed", stage: "complete" },
+      },
+    });
+    expect(row.resultJson).toMatchObject({ promptOnly: true, videoClipUrls: [] });
+    expect(stageRows.every(stage => stage.status === "skipped")).toBe(true);
+    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+  });
 
   it.each(["manual", "stale image", "rejected image", "revised plan"] as const)(
     "leaves the image approval unchanged for %s",
