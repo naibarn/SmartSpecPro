@@ -6,7 +6,7 @@
   },
   "authority": {
     "claims": [],
-    "confidence": "UNRESOLVED",
+    "confidence": "HIGH",
     "conflicts": [],
     "evidence": [
       {
@@ -16,24 +16,24 @@
       }
     ],
     "predecessors": [],
-    "status": "UNRESOLVED",
+    "status": "ACTIVE_CANONICAL",
     "successors": []
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": null,
+    "expected_canonical_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
     "expected_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a"
   },
   "continuation": {
-    "next_action": null,
+    "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": null,
+    "resume_point": "Phase 1 staged Remotion job submission and final render summary",
     "waiting_predicate": null
   },
   "continuation_assessment": {
-    "confidence": "UNRESOLVED",
-    "decision": "RECONCILIATION_REQUIRED",
+    "confidence": "HIGH",
+    "decision": "CONTINUE_OPTIONAL",
     "evidence": [
       {
         "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -41,8 +41,8 @@
         "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
       }
     ],
-    "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
-    "rationale": "Incomplete status, file age, and Spec number are insufficient to justify continuation.",
+    "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+    "rationale": "Phase 1 is integrated. Full SPEC acceptance includes later phases.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -60,7 +60,7 @@
     "status": "UNKNOWN"
   },
   "disposition": {
-    "confidence": "UNRESOLVED",
+    "confidence": "HIGH",
     "evidence": [
       {
         "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -68,10 +68,10 @@
         "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
       }
     ],
-    "rationale": "Current product/architecture relevance is not proven by deterministic repository evidence alone.",
-    "value": "DORMANT_UNRESOLVED"
+    "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
+    "value": "ACTIVE_CANONICAL"
   },
-  "generation": 1,
+  "generation": 3,
   "identity": {
     "canonical_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
     "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -90,24 +90,400 @@
   "implementation": {
     "checkpoint_shas": [],
     "mapping": [],
-    "source_paths": [],
-    "started": false,
-    "status": "UNKNOWN"
+    "source_paths": [
+      "apps/web/client/src/components/marketplaceCapture/StagedCheckpointReviewPanel.tsx",
+      "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+      "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+      "apps/web/server/routers/marketplaceCapture.ts",
+      "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+      "apps/web/server/services/hyperframesRuntimeApiService.ts",
+      "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+      "apps/web/server/services/marketplaceAutoReviewService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+      "apps/web/shared/hyperframes/runtimeApiSchemas.ts"
+    ],
+    "started": true,
+    "status": "PARTIAL"
   },
   "integration": {
-    "canonical_ref": null,
-    "canonical_sha": null,
-    "integrated": false,
-    "integrated_at": null
+    "canonical_ref": "origin/main",
+    "canonical_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+    "integrated": true,
+    "integrated_at": "2026-12-24T02:35:27.305512+00:00"
   },
   "lifecycle": {
-    "current_state": "VALIDATION_PENDING",
-    "previous_state": "DISCOVERING",
+    "current_state": "PARTIAL_INTEGRATED",
+    "previous_state": "VALIDATION_PENDING",
     "state_evidence": [],
-    "updated_at": "2026-12-24T02:26:21.241206Z"
+    "updated_at": "2026-12-24T02:35:27.305512+00:00"
+  },
+  "manual_decisions": {
+    "authority": {
+      "claims": [],
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        {
+          "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+        }
+      ],
+      "predecessors": [],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_OPTIONAL",
+      "evidence": [
+        {
+          "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+        }
+      ],
+      "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+      "rationale": "Phase 1 is integrated. Full SPEC acceptance includes later phases.",
+      "residual_requirements": []
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        {
+          "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md"
+        }
+      ],
+      "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "PARTIAL_INTEGRATED",
+      "previous_state": "VALIDATION_PENDING",
+      "state_evidence": [],
+      "updated_at": "2026-12-24T02:35:27.305512+00:00"
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+      "value": "HIGH"
+    },
+    "requirements": {
+      "REQ-02B313C5A2DC": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L189"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L189",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "ce51929a25f8f70aa9cd1d6c55690959addc016b6dbf39fd856a2c8c063fd353",
+        "requirement_id": "REQ-02B313C5A2DC",
+        "requirement_text": "2. เปิด checkbox แล้วระบบสามารถสร้างคลิปเดียวที่มีทั้ง realistic shots และ Explainer/overlay ตาม shot plan",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-0330D563FF0F": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L194"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L194",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "1a9987b9dcda9ed1ab9175247850be15848d9a533fd8a1b0c8be2e04f5278c18",
+        "requirement_id": "REQ-0330D563FF0F",
+        "requirement_text": "7. Planner สามารถเลือกไม่เพิ่ม animation ได้เมื่อไม่ช่วยการเล่าเรื่อง",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-0E0C9AD121C0": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L190"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L190",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "5faf98bd317f48fd83c49e55828f63e7a6520ba5be5eba515609e814efd58e67",
+        "requirement_id": "REQ-0E0C9AD121C0",
+        "requirement_text": "3. Planner ตัดสินใจรายช็อตได้เอง โดยอ้างอิงบทพูดและ visual intent",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-4EC1BAD63562": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L196"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L196",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "feed294e7366aadb2a25da0ade32783a4f128d64cd3e7ce36198279262fffa56",
+        "requirement_id": "REQ-4EC1BAD63562",
+        "requirement_text": "9. งานและผล render บันทึก source refs, skill/model refs, shot plan version และ artifact refs เพื่อให้ตรวจย้อนหลังได้",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-61A5CFD6EA36": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L188"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L188",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "55124b1c6967d90148a89f1878425204366951d2b87695243d3189225aab8cbc",
+        "requirement_id": "REQ-61A5CFD6EA36",
+        "requirement_text": "1. ปิด checkbox แล้วงาน Auto Review ใช้เส้นทางและผลลัพธ์ตามพฤติกรรมเดิม",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-A39CC4733B5D": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L192"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L192",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "dd8e7ab592e5a284c260e75e85553e1906372eda9db9a188acff85a4aa8e52aa",
+        "requirement_id": "REQ-A39CC4733B5D",
+        "requirement_text": "5. ข้อความสำคัญและตัวเลขแสดงจาก Remotion ไม่ถูกสร้างเป็นข้อความใน video model",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      },
+      "REQ-BD756BDA2E1D": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L191"
+        ],
+        "authority_source": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md#L191",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewHybridShotPlanner.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedRemotionRender.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+        "requirement_digest": "05baa6a2fdc0a3f50af6b5e18568e0c322c945cfa50088bac436364566596dae",
+        "requirement_id": "REQ-BD756BDA2E1D",
+        "requirement_text": "4. ระบบเลือก overlay เมื่อควรรักษาภาพคน/สินค้า และเลือก insert เมื่อการอธิบายต้องใช้พื้นที่เต็มช็อต",
+        "source_spec_digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.sequentialUiWiring.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/hyperframesRuntimeApiResume.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+            "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3"
+          }
+        ],
+        "verification_method": "Focused Vitest checks and pending live render review"
+      }
+    }
   },
   "reconciliation": {
-    "confidence": "LOW",
+    "confidence": "HIGH",
     "inferred_fields": [
       "authority.status",
       "disposition.value",
@@ -178,7 +554,7 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 0,
+    "applicable": 7,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
@@ -187,14 +563,28 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-24T02:26:21.241206Z",
+  "updated_at": "2026-12-24T02:35:27.400686Z",
   "verification": {
-    "baseline_issues": [],
-    "evidence": [],
+    "baseline_issues": [
+      "MarketplaceAutoReviewSetupPage.test.tsx expects a Compliance panel in the unchanged wrapper while mocking its detail component."
+    ],
+    "evidence": [
+      {
+        "outcome": "50 server and 1 UI wiring checks passed in shared checkout. Mock queue and real renderer input schema. No live render or deployment.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewHybridShotPlanner.test.ts",
+        "profile": "quick",
+        "resource": "MemAvailable 24775804 KiB, one Vitest worker for server tests",
+        "scope": "apps/web vitest run --maxWorkers=1 --testTimeout=20000 for hyperframesRuntimeApiResume and marketplaceAutoReview HybridShotPlanner, StagedRemotionRender, StagedRemotionRender.fallbackImage, FinalRenderRetryPolicy, StagedOverlayAnchors. UI sequentialUiWiring -t SPEC-332.",
+        "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+        "time": "2026-12-24T09:34:21+07:00"
+      }
+    ],
     "freshness": "UNKNOWN",
-    "required_profiles": [],
-    "sha": null,
-    "status": "UNKNOWN",
+    "required_profiles": [
+      "quick"
+    ],
+    "sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
+    "status": "PARTIAL",
     "task_regressions": []
   }
 }

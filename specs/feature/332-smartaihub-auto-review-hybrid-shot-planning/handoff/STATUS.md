@@ -1,12 +1,12 @@
 <!-- GENERATED FROM manifest.json AND requirement-ledger.json; DO NOT EDIT -->
 # 332 — Auto Review Hybrid Shot Planning
 
-- Disposition: `DORMANT_UNRESOLVED` (UNRESOLVED)
-- Lifecycle: `VALIDATION_PENDING`
-- Continuation: `RECONCILIATION_REQUIRED` (UNRESOLVED)
+- Disposition: `ACTIVE_CANONICAL` (HIGH)
+- Lifecycle: `PARTIAL_INTEGRATED`
+- Continuation: `CONTINUE_OPTIONAL` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Review consolidated ambiguity evidence and assess current relevance.
-- Manifest generation: 1
+- Next action: Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.
+- Manifest generation: 3
 
 ## Source-declared status and relationship claims
 

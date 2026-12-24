@@ -4194,21 +4194,6 @@
     },
     {
       "authority": "UNRESOLVED",
-      "confidence": "LOW",
-      "declared_claim_count": 1,
-      "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
-      "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
-      "priority": "R4_STATUS_CLAIM",
-      "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
-      "reference_counts": {
-        "DOCUMENTATION_OR_CONFIG": 0,
-        "SOURCE": 0,
-        "TEST": 0
-      },
-      "spec_id": "332"
-    },
-    {
-      "authority": "UNRESOLVED",
       "confidence": "UNRESOLVED",
       "declared_claim_count": 0,
       "next_action": "Review this candidate's identity and canonical-root classification.",
@@ -5637,6 +5622,15 @@
       "rationale": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
       "record_key": "canonical:specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
       "spec_id": "329"
+    },
+    {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_OPTIONAL",
+      "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "priority": "P4",
+      "rationale": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
+      "record_key": "canonical:specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
+      "spec_id": "332"
     },
     {
       "confidence": "MEDIUM",

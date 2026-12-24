@@ -9232,8 +9232,8 @@
     "schema_version": 1
   },
   "reconciliation_confidence_counts": {
-    "confidence.HIGH": 7,
-    "confidence.LOW": 326,
+    "confidence.HIGH": 8,
+    "confidence.LOW": 325,
     "confidence.MEDIUM": 5,
     "confidence.NOT_APPLICABLE": 134,
     "confidence.UNRESOLVED": 39
@@ -150824,30 +150824,26 @@
     },
     {
       "acceptance": "UNKNOWN",
-      "authority": "UNRESOLVED",
-      "canonical_sha": null,
+      "authority": "ACTIVE_CANONICAL",
+      "canonical_sha": "bbfd4c06cba9a9b7dc6ab3ada1c0c3462db2f7d3",
       "completion_eligible": false,
       "completion_reasons": [
-        "reconciliation confidence is LOW or UNRESOLVED",
-        "Spec authority is unresolved or conflicting",
-        "disposition is not an active continuation target",
         "lifecycle has not reached implementation completion",
-        "requirement REQ-61A5CFD6EA36 is OPEN",
-        "requirement REQ-02B313C5A2DC is OPEN",
-        "requirement REQ-0E0C9AD121C0 is OPEN",
-        "requirement REQ-BD756BDA2E1D is OPEN",
-        "requirement REQ-A39CC4733B5D is OPEN",
+        "requirement REQ-61A5CFD6EA36 is PARTIAL",
+        "requirement REQ-02B313C5A2DC is PARTIAL",
+        "requirement REQ-0E0C9AD121C0 is PARTIAL",
+        "requirement REQ-BD756BDA2E1D is PARTIAL",
+        "requirement REQ-A39CC4733B5D is PARTIAL",
         "requirement REQ-BE10627B4ED9 is OPEN",
-        "requirement REQ-0330D563FF0F is OPEN",
+        "requirement REQ-0330D563FF0F is PARTIAL",
         "requirement REQ-90EDA4EFAD8C is OPEN",
-        "requirement REQ-4EC1BAD63562 is OPEN",
+        "requirement REQ-4EC1BAD63562 is PARTIAL",
         "requirement REQ-F65FC7AF14AF is OPEN",
-        "required verification evidence is missing",
-        "canonical integration evidence is missing"
+        "required verification evidence is missing"
       ],
-      "confidence": "LOW",
+      "confidence": "HIGH",
       "configured_root": "specs/feature",
-      "continuation": "RECONCILIATION_REQUIRED",
+      "continuation": "CONTINUE_OPTIONAL",
       "current_reference_counts": {
         "DOCUMENTATION_OR_CONFIG": 0,
         "SOURCE": 0,
@@ -150880,12 +150876,12 @@
       ],
       "deployment": "UNKNOWN",
       "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
-      "disposition": "DORMANT_UNRESOLVED",
+      "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "UNKNOWN",
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-12-24T02:26:21.241206Z",
-      "lifecycle": "VALIDATION_PENDING",
-      "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
+      "lifecycle": "PARTIAL_INTEGRATED",
+      "next_action": "Validate a rendered Thai oil-flow example in the staged workbench, including top-band clearance. Phase 2 inserts remain outside Phase 1.",
       "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning",
       "primary_blocker": null,
       "problem": null,
@@ -150943,7 +150939,7 @@
       "successors": [],
       "title": "Auto Review Hybrid Shot Planning",
       "true_blockers": 0,
-      "verification": "UNKNOWN"
+      "verification": "PARTIAL"
     },
     {
       "acceptance": "UNKNOWN",
