@@ -36,12 +36,33 @@ const paletteColorHex: Record<string, string> = {
 };
 const keepClear =
   /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|ถือสินค้า|สาธิตจริง|ทดลองใช้|product close[- ]?up|close[- ]?up|facial|reaction|hands[- ]?on|presenter holds|top of (the )?frame/i;
+const performanceSensitive =
+  /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|facial|reaction|top of (the )?frame/i;
 const art = {
   diagram:
     '<path d="M45 60H195M90 44L106 60 90 76M143 44L159 60 143 76" stroke="#59e3cf" stroke-width="7" fill="none"/><circle cx="45" cy="60" r="12" fill="#59e3cf"/><circle cx="195" cy="60" r="12" fill="#59e3cf"/>',
   callout:
     '<circle cx="57" cy="60" r="20" fill="#59e3cf"/><path d="M90 60H194" stroke="#59e3cf" stroke-width="6"/>',
 };
+
+function extractFeatureCalloutLabel(text: string): string | null {
+  const hasEnamel = /อีนาเมล/i.test(text);
+  const hasRustProtection = /กันสนิม/i.test(text) && !/(?:ไม่|ไม่ได้|ไม่ค่อย).{0,8}กันสนิม/i.test(text);
+  const hasEasyCare = /ดูแลง่าย|ล้างง่าย|ทำความสะอาดง่าย/i.test(text) &&
+    !/(?:ไม่|ไม่ได้|ไม่ค่อย).{0,8}(?:ดูแลง่าย|ล้างง่าย|ทำความสะอาดง่าย)/i.test(text);
+  if (hasEnamel && hasRustProtection && hasEasyCare) {
+    return "อีนาเมล · กันสนิม · ดูแลง่าย";
+  }
+  if (hasEnamel && hasRustProtection) return "อีนาเมล · ช่วยกันสนิม";
+  if (hasEasyCare) return /ทำความสะอาดง่าย/.test(text) ? "ทำความสะอาดง่าย" : "ดูแลง่าย";
+  if (hasRustProtection) return "ช่วยกันสนิม";
+  return null;
+}
+
+function shouldPreserveVisualIntent(intent: string, hasSpecificFeatureCallout: boolean): boolean {
+  if (performanceSensitive.test(intent)) return true;
+  return keepClear.test(intent) && !hasSpecificFeatureCallout;
+}
 
 export type HybridStoryAnimationPreview = {
   shotId: number;
@@ -62,6 +83,7 @@ function resolveHybridOverlayConcept(shot: {
       : shot.dialogue;
   const label = speech.trim();
   const palette = extractPalette(label);
+  const featureCalloutLabel = extractFeatureCalloutLabel(label);
   const kind =
     /ไม่ไหล|หยุดไหล|ไหลย้อน|\b(no flow|does not flow|reverse flow)\b/i.test(
       label
@@ -71,7 +93,7 @@ function resolveHybridOverlayConcept(shot: {
         ? "palette"
         : flow.test(label)
           ? "diagram"
-          : feature.test(label)
+          : featureCalloutLabel || feature.test(label)
             ? "callout"
             : null;
   return {
@@ -80,7 +102,8 @@ function resolveHybridOverlayConcept(shot: {
     sourceLabel: label,
     overlayLabel: palette.length >= 2
       ? `สี: ${palette.join(" · ")}`
-      : label,
+      : featureCalloutLabel ?? label,
+    hasSpecificFeatureCallout: Boolean(featureCalloutLabel),
     motion: kind === "diagram" ? "drawPath" as const : "fadeIn" as const,
   };
 }
@@ -102,8 +125,8 @@ export function planHybridStoryAnimationPreview(
     const concept = resolveHybridOverlayConcept(shot);
     let status: HybridStoryAnimationPreview["status"] = "planned";
     if (
-      ((shot.dialogueTurns?.length ?? 0) > 1 && concept.kind !== "palette") ||
-      keepClear.test(shot.visualIntent ?? "")
+      ((shot.dialogueTurns?.length ?? 0) > 1 && concept.kind !== "palette" && !concept.hasSpecificFeatureCallout) ||
+      shouldPreserveVisualIntent(shot.visualIntent ?? "", Boolean(concept.hasSpecificFeatureCallout))
     ) {
       status = "preserve_performance";
     } else if (!concept.kind) {
@@ -202,7 +225,7 @@ export function planHybridShots(input: {
     const length = Array.from(overlayLabel).length;
     let reason: string | null = null;
     if (clip.type !== "video") reason = "still_fallback";
-    else if (!animationOverride && (((shot.dialogueTurns?.length ?? 0) > 1 && kind !== "palette") || keepClear.test(intent)))
+    else if (!animationOverride && (((shot.dialogueTurns?.length ?? 0) > 1 && kind !== "palette" && !concept.hasSpecificFeatureCallout) || shouldPreserveVisualIntent(intent, Boolean(concept.hasSpecificFeatureCallout))))
       reason = "preserve_performance";
     else if (input.occupied.has(shot.shotId)) reason = "occupied_safe_area";
     else if (!kind) reason = animationOverride ? "disabled_by_user" : "no_explanation";
