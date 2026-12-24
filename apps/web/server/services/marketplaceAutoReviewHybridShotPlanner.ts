@@ -1,0 +1,141 @@
+import type {
+  RemotionLayer,
+  RemotionTemplateConfig,
+} from "../../shared/remotion/layerTemplateSchemas";
+import type { StagedRemotionRenderShotInput } from "./marketplaceAutoReviewStagedRemotionRender";
+
+// Only fixed artwork goes into SVG. Approved speech stays in the text component.
+const flow =
+  /ไหลผ่าน|ไหลเวียน|ไหลไป|ไหลเข้า|ไหลออก|ทางเดินน้ำมัน|หมุนเวียน|หล่อลื่น|ส่งผ่าน|\b(flow\w*|circulat\w*|lubricat\w*)\b/i;
+const feature =
+  /คุณสมบัติ|ส่วนประกอบ|ประกอบด้วย|ทำจาก|ความจุ|ขั้นตอน|\b(capacity|contains|made of|step)\b/i;
+const keepClear =
+  /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|close[- ]?up|facial|reaction|top of (the )?frame/i;
+const art = {
+  diagram:
+    '<path d="M45 60H195M90 44L106 60 90 76M143 44L159 60 143 76" stroke="#59e3cf" stroke-width="7" fill="none"/><circle cx="45" cy="60" r="12" fill="#59e3cf"/><circle cx="195" cy="60" r="12" fill="#59e3cf"/>',
+  callout:
+    '<circle cx="57" cy="60" r="20" fill="#59e3cf"/><path d="M90 60H194" stroke="#59e3cf" stroke-width="6"/>',
+};
+
+export function planHybridShots(input: {
+  shots: StagedRemotionRenderShotInput[];
+  template: RemotionTemplateConfig;
+  revision: number;
+  hashes: string[];
+  layerLimit: number;
+  occupied: Set<number>;
+}) {
+  const { template, revision } = input;
+  const layers: RemotionLayer[] = [];
+  const shots = input.shots.map((shot, index) => {
+    // The staged builder emits exactly one primary layer per assembly entry first.
+    const clip = template.layers[index];
+    const ref = `plan:${revision}/shot:${shot.shotId}`;
+    const intent = shot.visualIntent ?? "";
+    const speech =
+      shot.dialogueTurns?.length === 1
+        ? shot.dialogueTurns[0].line
+        : shot.dialogue;
+    const label = speech.trim();
+    const kind =
+      /ไม่ไหล|หยุดไหล|ไหลย้อน|\b(no flow|does not flow|reverse flow)\b/i.test(
+        label
+      )
+        ? null
+        : flow.test(label)
+          ? "diagram"
+          : feature.test(label)
+            ? "callout"
+            : null;
+    const length = Array.from(label).length;
+    let reason: string | null = null;
+    if (clip.type !== "video") reason = "still_fallback";
+    else if ((shot.dialogueTurns?.length ?? 0) > 1 || keepClear.test(intent))
+      reason = "preserve_performance";
+    else if (input.occupied.has(shot.shotId)) reason = "occupied_safe_area";
+    else if (!kind) reason = "no_explanation";
+    else if (
+      length > 42 ||
+      /[<>\r\n]/.test(label) ||
+      clip.durationFrames < template.fps * Math.max(2, length / 12 + 0.5)
+    )
+      reason = "readability";
+    else if (template.layers.length + layers.length + 2 > input.layerLimit)
+      reason = "layer_budget";
+    const common = {
+      shotId: shot.shotId,
+      sequenceIndex: index,
+      startFrame: clip.startFrame,
+      durationFrames: clip.durationFrames,
+      storyBeat: shot.storyBeat || ref,
+      visualIntent: intent || "preserve_source",
+      sourceRef: ref,
+      narrationRef:
+        ref + (shot.dialogueTurns?.length ? "/dialogueTurns" : "/dialogue"),
+      assets: [{ layerId: clip.id, sha256: input.hashes[index] }],
+      continuityNotes: "preserve_original_video_and_audio",
+      exclusions: ["face", "product", "captions", "unsupported_claims"],
+    };
+    if (reason || !kind)
+      return {
+        ...common,
+        renderMode: "realistic" as const,
+        reason,
+        overlayPlan: null,
+      };
+
+    const inset = Math.round(template.fps * 0.25);
+    const box = {
+      startFrame: clip.startFrame + inset,
+      durationFrames: clip.durationFrames - inset * 2,
+      x: 6,
+      y: 8,
+      width: 88,
+      height: 7,
+      opacity: 1,
+      rotationDeg: 0,
+    };
+    const id = `hybrid-${shot.shotId}`;
+    const motion = kind === "diagram" ? "drawPath" : "fadeIn";
+    layers.push(
+      {
+        ...box,
+        id,
+        type: "svg",
+        animation: motion,
+        zIndex: 7,
+        markup: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${art[kind]}</svg>`,
+      },
+      {
+        ...box,
+        id: id + "-label",
+        type: "text",
+        content: label,
+        zIndex: 8,
+        x: 28,
+        width: 64,
+        fontFamily: "Inter",
+        fontSizePx: label.length > 28 ? 34 : 40,
+        fontWeight: "bold",
+        textAlign: "center",
+        color: "#ffffff",
+      }
+    );
+    return {
+      ...common,
+      renderMode: "animation_overlay" as const,
+      reason: kind === "diagram" ? "explain_flow" : "highlight_feature",
+      overlayPlan: {
+        ...box,
+        kind,
+        anchor: "top_center",
+        scale: 1,
+        motion,
+        zIndex: [7, 8],
+        layerIds: [id, id + "-label"],
+      },
+    };
+  });
+  return { layers, plan: { version: 1, revision, fps: template.fps, shots } };
+}

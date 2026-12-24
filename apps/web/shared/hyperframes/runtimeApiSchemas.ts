@@ -175,6 +175,7 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
     idempotencyKey: z.string().min(1).max(192).optional(),
     overrides: HyperframesAutoPlanOverrideInputSchema.optional().default({}),
     creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
+    hybridShotPlanning: z.boolean().optional(),
     allowBasicVideoFallback: z.boolean().optional(),
     generateVideo: z.boolean().optional(),
     workflowMode: z.enum(["standard", "job_workbench"]).optional(),

@@ -204,3 +204,12 @@ describe("MarketplaceCaptureProductDetail sequential UI wiring (Feature 136 sect
     expect(gridSection).toContain("hyperframesCopy.referenceAnchorAriaLabel(");
   });
 });
+
+it("SPEC-332 keeps hybrid overlays opt-in on both sequential start paths", () => {
+  expect(source).toContain("[hybridShotPlanning, setHybridShotPlanning] = useState(false)");
+  expect(source).toContain('label="เพิ่มแอนิเมชันช่วยเล่าเรื่อง"');
+  expect(source).toContain("onChange={setHybridShotPlanning}");
+  expect(source).toContain("hybridAvailable && hybridShotPlanning");
+  expect(source).toMatch(/hybridAvailable = isAutoReviewJobSetupRoute && sequentialStrategySelected && !isProductlessAutoReview &&\s*!\["visual_entertainment", "documentary_visual_explainer"\]/);
+  expect(source.match(/hybridShotsEnabled[^\n]*\? \{ hybridShotPlanning: true \} : \{\}/g)).toHaveLength(2);
+});

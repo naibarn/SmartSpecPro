@@ -3259,6 +3259,7 @@ export default function MarketplaceCaptureProductDetail() {
   // today's behavior exactly. Persisted per productId (route has no `key`,
   // so this component instance can survive a product-to-product
   // navigation) via the safe localStorage helpers above.
+  const [hybridShotPlanning, setHybridShotPlanning] = useState(false);
   const [allowBasicVideoFallback, setAllowBasicVideoFallback] = useState(false);
   const [autoReviewGenerateVideo, setAutoReviewGenerateVideo] = useState(false);
   const [creativeMode, setCreativeMode] =
@@ -4288,6 +4289,9 @@ export default function MarketplaceCaptureProductDetail() {
     autoStoryboardOverrides.frameStrategy ??
       autoStoryboardDefaultFrameStrategy
   );
+  const hybridAvailable = isAutoReviewJobSetupRoute && sequentialStrategySelected && !isProductlessAutoReview &&
+    !["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode);
+  const hybridShotsEnabled = hybridAvailable && hybridShotPlanning;
   const autoStoryboardPlanLoading =
     autoStoryboardPlanQuery.isLoading && !autoStoryboardPlan;
   const autoStoryboardPlanHadError = Boolean(
@@ -7276,6 +7280,7 @@ export default function MarketplaceCaptureProductDetail() {
         mode: creativeMode,
         ...(creativeFormat !== "auto" ? { format: creativeFormat } : {}),
       } } : {}),
+      ...(hybridShotsEnabled ? { hybridShotPlanning: true } : {}),
       ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
       overrides: autoStoryboardOverridesWithCast,
       summaryLanguage: autoReviewLanguagePlan.summaryLanguage,
@@ -7379,6 +7384,7 @@ export default function MarketplaceCaptureProductDetail() {
           : {}),
         creationIntent: action,
         generateVideo: autoReviewGenerateVideo,
+        ...(hybridShotsEnabled && requestedFrameStrategy === "sequential_shot_storyboard" ? { hybridShotPlanning: true } : {}),
         ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
         ...(creativeMode !== "legacy" && requestedFrameStrategy === "sequential_shot_storyboard"
           ? { creativeDirection: {
@@ -7434,6 +7440,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewCharacterPresenceMode,
       autoReviewQualityMode,
       creativeMode,
+      hybridShotsEnabled,
       allowBasicVideoFallback,
       creativeFormat,
       autoReviewVisionQaModel,
@@ -9100,6 +9107,14 @@ export default function MarketplaceCaptureProductDetail() {
               const option = creativeFormatOptions.find(item => item.value === value);
               if (option) setCreativeFormat(option.value);
             }}
+          />
+        ) : null}
+        {hybridAvailable ? (
+          <CheckboxInput
+            label="เพิ่มแอนิเมชันช่วยเล่าเรื่อง"
+            description="เพิ่มป้ายข้อความหรือแผนภาพในช็อตที่เหมาะสมเมื่อรวมวิดีโอด้วย Remotion"
+            value={hybridShotPlanning}
+            onChange={setHybridShotPlanning}
           />
         ) : null}
         {isAutoReviewJobSetupRoute ? (

@@ -1391,6 +1391,7 @@ export async function startAutoStoryboardReviewForApi(input: {
   overrides?: Record<string, unknown>;
   workflowMode?: "standard" | "job_workbench";
   creativeDirection?: import("./marketplaceAutoReviewCreativeFormat").MarketplaceCreativeDirectionRequest;
+  hybridShotPlanning?: boolean;
   allowBasicVideoFallback?: boolean;
   generateVideo?: boolean;
   summaryLanguage?: "th" | "en";
@@ -1513,6 +1514,7 @@ export async function startAutoStoryboardReviewForApi(input: {
       useSelectedVisualEntertainmentIdea:
         input.useSelectedVisualEntertainmentIdea,
       creativeDirection: input.creativeDirection,
+      ...(input.hybridShotPlanning ? { hybridShotPlanning: true } : {}),
       allowBasicVideoFallback: input.allowBasicVideoFallback,
       ...(input.generateVideo !== undefined
         ? { generateVideo: input.generateVideo }

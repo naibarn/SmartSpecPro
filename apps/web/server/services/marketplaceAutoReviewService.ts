@@ -24766,6 +24766,7 @@ export type MarketplaceAutoReviewStartInput = {
   useSelectedVisualEntertainmentIdea?: boolean;
   creativeBrief?: string | null;
   creativeDirection?: MarketplaceCreativeDirectionRequest;
+  hybridShotPlanning?: boolean;
   allowBasicVideoFallback?: boolean;
   generateVideo?: boolean;
   motionDirection?: string | null;
@@ -25193,8 +25194,11 @@ export async function startMarketplaceAutoReviewRun(
   const requestedShotCount = normalizeMarketplaceAutoReviewShotCount(
     input.shotCount
   );
+  const hybridShotPlanning = isStagedArchitecture && outputMode === "full_video" &&
+    !productless && requestedContentMode !== "documentary_visual_explainer" &&
+    requestedContentMode !== "visual_entertainment" && input.hybridShotPlanning === true;
   const overlayTextMode = normalizeMarketplaceAutoReviewOverlayTextMode(
-    input.overlayTextMode
+    hybridShotPlanning ? "no_text" : input.overlayTextMode
   );
   const imageModel = normalizeMarketplaceAutoReviewImageModel(input.imageModel);
   const videoModel = normalizeMarketplaceAutoReviewVideoModel(input.videoModel);
@@ -25432,6 +25436,7 @@ export async function startMarketplaceAutoReviewRun(
             capabilities: { motionGraphics: outputMode === "full_video" },
           } }
         : {}),
+      ...(hybridShotPlanning ? { hybridShotPlanning: true } : {}),
       ...(isStagedArchitecture && outputMode === "full_video" && input.allowBasicVideoFallback === true
         ? { allowBasicVideoFallback: true }
         : {}),
@@ -36880,6 +36885,10 @@ function stagedRemotionFinalRenderShots(
     }
     return {
       shotId,
+      ...(metadata.hybridShotPlanning === true ? {
+        storyBeat: cleanText(shot?.title) || cleanText(shot?.storySummary),
+        visualIntent: cleanText(shot?.approvedShotAction) || cleanText(shot?.visualSummary),
+      } : {}),
       dialogue: cleanText(shot?.dialogue) || cleanText(shot?.voiceover),
       dialogueTurns,
       durationSeconds,
@@ -38364,9 +38373,10 @@ export async function submitStagedAutoReviewFinalRender(input: {
       return { ...overlay, url };
     }));
   }
-  let submitted: { jobId: string; created: boolean };
+  let submitted: Awaited<ReturnType<typeof submitStagedRemotionFinalRender>>;
   try {
     submitted = await submitStagedRemotionFinalRender({
+      ...(metadata.hybridShotPlanning === true ? { hybridShotPlanning: true } : {}),
       runId: run.id,
       tenantId,
       planRevision: renderManifest.planRevision,
@@ -38405,6 +38415,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     metadataJson: withUpdatedCreditSummary({
       ...preparedRenderMetadata,
       renderJobId: submitted.jobId,
+      ...(submitted.hybridPlan ? { hybridPlan: submitted.hybridPlan } : {}),
       renderSubmittedAt: Date.now(),
     }),
   });
@@ -38416,7 +38427,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     status: "waiting_provider",
     output: { jobId: submitted.jobId, renderEngine: "remotion_queue" },
   });
-  return submitted;
+  return { jobId: submitted.jobId, created: submitted.created };
 }
 
 async function submitStagedRemotionFinalRenderOrFallback(params: {

@@ -23,6 +23,7 @@
  * calls an LLM and never rewrites/paraphrases anything (skill-first rule,
  * `memory/feedback_skill_first_authoring.md`: TS computes facts only).
  */
+import { planHybridShots } from "./marketplaceAutoReviewHybridShotPlanner";
 import { createHash } from "crypto";
 import { mkdtempSync } from "fs";
 import fsp from "fs/promises";
@@ -921,6 +922,8 @@ async function defaultStageImage(
 /* -------------------------------------------------------------------------- */
 
 export interface StagedRemotionRenderShotInput {
+  storyBeat?: string;
+  visualIntent?: string;
   shotId: number;
   dialogue: string;
   dialogueTurns?: { speakerName: string; line: string }[];
@@ -928,6 +931,7 @@ export interface StagedRemotionRenderShotInput {
 }
 
 export interface SubmitStagedRemotionFinalRenderInput {
+  hybridShotPlanning?: boolean;
   runId: string;
   tenantId: string;
   planRevision: number;
@@ -983,6 +987,7 @@ export interface StagedRemotionRenderDeps {
 }
 
 export interface SubmitStagedRemotionFinalRenderResult {
+  hybridPlan?: ReturnType<typeof planHybridShots>["plan"] & { jobId: string; templateHash: string };
   jobId: string;
   created: boolean;
 }
@@ -1109,6 +1114,24 @@ export async function submitStagedRemotionFinalRender(
     aiDisclosureText: input.aiDisclosureText ?? null,
   });
 
+  const hybrid = input.hybridShotPlanning === true
+    ? planHybridShots({
+        shots: input.shots,
+        template,
+        revision: input.planRevision,
+        hashes: staged.map(asset => asset.sha256),
+        layerLimit: MAX_STAGED_REMOTION_LAYERS,
+        occupied: new Set(input.overlayText || input.overlayImage
+          ? input.shots.map(shot => shot.shotId)
+          : (input.productVideoOverlays ?? []).map(item => item.shotId)),
+      })
+    : null;
+  if (hybrid?.layers.length) {
+    template.layers = RemotionTemplateConfigSchema.parse({
+      ...template, layers: [...template.layers, ...hybrid.layers],
+    }).layers;
+  }
+
   const captionLines = captionsEnabled
     ? buildStagedCaptionLines({
         shots: orderedClips.map(item => ({
@@ -1211,5 +1234,8 @@ export async function submitStagedRemotionFinalRender(
   // No Lane A in-process dispatch here — the job sits `queued` in
   // `workerJobs` for a Lane B worker-app to claim. If it is not claimed within
   // the queued TTL, reconciliation marks it blocked; it does not switch renderers.
-  return { jobId: job.id, created };
+  return {
+    jobId: job.id, created,
+    ...(hybrid ? { hybridPlan: { ...hybrid.plan, jobId: job.id, templateHash: remotionTemplateHash } } : {}),
+  };
 }

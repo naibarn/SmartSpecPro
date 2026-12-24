@@ -126,7 +126,7 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
     expect(startMarketplaceAutoReviewRun).not.toHaveBeenCalled();
   });
 
-  it("starts auto review with effective override defaults from the plan", async () => {
+  it.each([false, true])("starts auto review with effective defaults and hybrid opt-in %s", async hybrid => {
     const overrides = {
       frameStrategy: "video_shot_start_stop",
       audioStrategy: "silent",
@@ -212,6 +212,7 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
       expectedPlanHash: startPlan.planHash,
       idempotencyKey: "hf-auto-start:plan_override_1",
       overrides,
+      ...(hybrid ? { hybridShotPlanning: true } : {}),
       workflowMode: "job_workbench",
     });
 
@@ -235,6 +236,7 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
         overlayTextMode: "allow_text",
         imageModel: "google-banana-2",
         videoModel: "kling3/generate-kling-3-video",
+        ...(hybrid ? { hybridShotPlanning: true } : {}),
         generateVideo: false,
         qualityMode: "premium_strict_qa",
         referenceAnchors: null,

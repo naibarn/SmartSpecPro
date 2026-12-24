@@ -2247,6 +2247,12 @@ export async function getStagedAutoReviewCheckpointState(
     // Always present (never null) so the panel can show the settings form as
     // soon as the run exists, rather than only after a render was submitted.
     finalRender: {
+      ...(renderJobIdForArtifact && base.hybridPlan?.jobId === renderJobIdForArtifact &&
+        Array.isArray(base.hybridPlan.shots) ? {
+          hybridOverlayShots: base.hybridPlan.shots.flatMap((shot: any) =>
+            shot?.renderMode === "animation_overlay" && Number.isSafeInteger(shot.shotId)
+              ? [shot.shotId] : []),
+        } : {}),
       settings: readStagedFinalRenderSettings(metadata),
       engine:
         stagedTextOrEmpty((metadata as Record<string, any>).renderEngine) ||
