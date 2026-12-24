@@ -71,6 +71,11 @@ vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
     "VIDEO IMAGE BRAND FIDELITY: Preserve the referenced product marks.",
   MARKETPLACE_SOCIAL_VIDEO_IMAGE_LAYOUT_GUARD:
     "VIDEO IMAGE LAYOUT GUARD: Keep the overlay transparent outside the artwork.",
+  marketplaceSocialImageBaseVariant: (variant: string) => {
+    if (!variant.startsWith("carousel_")) return variant;
+    const slide = Number(variant.slice("carousel_".length));
+    return ["caption_source", "character_reference", "product_reference"][(slide - 1) % 3] ?? "caption_source";
+  },
   generateMarketplaceSocialImagePrompt:
     mocks.generateMarketplaceSocialImagePrompt,
   reviewMarketplaceSocialPostImageBrandMarks:

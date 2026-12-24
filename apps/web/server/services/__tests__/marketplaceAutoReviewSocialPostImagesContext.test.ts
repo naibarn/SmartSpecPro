@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createPendingStagedSocialImageVariantStatesForTest,
   projectStagedSocialPostImagesForTest,
   resolveStagedSocialCaptionContextForTest,
   resolveStagedSocialPostImagesContextForTest,
@@ -323,6 +324,41 @@ describe("staged social post image context and projection", () => {
         roles: ["product_reference"],
       })
     );
+  });
+
+  it("resolves every carousel slide and initializes only requested slides", () => {
+    const { run, metadata } = makeContext();
+    const context = resolveStagedSocialPostImagesContextForTest({
+      run,
+      metadata,
+      modelId: "image-model-a",
+      aspectRatio: "4:5",
+    });
+    const requestedVariants = [
+      "carousel_1",
+      "carousel_2",
+      "carousel_3",
+      "carousel_4",
+    ] as const;
+
+    for (const [index, variant] of requestedVariants.entries()) {
+      expect(context.sources[variant].label).toContain(`ภาพชุดที่ ${index + 1}`);
+      expect(context.sources[variant].imageUrls).toEqual(
+        context.sources.caption_source.imageUrls
+      );
+    }
+
+    const pending = createPendingStagedSocialImageVariantStatesForTest(
+      requestedVariants,
+      context.sources
+    );
+    expect(Object.keys(pending)).toEqual([...requestedVariants]);
+    expect(pending.carousel_4).toMatchObject({
+      status: "pending",
+      sourceLabel: expect.stringContaining("ภาพชุดที่ 4"),
+      progress: 0,
+    });
+    expect(pending.carousel_5).toBeUndefined();
   });
 
   it("does not require a reference manifest when the caption source is a shot", () => {

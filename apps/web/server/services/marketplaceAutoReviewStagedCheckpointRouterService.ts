@@ -3770,17 +3770,11 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       }
 
       const now = new Date().toISOString();
-      const variantStates = sameBatch
+      const variantStates: Record<string, unknown> = sameBatch
         ? { ...record(previousImages.variants) }
-        : Object.fromEntries(
-            STAGED_SOCIAL_IMAGE_VARIANTS.map(variant => [
-              variant,
-              {
-                status: "pending",
-                sourceLabel: lockedContext.sources[variant].label,
-                progress: 0,
-              },
-            ])
+        : createPendingStagedSocialImageVariantStates(
+            variants,
+            lockedContext.sources
           );
       const isAutomaticRetry = input.requestIdempotencyKey.startsWith(
         STAGED_SOCIAL_IMAGE_AUTO_RETRY_PREFIX
@@ -6724,6 +6718,29 @@ type StagedSocialPostImagesContext = {
   >;
 };
 
+function createPendingStagedSocialImageVariantStates(
+  variants: readonly MarketplaceSocialImageVariant[],
+  sources: StagedSocialPostImagesContext["sources"]
+): Record<string, unknown> {
+  return Object.fromEntries(
+    variants.map(variant => [
+      variant,
+      {
+        status: "pending",
+        sourceLabel: sources[variant].label,
+        progress: 0,
+      },
+    ])
+  );
+}
+
+export function createPendingStagedSocialImageVariantStatesForTest(
+  variants: readonly MarketplaceSocialImageVariant[],
+  sources: StagedSocialPostImagesContext["sources"]
+) {
+  return createPendingStagedSocialImageVariantStates(variants, sources);
+}
+
 function resolveStagedSocialPostImagesContext(input: {
   run: StagedCheckpointRun;
   metadata: ReturnType<typeof parseStagedMetadata>;
@@ -6943,6 +6960,42 @@ function resolveStagedSocialPostImagesContext(input: {
         label: adReferenceLabel,
         imageUrls: adImageUrls,
         references: adReferences,
+      },
+      carousel_1: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 1`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
+      },
+      carousel_2: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 2`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
+      },
+      carousel_3: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 3`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
+      },
+      carousel_4: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 4`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
+      },
+      carousel_5: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 5`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
+      },
+      carousel_6: {
+        label: `${adReferenceLabel} · ภาพชุดที่ 6`,
+        imageUrls: adImageUrls,
+        references: adReferences,
+        context: captionSourceContext.shotContext,
       },
     },
   };
