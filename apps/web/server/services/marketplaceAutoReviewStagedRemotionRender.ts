@@ -344,6 +344,15 @@ export interface StagedFinalRenderSettings {
     fit: "contain" | "cover";
   } | null;
   productVideoOverlays?: Array<{ shotId: number; videoId: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
+  /** Per-shot story-animation layer choices. Empty entries keep the planner's
+   *  existing automatic decision for that shot. */
+  storyAnimations?: StagedStoryAnimationSetting[];
+}
+
+export interface StagedStoryAnimationSetting {
+  shotId: number;
+  enabled: boolean;
+  text: string;
 }
 
 export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = {
@@ -353,7 +362,22 @@ export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = 
   overlayText: null,
   overlayImage: null,
   productVideoOverlays: [],
+  storyAnimations: [],
 };
+
+function normalizeStagedStoryAnimations(value: unknown): StagedStoryAnimationSetting[] {
+  if (!Array.isArray(value)) return [];
+  const byShotId = new Map<number, StagedStoryAnimationSetting>();
+  for (const item of value) {
+    const shotId = Number(item?.shotId);
+    if (!Number.isSafeInteger(shotId) || shotId < 1 || typeof item?.enabled !== "boolean") {
+      continue;
+    }
+    const text = typeof item.text === "string" ? item.text.trim().slice(0, 42) : "";
+    byShotId.set(shotId, { shotId, enabled: item.enabled && Boolean(text), text });
+  }
+  return [...byShotId.values()].sort((left, right) => left.shotId - right.shotId);
+}
 
 export function readStagedFinalRenderSettings(
   metadata: unknown
@@ -434,6 +458,7 @@ export function readStagedFinalRenderSettings(
           return [{ shotId, videoId, xPercent, yPercent, widthPercent, heightPercent }];
         })
       : [],
+    storyAnimations: normalizeStagedStoryAnimations(stored.storyAnimations),
   };
 }
 
@@ -947,6 +972,7 @@ export interface SubmitStagedRemotionFinalRenderInput {
    *  URL, or empty/undefined if missing). */
   videoClipUrls: (string | null | undefined)[];
   productVideoOverlays?: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
+  storyAnimations?: StagedStoryAnimationSetting[];
   /** Optional approved still image keyed by shot ID. Used only when that
    * shot's provider video is unavailable; it is rendered as an actual image
    * layer for the approved shot duration, never masqueraded as a video. */
@@ -1144,6 +1170,7 @@ export async function submitStagedRemotionFinalRender(
         occupied: new Set(input.overlayText || input.overlayImage
           ? input.shots.map(shot => shot.shotId)
           : (input.productVideoOverlays ?? []).map(item => item.shotId)),
+        storyAnimations: input.storyAnimations,
       })
     : null;
   const hasMascot = Boolean(

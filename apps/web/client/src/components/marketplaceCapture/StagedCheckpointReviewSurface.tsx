@@ -715,6 +715,7 @@ export function StagedCheckpointReviewSurface(props: {
     overlayText?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayText"];
     overlayImage?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayImage"];
     productVideoOverlays?: NonNullable<StagedReviewState["finalRender"]>["settings"]["productVideoOverlays"];
+    storyAnimations?: NonNullable<StagedReviewState["finalRender"]>["settings"]["storyAnimations"];
     productVideoOverlayChange?: {
       shotId: number;
       layout: {
@@ -726,9 +727,10 @@ export function StagedCheckpointReviewSurface(props: {
         heightPercent: number;
       } | null;
     };
+    storyAnimationChange?: { shotId: number; enabled: boolean; text: string };
   }) => {
     if (!requireStateDigest()) {
-      if (settings.productVideoOverlayChange) return Promise.reject(new Error("ยังไม่มีข้อมูลสถานะล่าสุด กรุณารีเฟรชแล้วลองใหม่"));
+      if (settings.productVideoOverlayChange || settings.storyAnimationChange) return Promise.reject(new Error("ยังไม่มีข้อมูลสถานะล่าสุด กรุณารีเฟรชแล้วลองใหม่"));
       return;
     }
     const request = {
@@ -737,7 +739,7 @@ export function StagedCheckpointReviewSurface(props: {
       idempotencyKey: uiIdempotencyKey("render-settings", runId),
       settings: settings as never,
     };
-    if (settings.productVideoOverlayChange) {
+    if (settings.productVideoOverlayChange || settings.storyAnimationChange) {
       return saveRenderSettingsMutation.mutateAsync(request).then(() => undefined);
     }
     saveRenderSettingsMutation.mutate(request);

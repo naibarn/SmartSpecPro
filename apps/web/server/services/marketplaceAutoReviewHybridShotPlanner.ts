@@ -4,6 +4,7 @@ import type {
   RemotionTemplateConfig,
 } from "../../shared/remotion/layerTemplateSchemas";
 import type { StagedRemotionRenderShotInput } from "./marketplaceAutoReviewStagedRemotionRender";
+import type { StagedStoryAnimationSetting } from "./marketplaceAutoReviewStagedRemotionRender";
 import {
   AUTO_REVIEW_MASCOT_VISUAL_LANGUAGE_VERSION,
   buildAutoReviewMascotSvg,
@@ -76,6 +77,7 @@ function resolveHybridOverlayConcept(shot: {
   return {
     kind,
     palette,
+    sourceLabel: label,
     overlayLabel: palette.length >= 2
       ? `สี: ${palette.join(" · ")}`
       : label,
@@ -144,12 +146,14 @@ function extractPalette(text: string): string[] {
   return colors.length >= 2 ? colors.slice(0, 4) : [];
 }
 
-function buildPaletteMarkup(colors: string[]): string {
-  const swatches = colors.map((color, index) => {
-    const x = 90 + index * 180;
-    return `<circle cx="${x}" cy="60" r="34" fill="${paletteColorHex[color] ?? "#64748b"}" stroke="#ffffff" stroke-width="5"/>`;
-  }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${swatches}</svg>`;
+function buildPaletteBackgroundMarkup(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 180" preserveAspectRatio="none"><rect x="2" y="2" width="896" height="176" rx="30" fill="#102335" opacity=".96" stroke="#ffffff" stroke-opacity=".18" stroke-width="4"/></svg>`;
+}
+
+function buildPaletteSwatchMarkup(color: string, index: number, count: number): string {
+  const x = Math.round((900 / (count + 1)) * (index + 1));
+  const fontSize = count >= 4 ? 27 : count === 3 ? 30 : 34;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 180" preserveAspectRatio="none"><circle cx="${x}" cy="56" r="29" fill="${paletteColorHex[color] ?? "#64748b"}" stroke="#ffffff" stroke-width="5"/><text x="${x}" y="132" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="${fontSize}" font-weight="700">${color}</text></svg>`;
 }
 
 export function planHybridShots(input: {
@@ -159,6 +163,7 @@ export function planHybridShots(input: {
   hashes: string[];
   layerLimit: number;
   occupied: Set<number>;
+  storyAnimations?: StagedStoryAnimationSetting[];
 }) {
   const { template, revision } = input;
   const layers: RemotionLayer[] = [];
@@ -172,31 +177,42 @@ export function planHybridShots(input: {
     const clip = template.layers[index];
     const ref = `plan:${revision}/shot:${shot.shotId}`;
     const intent = shot.visualIntent ?? "";
-    const { kind, palette, overlayLabel } = resolveHybridOverlayConcept(shot);
+    const concept = resolveHybridOverlayConcept(shot);
+    const animationOverride = input.storyAnimations?.find(item => item.shotId === shot.shotId);
+    const customLabel = animationOverride?.text.trim() ?? "";
+    const customPalette = animationOverride?.enabled ? extractPalette(customLabel) : [];
+    const kind = animationOverride
+      ? animationOverride.enabled && customLabel
+        ? customPalette.length >= 2 ? "palette" as const : "callout" as const
+        : null
+      : concept.kind;
+    const palette = animationOverride ? customPalette : concept.palette;
+    const overlayLabel = animationOverride ? customLabel : concept.overlayLabel;
+    const sourceLabel = concept.sourceLabel;
     const mascotEligible = Boolean(
       kind &&
         kind !== "palette" &&
         clip.type === "video" &&
         !shot.insert &&
         (shot.dialogueTurns?.length ?? 0) <= 1 &&
-        !keepClear.test(`${intent} ${label}`) &&
+        !keepClear.test(`${intent} ${sourceLabel}`) &&
         !input.occupied.has(shot.shotId)
     );
     if (mascotEligible) mascotEligibleShotIds.push(shot.shotId);
     const length = Array.from(overlayLabel).length;
     let reason: string | null = null;
     if (clip.type !== "video") reason = "still_fallback";
-    else if (((shot.dialogueTurns?.length ?? 0) > 1 && kind !== "palette") || keepClear.test(intent))
+    else if (!animationOverride && (((shot.dialogueTurns?.length ?? 0) > 1 && kind !== "palette") || keepClear.test(intent)))
       reason = "preserve_performance";
     else if (input.occupied.has(shot.shotId)) reason = "occupied_safe_area";
-    else if (!kind) reason = "no_explanation";
+    else if (!kind) reason = animationOverride ? "disabled_by_user" : "no_explanation";
     else if (
       length > 42 ||
       /[<>\r\n]/.test(overlayLabel) ||
       clip.durationFrames < template.fps * Math.max(2, length / 12 + 0.5)
     )
       reason = "readability";
-    else if (template.layers.length + layers.length + 2 > input.layerLimit)
+    else if (template.layers.length + layers.length + (kind === "palette" ? 1 + palette.length : 2) > input.layerLimit)
       reason = "layer_budget";
     const common = {
       shotId: shot.shotId,
@@ -240,26 +256,44 @@ export function planHybridShots(input: {
       startFrame: clip.startFrame + inset,
       durationFrames: clip.durationFrames - inset * 2,
       x: 6,
-      y: 8,
+      y: 7,
       width: 88,
-      height: 7,
+      height: kind === "palette" ? 10 : 8,
       opacity: 1,
       rotationDeg: 0,
     };
     const id = `hybrid-${shot.shotId}`;
     const motion = kind === "diagram" ? "drawPath" : "fadeIn";
-    layers.push(
-      {
-        ...box,
-        id,
-        type: "svg",
-        animation: motion,
-        zIndex: 7,
-        markup: kind === "palette"
-          ? buildPaletteMarkup(palette)
-          : `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${art[kind]}</svg>`,
-      },
-      {
+    layers.push({
+      ...box,
+      id,
+      type: "svg",
+      animation: motion,
+      zIndex: 7,
+      markup: kind === "palette"
+        ? buildPaletteBackgroundMarkup()
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${art[kind]}</svg>`,
+    });
+    const paletteLayerIds = kind === "palette"
+      ? palette.map((_, index) => `${id}-swatch-${index + 1}`)
+      : [];
+    if (kind === "palette") {
+      palette.forEach((color, index) => {
+        const staggerFrames = index * 4;
+        layers.push({
+          ...box,
+          id: paletteLayerIds[index],
+          startFrame: box.startFrame + staggerFrames,
+          durationFrames: Math.max(1, box.durationFrames - staggerFrames),
+          type: "svg",
+          animation: "fadeIn",
+          zIndex: 7,
+          markup: buildPaletteSwatchMarkup(color, index, palette.length),
+        });
+      });
+    }
+    if (kind !== "palette") {
+      layers.push({
         ...box,
         id: id + "-label",
         type: "text",
@@ -268,12 +302,12 @@ export function planHybridShots(input: {
         x: 28,
         width: 64,
         fontFamily: "Inter",
-        fontSizePx: overlayLabel.length > 28 ? 34 : 40,
+        fontSizePx: overlayLabel.length > 32 ? 24 : overlayLabel.length > 22 ? 28 : 34,
         fontWeight: "bold",
         textAlign: "center",
         color: "#ffffff",
-      }
-    );
+      });
+    }
     const canAddMascot =
       mascotEligible &&
       mascotCount < 2 &&
@@ -282,10 +316,10 @@ export function planHybridShots(input: {
     let mascotPlan: Record<string, unknown> | null = null;
     if (canAddMascot) {
       const visualLanguage = resolveAutoReviewMascotVisualLanguage(
-        `${shot.storyBeat ?? ""} ${intent} ${label}`
+        `${shot.storyBeat ?? ""} ${intent} ${sourceLabel}`
       );
       const placement = resolveAutoReviewMascotPlacement(
-        `${intent} ${label}`
+        `${intent} ${sourceLabel}`
       );
       const mascotLayerId = `mascot-shot-${shot.shotId}`;
       const mascotSvg = buildAutoReviewMascotSvg({
@@ -345,8 +379,8 @@ export function planHybridShots(input: {
         anchor: "top_center",
         scale: 1,
         motion,
-        zIndex: [7, 8],
-        layerIds: [id, id + "-label"],
+        zIndex: kind === "palette" ? [7, ...palette.map(() => 7)] : [7, 8],
+        layerIds: kind === "palette" ? [id, ...paletteLayerIds] : [id, id + "-label"],
       },
     };
   });

@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -15,6 +16,7 @@ import {
 } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { trpc } from "@/lib/trpc";
 import {
@@ -368,6 +370,7 @@ export type StagedReviewState = {
         fit: "contain" | "cover";
       } | null;
       productVideoOverlays?: ProductVideoOverlayLayout[];
+      storyAnimations?: Array<{ shotId: number; enabled: boolean; text: string }>;
     };
     engine?: string | null;
     jobId?: string | null;
@@ -411,6 +414,7 @@ export type StagedReviewState = {
       motion: "fadeIn" | "drawPath" | null;
       description: string;
     } | null;
+    storyAnimation?: { shotId: number; enabled: boolean; text: string } | null;
     imagePromptReady?: boolean;
     videoPromptReady?: boolean;
     imageArtifactUrl?: string | null;
@@ -1250,6 +1254,81 @@ function StagedShotVideoPreview({
   );
 }
 
+const STORY_ANIMATION_PALETTE_COLORS: Record<string, string> = {
+  "เขียวเข้ม": "#14532d",
+  "เขียวมอส": "#65734b",
+  "กรมท่า": "#1e3a5f",
+  "น้ำตาล": "#8b5e3c",
+  "น้ำเงิน": "#2563eb",
+  "งาช้าง": "#f2eadb",
+  "เบจ": "#c9ad82",
+  "เขียว": "#22a06b",
+  "เทา": "#7b8490",
+  "ขาว": "#f8fafc",
+  "ดำ": "#20242b",
+};
+
+function storyAnimationPalette(text: string): string[] {
+  const names = Object.keys(STORY_ANIMATION_PALETTE_COLORS).sort(
+    (left, right) => right.length - left.length
+  );
+  const pattern = new RegExp(`(?:สี)?(${names.join("|")})`, "gu");
+  return [...new Set(Array.from(text.matchAll(pattern), match => match[1]))].slice(0, 4);
+}
+
+function StoryAnimationLayerPreview(props: {
+  text: string;
+  kind: "palette" | "diagram" | "callout" | null;
+  previewKey: number;
+}) {
+  const palette = storyAnimationPalette(props.text);
+  const isPalette = props.kind === "palette" && palette.length >= 2;
+  const label = props.text.trim() || "เพิ่มข้อความที่ต้องการแสดงบนเลเยอร์";
+
+  return (
+    <VStack as="figure" gap={1} aria-label="ตัวอย่างเฉพาะเลเยอร์แอนิเมชัน">
+      <svg
+        width="100%"
+        viewBox="0 0 900 180"
+        role="img"
+        aria-label={isPalette ? `ตัวอย่างแถบสี ${palette.join(" · ")}` : `ตัวอย่างข้อความ ${label}`}
+      >
+        <style>{"@keyframes storyLayerPreviewFade { from { opacity: 0; } to { opacity: 1; } }.story-layer-preview-enter, .story-layer-preview-stagger { animation: storyLayerPreviewFade 420ms ease-out both; } @media (prefers-reduced-motion: reduce) { .story-layer-preview-enter, .story-layer-preview-stagger { animation: none !important; animation-delay: 0ms !important; } }"}</style>
+        <rect x="1" y="1" width="898" height="178" rx="28" fill="none" stroke="#94a3b8" strokeDasharray="9 8" />
+        <g
+          key={props.previewKey}
+          className="story-layer-preview-enter"
+        >
+          <rect x="2" y="2" width="896" height="176" rx="30" fill="#102335" opacity=".96" stroke="#ffffff" strokeOpacity=".18" strokeWidth="4" />
+          {isPalette ? palette.map((color, index) => {
+            const x = Math.round((900 / (palette.length + 1)) * (index + 1));
+            const fontSize = palette.length >= 4 ? 27 : palette.length === 3 ? 30 : 34;
+            return (
+              <g
+                key={`${color}-${index}`}
+                className="story-layer-preview-stagger"
+                style={{ animationDelay: `${index * 120}ms` }}
+              >
+                <circle cx={x} cy="56" r="29" fill={STORY_ANIMATION_PALETTE_COLORS[color]} stroke="#ffffff" strokeWidth="5" />
+                <text x={x} y="132" textAnchor="middle" fill="#ffffff" fontFamily="Inter, sans-serif" fontSize={fontSize} fontWeight="700">{color}</text>
+              </g>
+            );
+          }) : (
+            <>
+              <circle cx="70" cy="90" r="20" fill="#59e3cf" />
+              <path d={props.kind === "diagram" ? "M100 90H250M210 70L230 90 210 110" : "M105 90H250"} stroke="#59e3cf" strokeWidth="7" fill="none" />
+              <text x="570" y="102" textAnchor="middle" fill="#ffffff" fontFamily="Inter, sans-serif" fontSize={label.length > 32 ? 24 : label.length > 22 ? 28 : 34} fontWeight="700">{label}</text>
+            </>
+          )}
+        </g>
+      </svg>
+      <Text type="supporting" as="figcaption" color="secondary">
+        แสดงเฉพาะเลเยอร์นี้ พื้นที่รอบนอกเป็นพื้นหลังโปร่งใส
+      </Text>
+    </VStack>
+  );
+}
+
 export function StagedCheckpointReviewPanel(props: {
   runId: string;
   state: StagedReviewState | null | undefined;
@@ -1348,10 +1427,12 @@ export function StagedCheckpointReviewPanel(props: {
       NonNullable<StagedReviewState["finalRender"]>["settings"]
     >["overlayImage"];
     productVideoOverlays?: ProductVideoOverlayLayout[];
+    storyAnimations?: Array<{ shotId: number; enabled: boolean; text: string }>;
     productVideoOverlayChange?: {
       shotId: number;
       layout: ProductVideoOverlayLayout | null;
     };
+    storyAnimationChange?: { shotId: number; enabled: boolean; text: string };
   }) => Promise<void> | void;
   onSubmitFinalRender?: (recheckDraft?: boolean) => void;
   /** Uploads an overlay image and resolves to its storage URL. */
@@ -1380,6 +1461,12 @@ export function StagedCheckpointReviewPanel(props: {
     { enabled: Boolean(props.productId), staleTime: 30_000 },
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [storyAnimationDrafts, setStoryAnimationDrafts] = useState<
+    Record<number, { enabled: boolean; text: string }>
+  >({});
+  const [storyAnimationPreviewKeys, setStoryAnimationPreviewKeys] = useState<
+    Record<number, number>
+  >({});
   const [failedMediaUrls, setFailedMediaUrls] = useState<
     Record<string, boolean>
   >({});
@@ -2159,6 +2246,8 @@ export function StagedCheckpointReviewPanel(props: {
 
   useEffect(() => {
     setDrafts({});
+    setStoryAnimationDrafts({});
+    setStoryAnimationPreviewKeys({});
     setRedraftNotes("");
     setFinalOrderDraft("");
     setIncludeAudioDraft(null);
@@ -2318,6 +2407,36 @@ export function StagedCheckpointReviewPanel(props: {
   const finalCheckpoint = runCheckpoint("final_assembly");
   const finalRenderSettings = props.state?.finalRender?.settings ?? null;
   const productVideoOverlays = finalRenderSettings?.productVideoOverlays ?? [];
+  const storyAnimationValue = (shot: StagedReviewState["shots"][number]) => {
+    const automatic = {
+      enabled: shot.storyAnimationPlan?.status === "planned",
+      text: shot.storyAnimationPlan?.label ?? "",
+    };
+    return storyAnimationDrafts[shot.shotId] ?? shot.storyAnimation ?? automatic;
+  };
+  const storyAnimationChanged = (shot: StagedReviewState["shots"][number]) => {
+    const draft = storyAnimationDrafts[shot.shotId];
+    if (!draft) return false;
+    const saved = shot.storyAnimation ?? {
+      enabled: shot.storyAnimationPlan?.status === "planned",
+      text: shot.storyAnimationPlan?.label ?? "",
+    };
+    return draft.enabled !== saved.enabled || draft.text.trim() !== saved.text;
+  };
+  const saveStoryAnimation = (shotId: number) => {
+    if (!props.onSaveRenderSettings) return;
+    const shot = props.state?.shots.find(item => item.shotId === shotId);
+    if (!shot) return;
+    const value = storyAnimationValue(shot);
+    const text = value.text.trim();
+    return props.onSaveRenderSettings({
+      storyAnimationChange: {
+        shotId,
+        enabled: value.enabled && Boolean(text),
+        text,
+      },
+    });
+  };
   const saveProductVideoOverlay = (shotId: number, layout: ProductVideoOverlayLayout | null) => {
     if (!props.onSaveRenderSettings) return;
     return props.onSaveRenderSettings({ productVideoOverlayChange: { shotId, layout } });
@@ -2384,8 +2503,11 @@ export function StagedCheckpointReviewPanel(props: {
   const silenceTrimSettingsDirty =
     effectiveSilenceTrimEnabled !==
     (finalRenderSettings?.silenceTrimEnabled ?? true);
+  const storyAnimationSettingsDirty = (props.state?.shots ?? []).some(
+    storyAnimationChanged
+  );
   const finalRenderSettingsDirty =
-    subtitleSettingsDirty || silenceTrimSettingsDirty;
+    subtitleSettingsDirty || silenceTrimSettingsDirty || storyAnimationSettingsDirty;
   const effectiveOverlayText =
     overlayTextDraft ?? finalRenderSettings?.overlayText?.content ?? "";
   const effectiveOverlayTextPosition =
@@ -6022,15 +6144,101 @@ export function StagedCheckpointReviewPanel(props: {
                         {props.state.hybridShotPlanning && shot.storyAnimationPlan ? (
                           <VStack
                             as="section"
-                            gap={1}
+                            gap={2}
+                            padding={3}
                             aria-label={`แผนแอนิเมชันช่วยเล่าเรื่องช็อตที่ ${shot.shotId}`}
                           >
                             <Text type="supporting" color="primary">
-                              แผนแอนิเมชันช่วยเล่าเรื่อง · {shot.storyAnimationPlan.description}
+                              แผนเริ่มต้น · {shot.storyAnimationPlan.description}
                             </Text>
                             <Text type="supporting" color="secondary">
-                              แผนนี้ยังไม่ถูกเรนเดอร์ · จะเพิ่มกราฟิกเมื่อมีคลิปที่ผู้ใช้ยืนยันและสั่งรวมวิดีโอ
+                              ปรับแยกแต่ละช็อตได้ การบันทึกไม่สร้างวิดีโอ; ค่าจะใช้เมื่อผู้ใช้สั่งรวมวิดีโอเอง
                             </Text>
+                            <CheckboxInput
+                              label="เพิ่มแอนิเมชันช่วยเล่าเรื่องในช็อตนี้"
+                              description="เอาเครื่องหมายออกเพื่อไม่ใส่เลเยอร์นี้ในช็อต"
+                              value={storyAnimationValue(shot).enabled}
+                              isDisabled={renderSettingsLocked}
+                              onChange={enabled =>
+                                setStoryAnimationDrafts(current => ({
+                                  ...current,
+                                  [shot.shotId]: {
+                                    ...storyAnimationValue(shot),
+                                    enabled,
+                                  },
+                                }))
+                              }
+                            />
+                            <TextInput
+                              label="ข้อความหรือรายละเอียดบนเลเยอร์"
+                              description="เว้นว่างไว้แล้วบันทึกเพื่อปิดแอนิเมชันของช็อตนี้"
+                              value={storyAnimationValue(shot).text}
+                              placeholder="เช่น สี: ดำ · เขียวเข้ม · เบจ"
+                              maxLength={42}
+                              isDisabled={renderSettingsLocked}
+                              onChange={text =>
+                                setStoryAnimationDrafts(current => ({
+                                  ...current,
+                                  [shot.shotId]: {
+                                    ...storyAnimationValue(shot),
+                                    text,
+                                  },
+                                }))
+                              }
+                            />
+                            {storyAnimationChanged(shot) ? (
+                              <Text type="supporting" color="primary" role="status">
+                                มีการแก้ไข Animation ที่ยังไม่ได้บันทึก
+                              </Text>
+                            ) : null}
+                            {storyAnimationValue(shot).enabled &&
+                            storyAnimationValue(shot).text.trim() ? (
+                              storyAnimationPreviewKeys[shot.shotId] ? (
+                                <StoryAnimationLayerPreview
+                                  text={storyAnimationValue(shot).text}
+                                  kind={storyAnimationPalette(storyAnimationValue(shot).text).length >= 2 ? "palette" : shot.storyAnimationPlan.kind}
+                                  previewKey={storyAnimationPreviewKeys[shot.shotId]}
+                                />
+                              ) : null
+                            ) : (
+                              <Text type="supporting" color="secondary">
+                                เปิดแอนิเมชันและใส่ข้อความก่อนดูตัวอย่าง
+                              </Text>
+                            )}
+                            <HStack gap={2} wrap="wrap" align="center">
+                              {storyAnimationValue(shot).enabled && storyAnimationValue(shot).text.trim() ? (
+                                <Button
+                                  label="ดูตัวอย่างเลเยอร์ Animation"
+                                  variant="secondary"
+                                  size="sm"
+                                  isDisabled={renderSettingsLocked}
+                                  onClick={() =>
+                                    setStoryAnimationPreviewKeys(current => ({
+                                      ...current,
+                                      [shot.shotId]: (current[shot.shotId] ?? 0) + 1,
+                                    }))
+                                  }
+                                />
+                              ) : null}
+                              <Button
+                                label="บันทึก Animation ของช็อตนี้"
+                                variant="primary"
+                                size="sm"
+                                isLoading={isThisActionRunning("save-render-settings")}
+                                isDisabled={
+                                  renderSettingsLocked ||
+                                  !props.onSaveRenderSettings ||
+                                  !storyAnimationChanged(shot)
+                                }
+                                onClick={() => {
+                                  Promise.resolve(saveStoryAnimation(shot.shotId)).then(() => {
+                                    toast.success("บันทึก Animation ของช็อตนี้แล้ว");
+                                  }).catch(() => {
+                                    toast.error("บันทึก Animation ไม่สำเร็จ");
+                                  });
+                                }}
+                              />
+                            </HStack>
                           </VStack>
                         ) : null}
                         <textarea

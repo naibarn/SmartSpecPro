@@ -9,6 +9,7 @@ import { getAppRuntimeConfig } from "./appRuntimeConfig";
 import {
   readStagedFinalRenderSettings,
   type StagedFinalRenderSettings,
+  type StagedStoryAnimationSetting,
 } from "./marketplaceAutoReviewStagedRemotionRender";
 
 import { getDb } from "../db";
@@ -1772,6 +1773,7 @@ export async function getStagedAutoReviewCheckpointState(
   const persisted = true;
 
   const base = record(run.metadataJson);
+  const finalRenderSettings = readStagedFinalRenderSettings(metadata);
   const anchors = record(base.referenceAnchors);
   const emotionalDirection = record(anchors.emotionalDirection);
   const reviewTone =
@@ -1976,6 +1978,9 @@ export async function getStagedAutoReviewCheckpointState(
       imagePrompt: shot.imagePrompt ?? null,
       videoPrompt: shot.videoPrompt ?? null,
       storyAnimationPlan,
+      storyAnimation: finalRenderSettings.storyAnimations?.find(
+        item => item.shotId === shot.shotId
+      ) ?? null,
       imagePromptReady: promptCheckpointReady(
         "image_prompt",
         shot.imagePrompt,
@@ -2272,7 +2277,7 @@ export async function getStagedAutoReviewCheckpointState(
             shot?.renderMode === "animation_overlay" && Number.isSafeInteger(shot.shotId)
               ? [shot.shotId] : []),
         } : {}),
-      settings: readStagedFinalRenderSettings(metadata),
+      settings: finalRenderSettings,
       engine:
         stagedTextOrEmpty((metadata as Record<string, any>).renderEngine) ||
         null,
@@ -4688,6 +4693,8 @@ async function mutateOwnedStagedMetadata(input: {
   terminalSpeakerDetectionTargets?: number[];
   /** Permit a user-owned product video overlay patch after shot generation has completed. */
   allowTerminalProductVideoOverlayChange?: boolean;
+  /** Permit a per-shot story-animation setting change without reopening generation. */
+  allowTerminalStoryAnimationChange?: boolean;
   /** Reopen a completed run after a per-shot narrative/action edit invalidates downstream media. */
   allowTerminalShotReviewEdit?: boolean;
   /** Merge queued shot prompts when only unrelated shot state changed. */
@@ -4770,7 +4777,8 @@ async function mutateOwnedStagedMetadata(input: {
     } else if (
       !reopenForShotMediaUpload &&
       !reopenForShotReviewEdit &&
-      !input.allowTerminalProductVideoOverlayChange
+      !input.allowTerminalProductVideoOverlayChange &&
+      !input.allowTerminalStoryAnimationChange
     ) {
       assertStoryConceptRedraftMutable(
         run,
@@ -9775,24 +9783,31 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
     overlayText?: StagedFinalRenderSettings["overlayText"];
     overlayImage?: StagedFinalRenderSettings["overlayImage"];
     productVideoOverlays?: StagedFinalRenderSettings["productVideoOverlays"];
+    storyAnimations?: StagedFinalRenderSettings["storyAnimations"];
     productVideoOverlayChange?: {
       shotId: number;
       layout: NonNullable<StagedFinalRenderSettings["productVideoOverlays"]>[number] | null;
     };
+    storyAnimationChange?: StagedStoryAnimationSetting;
   };
   auth: StagedCheckpointAuth;
 }) {
   const hasProductVideoOverlayChange = input.settings.productVideoOverlayChange !== undefined;
-  for (let attempt = 0; attempt < (hasProductVideoOverlayChange ? 3 : 1); attempt += 1) {
+  const hasStoryAnimationChange =
+    input.settings.storyAnimationChange !== undefined ||
+    input.settings.storyAnimations !== undefined;
+  const metadataOnlyShotChange = hasProductVideoOverlayChange || hasStoryAnimationChange;
+  for (let attempt = 0; attempt < (metadataOnlyShotChange ? 3 : 1); attempt += 1) {
     try {
       return await mutateOwnedStagedMetadata({
         runId: input.runId,
         expectedStateDigest: input.expectedStateDigest,
         idempotencyKey: input.idempotencyKey,
         auth: input.auth,
-        queueAdvance: !hasProductVideoOverlayChange,
-        allowStateDrift: () => hasProductVideoOverlayChange,
+        queueAdvance: !metadataOnlyShotChange,
+        allowStateDrift: () => metadataOnlyShotChange,
         allowTerminalProductVideoOverlayChange: hasProductVideoOverlayChange,
+        allowTerminalStoryAnimationChange: hasStoryAnimationChange,
         mutate(metadata) {
           const current = readStagedFinalRenderSettings(metadata);
           const overlayTextContent = input.settings.overlayText?.content?.trim();
@@ -9807,6 +9822,29 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
                 ...(overlayChange.layout ? [overlayChange.layout] : []),
               ]
             : input.settings.productVideoOverlays ?? current.productVideoOverlays ?? [];
+          const storyAnimationChange = input.settings.storyAnimationChange;
+          const storyAnimationText = storyAnimationChange?.text.trim().slice(0, 42) ?? "";
+          const storyAnimations = storyAnimationChange
+            ? [
+                ...(current.storyAnimations ?? []).filter(item => item.shotId !== storyAnimationChange.shotId),
+                {
+                  shotId: storyAnimationChange.shotId,
+                  enabled: storyAnimationChange.enabled && Boolean(storyAnimationText),
+                  text: storyAnimationText,
+                },
+              ].sort((left, right) => left.shotId - right.shotId)
+            : input.settings.storyAnimations ?? current.storyAnimations ?? [];
+          const knownShotIds = new Set(
+            metadata.stagedSequentialStoryboard.shots.map(shot => shot.shotId)
+          );
+          if (storyAnimations.some(item =>
+            !Number.isSafeInteger(item.shotId) ||
+            item.shotId < 1 ||
+            item.text.length > 42 ||
+            !knownShotIds.has(item.shotId)
+          )) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot story animation setting" });
+          }
           const productOverlayShotIds = new Set<number>();
           for (const item of productVideoOverlays) {
             if (productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
@@ -9840,6 +9878,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
                   ? { ...input.settings.overlayImage!, url: overlayImageUrl }
                   : null,
             productVideoOverlays,
+            storyAnimations,
           };
           return {
             metadata: {
@@ -9854,7 +9893,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
         }
       });
     } catch (error) {
-      const retryableOverlayConflict = hasProductVideoOverlayChange &&
+      const retryableOverlayConflict = metadataOnlyShotChange &&
         error instanceof TRPCError && error.code === "CONFLICT" &&
         error.message === "staged_state_drift";
       if (!retryableOverlayConflict || attempt >= 2) throw error;

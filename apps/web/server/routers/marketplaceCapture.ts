@@ -3506,6 +3506,11 @@ export const marketplaceCaptureRouter = router({
             widthPercent: z.number().min(1).max(100),
             heightPercent: z.number().min(1).max(100),
           }).strict().refine(item => item.xPercent + item.widthPercent <= 100 && item.yPercent + item.heightPercent <= 100, "Product video overlay must fit within the frame")).max(30).optional(),
+          storyAnimations: z.array(z.object({
+            shotId: z.number().int().min(1),
+            enabled: z.boolean(),
+            text: z.string().max(42),
+          }).strict()).max(30).optional(),
           productVideoOverlayChange: z.object({
             shotId: z.number().int().min(1),
             layout: z.object({
@@ -3517,6 +3522,11 @@ export const marketplaceCaptureRouter = router({
               heightPercent: z.number().min(1).max(100),
             }).strict().refine(item => item.xPercent + item.widthPercent <= 100 && item.yPercent + item.heightPercent <= 100, "Product video overlay must fit within the frame").nullable(),
           }).strict().refine(change => !change.layout || change.layout.shotId === change.shotId, "Product video overlay shot ID must match").optional(),
+          storyAnimationChange: z.object({
+            shotId: z.number().int().min(1),
+            enabled: z.boolean(),
+            text: z.string().max(42),
+          }).strict().optional(),
         }),
       })
     )

@@ -37051,6 +37051,7 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata, useBasicVideo 
 function stagedRenderManifestHash(
   manifest: ReturnType<typeof stagedRemotionFinalRenderManifest>,
   productVideoOverlays: unknown = [],
+  storyAnimations: unknown = [],
 ): string {
   return buildProductionStableHash({
     planRevision: manifest.planRevision,
@@ -37064,6 +37065,9 @@ function stagedRenderManifestHash(
     ...(manifest.fallbackImageUrls ? { fallbackImageUrls: manifest.fallbackImageUrls } : {}),
     ...(Array.isArray(productVideoOverlays) && productVideoOverlays.length > 0
       ? { productVideoOverlays }
+      : {}),
+    ...(Array.isArray(storyAnimations) && storyAnimations.length > 0
+      ? { storyAnimations }
       : {}),
   });
 }
@@ -37108,13 +37112,22 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
       : [];
     const currentProductVideoOverlays = readStagedFinalRenderSettings(metadata).productVideoOverlays ?? [];
     if (JSON.stringify(submittedProductVideoOverlays) !== JSON.stringify(currentProductVideoOverlays)) return false;
+    const submittedStoryAnimations = Array.isArray(metadata.stagedRenderStoryAnimations)
+      ? metadata.stagedRenderStoryAnimations
+      : [];
+    const currentStoryAnimations = readStagedFinalRenderSettings(metadata).storyAnimations ?? [];
+    if (JSON.stringify(submittedStoryAnimations) !== JSON.stringify(currentStoryAnimations)) return false;
 
     const submittedManifestHash = cleanText(
       metadata.stagedRenderManifestHash
     );
     return (
       !submittedManifestHash ||
-      submittedManifestHash === stagedRenderManifestHash(current, submittedProductVideoOverlays)
+      submittedManifestHash === stagedRenderManifestHash(
+        current,
+        submittedProductVideoOverlays,
+        submittedStoryAnimations
+      )
     );
   } catch {
     // An incomplete or unapproved current shot manifest cannot validate an
@@ -38317,7 +38330,12 @@ export async function submitStagedAutoReviewFinalRender(input: {
     run.id,
     plan
   );
-  const renderManifestHash = stagedRenderManifestHash(renderManifest, selectedProductVideoOverlays);
+  const selectedStoryAnimations = settings.storyAnimations ?? [];
+  const renderManifestHash = stagedRenderManifestHash(
+    renderManifest,
+    selectedProductVideoOverlays,
+    selectedStoryAnimations
+  );
   const renderSubmissionMetadata: RunMetadata = {
     ...metadata,
     ...disclosureMetadata,
@@ -38325,6 +38343,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     stagedRenderPlanRevision: renderManifest.planRevision,
     stagedRenderManifestHash: renderManifestHash,
     stagedRenderProductVideoOverlays: selectedProductVideoOverlays,
+    stagedRenderStoryAnimations: selectedStoryAnimations,
     videoClipUrls: renderManifest.videoClipUrls,
     videoUnitIds: renderManifest.videoUnitIds,
     renderEngine: "remotion_queue",
@@ -38394,6 +38413,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
       requestedByUserId: input.auth.userId,
       videoClipUrls: renderManifest.videoClipUrls,
       productVideoOverlays,
+      storyAnimations: selectedStoryAnimations,
       shots: renderManifest.shots,
       fallbackImageUrls: renderManifest.fallbackImageUrls,
       includeAudio: renderManifest.includeAudio,
