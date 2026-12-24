@@ -179,13 +179,21 @@ function imageResultRun(status: "running" | "paused_error" | null) {
     "library_finalize",
   ].map((stageKey, index) => ({ id: index + 1, runId: auth.runId, stageKey, status: "queued" }));
   const workerReads: unknown[][] = [];
+  const projectedWorkerReads: unknown[][] = [];
   const db = {
-    select() {
+    select(projection?: unknown) {
       return {
         from(table: unknown) {
           const limit = async () => table === marketplaceAutoReviewRuns
             ? [row]
-            : table === workerJobs ? workerReads.shift() ?? [] : [];
+            : table === workerJobs
+              ? projection &&
+                typeof projection === "object" &&
+                Object.keys(projection).length === 1 &&
+                "id" in projection
+                ? projectedWorkerReads.shift() ?? []
+                : workerReads.shift() ?? []
+              : [];
           return { where: () => ({ limit, orderBy: () => ({ limit }) }) };
         },
       };
@@ -208,7 +216,7 @@ function imageResultRun(status: "running" | "paused_error" | null) {
       };
     },
   };
-  return { auth, db, row, workerReads, stageRows };
+  return { auth, db, row, workerReads, projectedWorkerReads, stageRows };
 }
 
 function imagePromptRun(status: "running" | "paused_error") {
@@ -220,6 +228,34 @@ function imagePromptRun(status: "running" | "paused_error") {
     imageModel: "image-model",
     errorCode: status === "paused_error" ? "image_prompt_generation_failed" : undefined,
     workerJobIds: {},
+  });
+  return fixture;
+}
+
+function videoPromptStateDriftRun() {
+  const fixture = imageResultRun("paused_error");
+  const continuation = fixture.row.metadataJson.stagedPipeline.autoContinuation!;
+  Object.assign(continuation, {
+    stage: "video_prompts",
+    errorCode: "video_prompt_generation_failed",
+    workerJobIds: { videoPromptsByShot: { "1": "failed-prompt" } },
+  });
+  Object.assign(fixture.row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0], {
+    state: "approved",
+    approvedHash: "current-image",
+  });
+  Object.assign(fixture.row.metadataJson.stagedSequentialStoryboard.shots[0], {
+    state: "image_result_approved",
+    speakerVisualBindings: { ธีร์: "person-1" },
+    speakerVisualBindingsImageHash: "current-image",
+  });
+  Object.assign(fixture.row.metadataJson.stagedPipeline, {
+    promptGeneration: {
+      "person_detection:1": {
+        sourceImageHash: "current-image",
+        detectedPeople: [{ id: "person-1", appearance: "person" }],
+      },
+    },
   });
   return fixture;
 }
@@ -915,6 +951,81 @@ it.each(["missing", "failed"] as const)(
     });
   }
 );
+
+it("waits for an active bulk generation before recovering stale per-shot prompts", async () => {
+  vi.clearAllMocks();
+  const { auth, db, row, workerReads, projectedWorkerReads } = videoPromptStateDriftRun();
+  const continuation = row.metadataJson.stagedPipeline.autoContinuation!;
+  workerReads.push([
+    { id: "failed-prompt", status: "failed", errorMessage: "staged_state_drift" },
+  ]);
+  projectedWorkerReads.push([{ id: "active-bulk-generation" }]);
+
+  await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+  expect(generateStagedAutoReviewShotPrompt).not.toHaveBeenCalled();
+  expect(continuation.status).toBe("paused_error");
+  expect(projectedWorkerReads).toHaveLength(0);
+});
+
+it("does not enqueue per-shot prompts while a bulk generation is active", async () => {
+  vi.clearAllMocks();
+  const { auth, db, row, projectedWorkerReads } = videoPromptStateDriftRun();
+  const continuation = row.metadataJson.stagedPipeline.autoContinuation!;
+  Object.assign(continuation, {
+    status: "running",
+    errorCode: undefined,
+    failedAt: undefined,
+    workerJobIds: {},
+  });
+  projectedWorkerReads.push([{ id: "active-bulk-generation" }]);
+
+  await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+  expect(generateStagedAutoReviewShotPrompt).not.toHaveBeenCalled();
+  expect(projectedWorkerReads).toHaveLength(0);
+  expect(continuation.status).toBe("running");
+});
+
+it("retries a stale per-shot prompt after bulk generation has settled", async () => {
+  vi.clearAllMocks();
+  const { auth, db, row, workerReads, projectedWorkerReads } = videoPromptStateDriftRun();
+  projectedWorkerReads.push([], []);
+  workerReads.push(
+    [{ id: "failed-prompt", status: "failed", errorMessage: "staged_state_drift" }],
+    [{ id: "failed-prompt", status: "failed", errorMessage: "staged_state_drift" }],
+    [],
+  );
+  vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
+    workerJobId: "recovered-prompt",
+  } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+  await reconcileStagedAutoReviewAutomation({ ...auth, db });
+  expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+    status: "running",
+    stage: "video_prompts",
+    errorCode: undefined,
+  });
+
+  await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+  expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      runId: auth.runId,
+      shotId: 1,
+      stage: "video",
+      idempotencyKey: expect.stringContaining("video-prompt-retry-1-current-image-1"),
+    })
+  );
+  expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+    status: "running",
+    stage: "video_prompts",
+    workerJobIds: {
+      videoPromptsByShot: { "1": "recovered-prompt" },
+      videoPromptRecoveryAttemptsByShot: { "1": 1 },
+    },
+  });
+});
 
 it.each(["missing", "failed"] as const)(
   "reconciles a %s one-time recovery for fully unattributed approved dialogue",

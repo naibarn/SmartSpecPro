@@ -1158,6 +1158,27 @@ async function hasActiveAdvanceJob(
   return jobs.some(job => isActiveJob(job.status));
 }
 
+async function hasActiveStagedBulkGeneration(
+  db: any,
+  tenantId: string,
+  runId: string
+): Promise<boolean> {
+  const jobs = await db
+    .select({ id: workerJobs.id })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.tenantId, tenantId),
+        eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+        inArray(workerJobs.status, [...ACTIVE_WORKER_STATUSES] as any),
+        sql`${workerJobs.inputJson}->>'runId' = ${runId}`,
+        sql`${workerJobs.inputJson}->>'operation' = 'staged_bulk_generation'`
+      )
+    )
+    .limit(1);
+  return jobs.length > 0;
+}
+
 async function hasActivePersonDetection(
   db: any,
   tenantId: string,
@@ -1234,6 +1255,7 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
   auth: { userId: number; tenantId: string };
   automation: AutoContinuation;
   metadata: StagedSequentialStoryboardMetadataV1;
+  failedJobsByShot: Record<string, Record<string, any>>;
 }) {
   const { db, run, auth, automation, metadata } = input;
   const { planRevision, shots, reviewCheckpoints } = metadata.stagedSequentialStoryboard;
@@ -1256,8 +1278,8 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
   let recovered = false;
   for (const shot of missingApprovedVideoPromptShots(shots, reviewCheckpoints)) {
     const shotId = Number(shot.shotId);
-    const previousJob = await getJobById(db, auth.tenantId, text(videoPromptJobs[shotId]));
-    if (previousJob?.status !== "failed") continue;
+    const previousJob = input.failedJobsByShot[String(shotId)];
+    if (!previousJob) continue;
 
     const detection = record(promptGeneration[`person_detection:${shotId}`]);
     const hasViewerSideLabels =
@@ -1677,12 +1699,47 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   }
 
   if (pausedAtVideoPrompts) {
+    const videoPromptJobsByShot = record(
+      record(automation.workerJobIds).videoPromptsByShot
+    );
+    const failedJobsByShot: Record<string, Record<string, any>> = {};
+    for (const shot of missingApprovedVideoPromptShots(shots, checkpoints)) {
+      const previousJob = await getJobById(
+        db,
+        input.tenantId,
+        text(videoPromptJobsByShot[String(shot.shotId)])
+      );
+      if (previousJob?.status === "failed") {
+        failedJobsByShot[String(shot.shotId)] = previousJob;
+      }
+    }
+    const stalePromptJob = Object.values(failedJobsByShot).some(
+      job => job.errorMessage === "staged_state_drift"
+    );
+    if (stalePromptJob) {
+      if (await hasActiveStagedBulkGeneration(db, input.tenantId, input.runId)) {
+        return;
+      }
+      await updateContinuation(
+        db,
+        input,
+        () => ({
+          status: "running",
+          errorCode: undefined,
+          errorDiagnosticCode: undefined,
+          failedAt: undefined,
+        }),
+        { allowPaused: true }
+      );
+      return;
+    }
     await recoverVideoPromptsWithViewerSideLabels({
       db,
       run,
       auth: { userId: input.userId, tenantId: input.tenantId },
       automation,
       metadata,
+      failedJobsByShot,
     });
     return;
   }
@@ -2454,6 +2511,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "video_prompts") {
+      if (await hasActiveStagedBulkGeneration(db, input.tenantId, input.runId)) {
+        return;
+      }
       if (allPromptsReady(shots, checkpoints, "video")) {
         const cast = Array.isArray(plan.cast) ? plan.cast : [];
         const unresolvedSpeakerShots = shots.filter(
