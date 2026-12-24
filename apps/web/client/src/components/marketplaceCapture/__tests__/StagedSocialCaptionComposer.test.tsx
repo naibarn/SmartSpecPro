@@ -727,6 +727,69 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
   });
 
+  it("sends the free-text repair instruction for only the selected completed image", () => {
+    const adCopy = {
+      headline: "ดูแลผิวลูกน้อย",
+      supporting: "อ่อนโยน ใช้ง่าย",
+      points: ["สูตรสำหรับเด็ก"],
+      cta: "ดูรายละเอียด",
+    };
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={
+          stateFixture({
+            socialCaption: {
+              postImages: {
+                batchId: "batch-repair-1",
+                requestHash: "hash-repair-1",
+                modelId: "image-model-a",
+                aspectRatio: "4:5",
+                status: "completed",
+                variants: {
+                  caption_source: { status: "pending", imageUrl: null },
+                  character_reference: {
+                    status: "completed",
+                    imageUrl: "/api/storage/files/character-ad.png",
+                    sourceLabel: "เด็ก",
+                    adCopy,
+                  },
+                  product_reference: { status: "pending", imageUrl: null },
+                },
+              },
+            },
+          }) as any
+        }
+        onRefresh={vi.fn()}
+      />
+    );
+
+    fireEvent.change(
+      screen.getAllByLabelText(
+        "สิ่งที่ไม่ผ่านหรือสิ่งที่ต้องการแก้ในภาพนี้ (ไม่บังคับ)"
+      )[1],
+      { target: { value: "แก้ไขเป็นเด็กใส่เสื้อยืดคอกลม" } }
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "ยืนยันข้อความและสร้างภาพนี้ใหม่เฉพาะใบ",
+      })
+    );
+
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        batchId: "batch-repair-1",
+        expectedRequestHash: "hash-repair-1",
+        variants: ["character_reference"],
+        replaceCompletedVariants: true,
+        repairInstructions: {
+          character_reference: "แก้ไขเป็นเด็กใส่เสื้อยืดคอกลม",
+        },
+        adCopyOverrides: { character_reference: adCopy },
+      })
+    );
+  });
+
   it("allows per-image recovery after a worker stops with pending variants", () => {
     render(
       <StagedSocialCaptionComposer

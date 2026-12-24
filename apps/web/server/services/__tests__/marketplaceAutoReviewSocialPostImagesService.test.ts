@@ -295,6 +295,24 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
 
+  it("appends a free-text repair instruction to the image provider prompt", async () => {
+    await generateMarketplaceSocialPostImage({
+      ...params,
+      requestIdempotencyKey: "social-image-repair-request",
+      repairInstruction: "แก้ไขเป็นเด็กใส่เสื้อยืดคอกลม",
+    });
+
+    expect(mocks.generateImageAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prompt: expect.stringContaining(
+          "Specific revision request: แก้ไขเป็นเด็กใส่เสื้อยืดคอกลม"
+        ),
+        referenceImageUrls: params.sources.map(source => source.imageUrl),
+      }),
+      "worker-media-token"
+    );
+  });
+
   it.each([
     ["caption_source", "ATTRACTION / STORY-LED"],
     ["character_reference", "DESIRE / LIFESTYLE-LED"],
