@@ -6,7 +6,7 @@
 - Continuation: `CONTINUE_OPTIONAL` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
 - Next action: Run live provider/render review for the mixed insert and mascot. Confirm visual continuity, face/product clearance, legibility, and narration sync against the recorded worker render probe QA.
-- Manifest generation: 9
+- Manifest generation: 10
 
 ## Source-declared status and relationship claims
 

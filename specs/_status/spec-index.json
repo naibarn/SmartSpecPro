@@ -22,11 +22,11 @@
     "continuation.NOT_APPLICABLE": 134,
     "continuation.RECONCILIATION_REQUIRED": 334,
     "continuation.VALIDATION_ONLY": 2,
-    "deployment.DEPLOYED_VERIFIED": 1,
+    "deployment.DEPLOYED_VERIFIED": 2,
     "deployment.NOT_DEPLOYED": 1,
     "deployment.PARTIAL": 1,
     "deployment.PASS": 9,
-    "deployment.UNKNOWN": 498,
+    "deployment.UNKNOWN": 497,
     "deployment.VALIDATION_PENDING": 1,
     "disposition.ACTIVE_CANONICAL": 37,
     "disposition.ACTIVE_SUPPORTING": 1,
@@ -141696,7 +141696,7 @@
           "value": "DRAFT"
         }
       ],
-      "deployment": "UNKNOWN",
+      "deployment": "DEPLOYED_VERIFIED",
       "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",

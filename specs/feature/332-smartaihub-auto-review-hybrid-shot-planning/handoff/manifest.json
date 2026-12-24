@@ -62,12 +62,33 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": null,
-    "environment": null,
-    "evidence": [],
+    "artifact_digest": "sha256:ebe40580335caec1ce3c2ba52627d3f3e5a1e93b03fe34a5061f8d445f35f233",
+    "environment": "DEV (legacy-debian-dev; smartaihub.app)",
+    "evidence": [
+      {
+        "api_smoke": {
+          "average_response_time_ms": 86,
+          "reachable": 12,
+          "routes_tested": 12,
+          "server_errors": 0
+        },
+        "artifact_digest": "sha256:ebe40580335caec1ce3c2ba52627d3f3e5a1e93b03fe34a5061f8d445f35f233",
+        "deployed_at": "2026-12-24T03:59:40.713756+00:00",
+        "path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/handoff/deployment-evidence-2026-12-24.md",
+        "public_health": {
+          "response_time_ms": 77,
+          "status": 200,
+          "tls_valid": true
+        },
+        "receipt_path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-31cc6fb07355d3c99d316c1ad9ce764fed33ab6b-83ba2b346923-1177.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "31cc6fb07355d3c99d316c1ad9ce764fed33ab6b",
+        "target": "legacy-debian-dev"
+      }
+    ],
     "required": false,
-    "source_sha": null,
-    "status": "UNKNOWN"
+    "source_sha": "31cc6fb07355d3c99d316c1ad9ce764fed33ab6b",
+    "status": "DEPLOYED_VERIFIED"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -81,7 +102,7 @@
     "rationale": "Owner requested Phase 1 of the registered draft on 2026-12-24.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 9,
+  "generation": 10,
   "identity": {
     "canonical_path": "specs/feature/332-smartaihub-auto-review-hybrid-shot-planning/spec.md",
     "digest": "1a877d104eda81d6a0aab72bb815d75c12e2a53e85db4f7ce7665a16d569be4a",
@@ -858,7 +879,7 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-24T03:08:31.656249Z",
+  "updated_at": "2026-12-24T04:02:58.654843Z",
   "verification": {
     "baseline_issues": [
       "MarketplaceAutoReviewSetupPage.test.tsx expects a Compliance panel in the unchanged wrapper while mocking its detail component.",
