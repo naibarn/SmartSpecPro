@@ -116,6 +116,8 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       systemPrompt: string;
     };
     expect(call.systemPrompt).toContain("skill authored natural dialogue");
+    expect(call.systemPrompt).toContain("FIRST THREE SECONDS");
+    expect(call.systemPrompt).toContain("Vary the hook mechanism across options");
     expect(call.systemPrompt).toContain("complete short-video draft");
     expect(plan.conceptOptions?.[0]).toMatchObject({
       storyDraft: expect.any(String),
@@ -220,6 +222,8 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(buildStagedPlanView(plan)).toMatchObject({
       contentMode: "product_inspired",
     });
+    expect(call.systemPrompt).toContain("No invented demonstrations or forced product placement");
+    expect(call.systemPrompt).not.toContain("cartoon acrobat");
     expect(call.systemPrompt).toContain("PRODUCT-INSPIRED CONTENT MODE");
     expect(call.systemPrompt).toContain("broad product category");
     expect(call.systemPrompt).toContain("The exact product, brand, or SKU may be mentioned");
@@ -761,6 +765,9 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       },
     });
 
+    const prompt = mockCallLLMStructured.mock.calls[0]?.[0].systemPrompt;
+    expect(prompt).toContain("Preserve the selected opening");
+    expect(prompt).toContain("first shot's visualSummary");
     expect(plan.selectedConceptId).toBe("idea-2");
     expect(
       plan.conceptOptions?.find(option => option.conceptId === "idea-2")
