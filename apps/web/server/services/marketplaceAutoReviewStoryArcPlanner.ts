@@ -3442,15 +3442,16 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
   const openingHookDirection = [
     "FIRST THREE SECONDS: Within the existing opening shot, start mid-action with one clear focal point readable on mute. Aim for 0–1s unusual image, 1–2s a visible question or tension, 2–3s a first clue or consequence that leads into the story. No intro card, greeting or extra shots. Respect user guidance, cast, exposure and timing constraints.",
     input.conceptsOnly
-      ? "Lead each storyDraft with the concrete opening image and action. Vary the hook mechanism across options: try impossible scale, relatable friction and a striking detail reveal where appropriate. For more ideas try reversal, unexpected POV, frozen motion or a visual rhyme. Skip any device that conflicts with the mode. Prefer openings that lose their meaning if swapped into an unrelated story."
+      ? "Lead each storyDraft with the concrete opening image and action. Vary the hook mechanism across options: try a moving reflection, relatable friction and a striking detail reveal where appropriate. For more ideas try reversal, unexpected POV, frozen motion or a visual rhyme. Skip any device that conflicts with the mode. Prefer openings that lose their meaning if swapped into an unrelated story."
       : "Preserve the selected opening if supplied. Describe the starting composition, movement and first consequence in the first shot's visualSummary. Resolve the visual question through the same story. Do not print timing labels or directions in dialogue.",
     isDocumentaryVisualExplainerContent || isTipsKnowledgeContent || isProductInspiredContent
       ? "Ground the opening in a real topic-specific observation, common mistake or surprising comparison supported by the available evidence. No invented demonstrations or forced product placement."
       : isProductShowcaseContent
         ? "Use the actual product as the visual anchor. Try a macro-to-wide reveal, moving reflection or unexpected perspective. Preserve reference geometry, scale, markings and material. Never simulate performance."
-        : "When fantasy fits, make the setting impossible while keeping any featured item faithful. Inspiration only: a tiny cook carrying a rice cooker slides down a giant ice-cream swirl toward a rice dessert, a cartoon acrobat swings toward a skillet in a toy world, or a perfume bottle rides a paper plane through petals. Invent a fresh link to the subject. Use clearly fictional staging for risky actions. Never imply real safety, durability or performance from a gag.",
+        : "Use fantasy lighting, motion or color while keeping physical scale realistic. Never imply real safety, durability or performance from a gag.",
   ].join(" ");
   const systemPrompt = [
+    "PRODUCT SCALE OVERRIDE: In every concept, first frame, shot, action and dialogue, keep products at real size relative to normal people, hands and surroundings. Reject giant products, miniature rooms or people and forced perspective even in selected concepts or custom hooks. Replace conflicting ideas with a reflection or lighting reveal. If size is unknown, isolate the item without scale comparisons.",
     ...(contentModeDirection ? [contentModeDirection] : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
     input.hookIntensity === "natural" || input.hookIntensity === "attention"

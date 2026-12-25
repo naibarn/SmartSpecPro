@@ -45,6 +45,14 @@ describe("Auto Review opening hooks", () => {
     expect(readOpeningHook({ ...hook, mechanism: "extreme_action" }, mode)).toEqual({});
   });
 
+  it.each(["giant_product", "miniature_world"] as const)("excludes %s even in fantasy and saved openings", mechanism => {
+    const openingHook = { ...hook, mechanism, resolvedIntensity: "extreme_fantasy" as const };
+    expect(hookPolicy("product_review", "auto").mechanisms).not.toContain(mechanism);
+    expect(readOpeningHook(openingHook, "product_review", "extreme_fantasy")).toEqual({});
+    const shot = { shotId: 1, visualSummary: "Bottle on a shelf" };
+    expect(openingStill({ openingHook }, shot)).toBe(shot);
+  });
+
   it("keeps short shots short and moves recent techniques behind alternatives", () => {
     expect(openingWindow(1.5)).toEqual([0, 0.5, 1, 1.5]);
     expect(openingWindow(6)).toEqual(openingWindow(3));

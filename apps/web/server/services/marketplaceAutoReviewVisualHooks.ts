@@ -3,6 +3,9 @@ import {
   type HookIntensity, type OpeningHook,
 } from "../../shared/marketplaceAutoReview/visualHooks";
 
+// Keep historical hooks readable without proposing misleading size comparisons.
+const misleadingScaleHooks = new Set(["giant_product", "miniature_world"]);
+
 const realistic = new Set(["unexpected_pov", "macro_reveal", "emotional_surprise",
   "relatable_pain", "curiosity_gap", "satisfying_visual", "custom"]);
 
@@ -16,7 +19,7 @@ export function hookPolicy(mode: string, requested: unknown) {
     : intensity === "auto" ? ["natural", "attention", "wow", "extreme_fantasy"] : [intensity];
   return {
     intensity, levels,
-    mechanisms: hookMechanisms.filter(key => !restricted || realistic.has(key)),
+    mechanisms: hookMechanisms.filter(key => !misleadingScaleHooks.has(key) && (!restricted || realistic.has(key))),
   };
 }
 
@@ -59,5 +62,6 @@ export function openingStill<T extends { shotId: number; visualSummary: string; 
   if (shot.shotId !== 1) return shot;
   const option = plan.conceptOptions?.find(item => item.conceptId === plan.selectedConceptId);
   const hook = openingHookSchema.safeParse(plan.selectedConceptId ? option?.openingHook : plan.openingHook).data;
+  if (hook && misleadingScaleHooks.has(hook.mechanism)) return shot;
   return hook ? { ...shot, visualSummary: hook.firstFrame, movementDirection: hook.firstFrame } : shot;
 }
