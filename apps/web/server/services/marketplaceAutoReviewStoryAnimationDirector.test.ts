@@ -1,3 +1,6 @@
+import { editorialFinishIds } from "../../shared/marketplaceAutoReview/editorialTitles";
+import { marketplaceStoryAnimationCandidateSchema } from "../../shared/marketplaceAutoReview/storyAnimation";
+import { buildMarketplaceStoryAnimationLayers, buildMarketplaceStoryAnimationPreviewConfig } from "./marketplaceAutoReviewStoryAnimationTemplates";
 import sharp from "sharp";
 import { storageReadBuffer } from "../storage";
 import { expect, it, vi } from "vitest";
@@ -42,9 +45,13 @@ it("builds validated previews from quoted copy when scenes are missing", async (
     new LLMStructuredOutputError("missing scenes", "{}", invalid.error)
   );
   const { options } = await generateMarketplaceStoryAnimationOptions(request);
-  expect(options.map(option => option.templateId)).toEqual(["kinetic_typography", "chat_conversation"]);
+  expect(options.slice(0, 2).map(option => option.templateParams.finish)).toEqual(["champagne", "opal"]);
+  expect(options.slice(2).map(option => option.templateId)).toEqual(["kinetic_typography", "chat_conversation"]);
   expect(options[0].templateParams.words).toEqual(["สีดำ", "งาช้าง"]);
-  expect(options.every(option => option.previewConfig.layers.length > 0)).toBe(true);
+  for (const { previewConfig, ...option } of options) {
+    expect(previewConfig.layers.length).toBeGreaterThan(0);
+    expect(marketplaceStoryAnimationCandidateSchema.parse(option)).toEqual(option);
+  }
 });
 
 it("propagates service failures", async () => {
@@ -107,4 +114,22 @@ it("passes private frame bytes and a distinct direction for the next shot", asyn
   await expect(suggestMarketplaceAnimationInstruction({ ...input, shotId: 4 }))
     .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
   expect(callLLMStructured).toHaveBeenCalledTimes(2);
+});
+
+it.each(editorialFinishIds)("renders the %s preview with identical final shot timing and safe Thai copy", finish => {
+  const input = {
+    templateId: "kinetic_typography",
+    templateParams: { finish, words: ["แต่ยังเห็นเดรสข้างในชัดอยู่", "<b>ดำ & งาช้าง</b>"] },
+    durationSeconds: 12,
+    fps: 30,
+  };
+  const preview = buildMarketplaceStoryAnimationPreviewConfig(input);
+  const rendered = buildMarketplaceStoryAnimationLayers({ ...input, startFrame: 120 });
+  expect(rendered).toEqual(preview.layers.map(layer => ({ ...layer, startFrame: layer.startFrame + 120 })));
+  expect(rendered).toHaveLength(4);
+  expect(rendered.every(layer => layer.startFrame + layer.durationFrames <= 480)).toBe(true);
+  const markup = rendered.map(layer => layer.type === "svg" ? layer.markup : "").join("");
+  expect(markup).toContain("&lt;b&gt;ดำ &amp; งาช้าง&lt;/b&gt;");
+  expect(markup).not.toContain("<b>");
+  expect(markup.replace(/<[^>]+>/g, "").replace(/\s/g, "")).toContain("แต่ยังเห็นเดรสข้างในชัดอยู่");
 });

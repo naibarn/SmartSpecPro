@@ -67,6 +67,7 @@ export function RemotionProjectPreview({
   controls = true,
   loop = true,
   autoPlay = false,
+  compact = false,
 }: {
   config: RemotionTemplateConfig | RemotionTemplateConfig[];
   className?: string;
@@ -82,6 +83,7 @@ export function RemotionProjectPreview({
   loop?: boolean;
   /** Opt-in autoplay for compact, comparison-only motion previews. */
   autoPlay?: boolean;
+  compact?: boolean;
 }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -133,11 +135,13 @@ export function RemotionProjectPreview({
             boxShadow: "0 24px 80px rgba(2, 6, 23, 0.34)",
           }}
     >
-      <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/70 px-2.5 py-1 text-[10px] font-medium tracking-wide text-white/80 backdrop-blur-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" aria-hidden="true" />
-        <span>Live preview</span>
-        <span className="text-white/45">{firstConfig.width}×{firstConfig.height} · {firstConfig.fps} fps</span>
-      </div>
+      {(!compact || isFullscreen) && (
+        <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/70 px-2.5 py-1 text-[10px] font-medium tracking-wide text-white/80 backdrop-blur-md">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" aria-hidden="true" />
+          <span>Live preview</span>
+          <span className="text-white/45">{firstConfig.width}×{firstConfig.height} · {firstConfig.fps} fps</span>
+        </div>
+      )}
       <Player
         ref={playerRef}
         component={composition}
@@ -156,6 +160,7 @@ export function RemotionProjectPreview({
         variant="secondary"
         size="sm"
         icon={isFullscreen ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+        isIconOnly={compact && !isFullscreen}
         label={isFullscreen ? "ออกจากเต็มจอ" : "ขยายเต็มจอ"}
         aria-label={isFullscreen ? "ออกจากเต็มจอ" : "ขยายเต็มจอ"}
         onClick={() => void toggleFullscreen()}

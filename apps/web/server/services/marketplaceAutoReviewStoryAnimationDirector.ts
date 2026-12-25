@@ -1,3 +1,4 @@
+import { editorialFinishes, titleDirection, type EditorialFinish } from "../../shared/marketplaceAutoReview/editorialTitles";
 import { storageReadBuffer } from "../storage";
 import { readStagedFinalRenderSettings } from "./marketplaceAutoReviewStagedRemotionRender";
 import { z } from "zod";
@@ -262,7 +263,7 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
   const result = await callLLMStructured({
     systemPrompt:
       `${VIDEO_PROJECT_MOTION_DIRECTOR_SYSTEM_FRAMING}\n\n` +
-      "This is an interactive animation-layer preview for one existing Marketplace Auto Review shot. The user's animation request is the strongest creative direction. Return exactly two genuinely distinct options for that shot. Use only the supplied templates and parameters. Keep the source video visible by choosing overlay-friendly, text/graphic-only templates. Do not create a video, image, audio, or media URL. For chat requests, use chat_conversation with templateParams shaped as {platform: imessage|whatsapp, messages: [{side: left|right, text}], showTypingIndicator: boolean, showReadReceipt: boolean, arrivalMotion: fade|pop}; preserve supplied script lines instead of inventing product claims.",
+      "This is an interactive animation-layer preview for one existing Marketplace Auto Review shot. The user's animation request is the strongest creative direction. Return exactly two genuinely distinct options for that shot. For luxury editorial typography choose kinetic_typography with words containing short complete phrases (max 8 phrases, 40 characters each); use how_to_steps with steps only for actual instructions. Use only the supplied templates and parameters. Keep the source video visible by choosing overlay-friendly, text/graphic-only templates. Do not create a video, image, audio, or media URL. For chat requests, use chat_conversation with templateParams shaped as {platform: imessage|whatsapp, messages: [{side: left|right, text}], showTypingIndicator: boolean, showReadReceipt: boolean, arrivalMotion: fade|pop}; preserve supplied script lines instead of inventing product claims.",
     userMessage: JSON.stringify({
       ...skillInput,
       outputContract: {
@@ -343,6 +344,47 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
       code: "BAD_GATEWAY",
       message: "animation_options_unavailable",
     });
+  }
+  // Style variants reuse complete phrases so comparing finishes changes
+  // presentation without altering the claims approved for the shot.
+  const title = options.find(item => item.templateId === "kinetic_typography")
+    ?? options.find(item => item.templateId === "how_to_steps")
+    ?? options.find(item => item.templateId === "luxury_end_card")
+    ?? options.find(item => item.templateId === "review_highlight");
+  const params = title?.templateParams;
+  const caption = params?.ctaText ?? params?.quote;
+  const localCopy = instruction.includes("kinetic_typography")
+    ? asRecord(fallback[0]?.templateParams).words
+    : undefined;
+  const copy = params?.words ?? params?.steps ??
+    (typeof caption === "string" ? [caption] : localCopy);
+  if (
+    Array.isArray(copy) &&
+    copy.length > 0 &&
+    copy.length <= Math.min(8, Math.floor(durationSeconds / 1.2)) &&
+    copy.every(line => typeof line === "string" && line.trim() && line.length <= 40)
+  ) {
+    const styles: EditorialFinish[] = ["champagne", "opal"];
+    const comparisons: MarketplaceStoryAnimationCandidate[] = [];
+    for (const finish of styles) {
+      if (options.some(option => option.templateParams.finish === finish)) {
+        continue;
+      }
+      const templateParams = { words: copy, finish };
+      const previewConfig = buildMarketplaceStoryAnimationPreviewConfig({
+        templateId: "kinetic_typography", templateParams, durationSeconds, fps,
+      });
+      const style = editorialFinishes[finish];
+      comparisons.push({
+        templateId: "kinetic_typography",
+        templateParams,
+        label: style.label,
+        rationale: titleDirection[style.design],
+        motion: { intensity: "medium", camera: "static" },
+        previewConfig,
+      });
+    }
+    options.unshift(...comparisons);
   }
   return { skillSlug: "video-project-motion-director", options };
 }

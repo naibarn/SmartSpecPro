@@ -44,6 +44,12 @@ import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharacterPickerDialog";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { RemotionProjectPreview } from "@/components/videoStudio/RemotionProjectPreview";
+import {
+  buildEditorialTitles,
+  editorialFinishes,
+  editorialFinishIds,
+  titleDirection,
+} from "@shared/marketplaceAutoReview/editorialTitles";
 import type { RemotionTemplateConfig } from "@shared/remotion/layerTemplateSchemas";
 import type {
   MarketplaceStoryAnimationCandidateData,
@@ -1272,6 +1278,7 @@ function StagedShotVideoPreview({
 }
 
 const animationStyles = {
+  "ไตเติลหรู · 8 ธีม": "ใช้ kinetic_typography เลือกวลีสั้นจากช็อตทีละวลีเพื่อเทียบไตเติล 8 ธีม",
   "แชต iMessage": "แสดงบทสนทนาแบบ iMessage ทีละข้อความ มีจุดกำลังพิมพ์และสถานะอ่านแล้ว",
   "แชต WhatsApp": "แสดงบทสนทนาแบบ WhatsApp ทีละข้อความพร้อมเด้งเบา ๆ",
   "การ์ดจุดเด่น": "เลื่อนการ์ดจุดเด่นเข้ามาทีละใบ",
@@ -2521,6 +2528,30 @@ export function StagedCheckpointReviewPanel(props: {
     } finally {
       setStoryAnimationGeneratingShotId(current => current === shotId ? null : current);
     }
+  };
+  const changeTitleFinish = (shotId: number, index: number, value: string) => {
+    const finish = editorialFinishIds.find(id => id === value);
+    if (!finish) return;
+    const style = editorialFinishes[finish];
+    setStoryAnimationOptions(current => ({
+      ...current,
+      [shotId]: (current[shotId] ?? []).map((option, i) => {
+        if (i !== index || option.templateId !== "kinetic_typography") return option;
+        const { words } = option.templateParams;
+        if (!Array.isArray(words) || !words.every(word => typeof word === "string")) return option;
+        const config = option.previewConfig;
+        return {
+          ...option,
+          label: style.label,
+          rationale: titleDirection[style.design],
+          templateParams: { ...option.templateParams, finish },
+          previewConfig: {
+            ...config,
+            layers: buildEditorialTitles(words, finish, config.durationInFrames, config.fps),
+          },
+        };
+      }),
+    }));
   };
   const selectStoryAnimationOption = (
     shotId: number,
@@ -6374,31 +6405,43 @@ export function StagedCheckpointReviewPanel(props: {
                                 {storyAnimationOptions[shot.shotId]?.length ? (
                                   <VStack gap={2}>
                                     <Text type="label" color="primary">เลือกแบบที่ต้องการ</Text>
-                                    {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
-                                      const selected = storyAnimationValue(shot).templateId === option.templateId &&
-                                        JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
-                                      return (
-                                        <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
-                                          <VStack gap={2}>
-                                            <Text type="label" color="primary">{option.label}</Text>
-                                            {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
-                                            <RemotionProjectPreview
-                                              config={option.previewConfig}
-                                              controls={false}
-                                              loop
-                                              autoPlay
-                                              className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
-                                            />
-                                            <Button
-                                              label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
-                                              variant={selected ? "primary" : "secondary"}
-                                              size="sm"
-                                              onClick={() => selectStoryAnimationOption(shot.shotId, option)}
-                                            />
-                                          </VStack>
-                                        </Card>
-                                      );
-                                    })}
+                                    <Grid columns={{ minWidth: 210, max: 2 }} gap={2} align="start">
+                                      {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
+                                        const selected = storyAnimationValue(shot).templateId === option.templateId &&
+                                          JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
+                                        return (
+                                          <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
+                                            <VStack gap={2}>
+                                              {option.templateId === "kinetic_typography" && typeof option.templateParams.finish === "string" ? (
+                                                <Selector
+                                                  label={`ธีมตัวอย่างที่ ${optionIndex + 1}`}
+                                                  options={editorialFinishIds.map(value => ({ value, label: editorialFinishes[value].label }))}
+                                                  value={option.templateParams.finish}
+                                                  onChange={value => changeTitleFinish(shot.shotId, optionIndex, value)}
+                                                />
+                                              ) : (
+                                                <Text type="label" color="primary">{option.label}</Text>
+                                              )}
+                                              {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
+                                              <RemotionProjectPreview
+                                                config={option.previewConfig}
+                                                compact
+                                                controls={false}
+                                                loop
+                                                autoPlay
+                                                className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
+                                              />
+                                              <Button
+                                                label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
+                                                variant={selected ? "primary" : "secondary"}
+                                                size="sm"
+                                                onClick={() => selectStoryAnimationOption(shot.shotId, option)}
+                                              />
+                                            </VStack>
+                                          </Card>
+                                        );
+                                      })}
+                                    </Grid>
                                   </VStack>
                                 ) : null}
                               </VStack>
@@ -7512,7 +7555,7 @@ export function StagedCheckpointReviewPanel(props: {
             <DialogTitle>คู่มือสร้าง Animation ของช็อตนี้</DialogTitle>
             <DialogDescription>
               เลือกรูปแบบหรือแก้คำสั่งจากแผนของช็อต ใส่ข้อความที่จะให้แสดงในเครื่องหมายคำพูด
-              แล้วกดสร้างตัวเลือกเพื่อดู Preview ทั้งสองแบบ ตรวจข้อความ เลือกแบบ และบันทึกก่อนรวมวิดีโอ
+              แล้วกดสร้างตัวเลือกเพื่อดู Preview แต่ละแบบ ไตเติลสั้นเปลี่ยนธีมในตัวอย่างได้ทันที ตรวจข้อความ เลือกแบบ และบันทึกก่อนรวมวิดีโอ
             </DialogDescription>
           </DialogHeader>
         </DialogContent>

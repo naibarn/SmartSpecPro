@@ -1,11 +1,12 @@
 /**
  * `kinetic_typography` motion template — animated headline words (Feature
- * 133, Phase 1 MVP). Text layers only, staggered timing; clamps the
+ * 133, Phase 1 MVP). Text layers by default, optional editorial SVG finish, staggered timing; clamps the
  * requested word list to `meta.maxItems`. See
  * `specs/feature/133-content-video-intelligence-platform/sections/section-02-motion-template-registry.md`
  * §4.3.
  */
 import { z } from "zod";
+import { buildEditorialTitles, editorialFinishIds } from "../../../shared/marketplaceAutoReview/editorialTitles";
 
 import type { RemotionLayer } from "../../../shared/remotion/layerTemplateSchemas";
 import type { TemplateBuildContext } from "../../services/videoProjectCompiler";
@@ -15,6 +16,7 @@ const META = MOTION_TEMPLATE_META.kinetic_typography;
 
 export const kineticTypographyParamsSchema = z
   .object({
+    finish: z.enum(editorialFinishIds).optional(),
     words: z.array(z.string().trim().min(1).max(40)).min(1).max(30),
   })
   .strict();
@@ -36,6 +38,12 @@ export function buildKineticTypography(
   const p = kineticTypographyParamsSchema.parse(params);
   const fps = ctx.format.fps;
   const totalFrames = msToFrames(clampDurationMs(ctx.format.durationMs), fps);
+  if (p.finish) {
+    if (p.words.length > META.maxItems || p.words.length * 1200 > ctx.format.durationMs) {
+      throw new Error("Editorial titles require at least 1.2 seconds per cue");
+    }
+    return buildEditorialTitles(p.words, p.finish, msToFrames(ctx.format.durationMs, fps), fps);
+  }
   const primaryColor = ctx.brandKit?.colors.primary ?? "#ffffff";
   const fontFamily = ctx.brandKit?.fonts.body ?? "Inter";
 
