@@ -1,17 +1,17 @@
 {
-  "canonical_spec_count": 349,
+  "canonical_spec_count": 350,
   "counts": {
     "acceptance.NOT_VERIFIED": 1,
     "acceptance.PARTIAL": 7,
     "acceptance.PASS": 1,
     "acceptance.PENDING": 1,
-    "acceptance.UNKNOWN": 500,
+    "acceptance.UNKNOWN": 501,
     "acceptance.VALIDATION_PENDING": 1,
     "completion.ELIGIBLE": 3,
-    "completion.INELIGIBLE": 346,
+    "completion.INELIGIBLE": 347,
     "completion.NOT_APPLICABLE": 162,
     "confidence.HIGH": 8,
-    "confidence.LOW": 325,
+    "confidence.LOW": 326,
     "confidence.MEDIUM": 5,
     "confidence.NOT_APPLICABLE": 134,
     "confidence.UNRESOLVED": 39,
@@ -20,23 +20,23 @@
     "continuation.DO_NOT_CONTINUE_SUPERSEDED": 1,
     "continuation.MAINTENANCE_ONLY": 5,
     "continuation.NOT_APPLICABLE": 134,
-    "continuation.RECONCILIATION_REQUIRED": 334,
+    "continuation.RECONCILIATION_REQUIRED": 335,
     "continuation.VALIDATION_ONLY": 2,
     "deployment.DEPLOYED_VERIFIED": 2,
     "deployment.NOT_DEPLOYED": 1,
     "deployment.PARTIAL": 1,
     "deployment.PASS": 9,
-    "deployment.UNKNOWN": 497,
+    "deployment.UNKNOWN": 498,
     "deployment.VALIDATION_PENDING": 1,
     "disposition.ACTIVE_CANONICAL": 37,
     "disposition.ACTIVE_SUPPORTING": 1,
-    "disposition.DORMANT_UNRESOLVED": 325,
+    "disposition.DORMANT_UNRESOLVED": 326,
     "disposition.DORMANT_VALID": 2,
     "disposition.INVALID_OR_UNKNOWN": 145,
     "disposition.SUPERSEDED_PARTIAL": 1,
     "lifecycle.CONTINUATION_REQUIRED": 15,
     "lifecycle.DEPLOYED": 3,
-    "lifecycle.DISCOVERING": 263,
+    "lifecycle.DISCOVERING": 264,
     "lifecycle.DORMANT_VALID": 2,
     "lifecycle.IMPLEMENTATION_COMPLETE": 1,
     "lifecycle.NOT_A_CANONICAL_SPEC": 162,
@@ -44,7 +44,7 @@
     "lifecycle.VALIDATING": 1,
     "lifecycle.VALIDATION_PENDING": 48,
     "lifecycle.VERIFIED": 2,
-    "record_kind.CANONICAL_SPEC": 349,
+    "record_kind.CANONICAL_SPEC": 350,
     "record_kind.COLLECTION_ENTRY_NO_SPEC": 1,
     "record_kind.HISTORICAL_CANDIDATE": 25,
     "record_kind.HISTORICAL_SPEC": 2,
@@ -55,11 +55,11 @@
     "verification.PARTIAL": 21,
     "verification.PASS": 8,
     "verification.PENDING": 1,
-    "verification.UNKNOWN": 479,
+    "verification.UNKNOWN": 480,
     "verification.VALIDATION_PENDING": 1
   },
   "generated_from": "configured roots + per-Spec handoff manifests",
-  "record_count": 511,
+  "record_count": 512,
   "records": [
     {
       "acceptance": "UNKNOWN",
@@ -141762,6 +141762,129 @@
       "title": "Auto Review Hybrid Shot Planning",
       "true_blockers": 0,
       "verification": "PARTIAL"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "canonical_sha": null,
+      "completion_eligible": false,
+      "completion_reasons": [
+        "reconciliation confidence is LOW or UNRESOLVED",
+        "Spec authority is unresolved or conflicting",
+        "disposition is not an active continuation target",
+        "lifecycle has not reached implementation completion",
+        "requirement REQ-DC9B2B1E4BCF is OPEN",
+        "requirement REQ-91F5052D9528 is OPEN",
+        "requirement REQ-E5B61347A37F is OPEN",
+        "requirement REQ-2CF82E98988B is OPEN",
+        "requirement REQ-B2CF5F7BF491 is OPEN",
+        "requirement REQ-A4D35C782052 is OPEN",
+        "requirement REQ-E3D08BC3DCF9 is OPEN",
+        "requirement REQ-CC342517464B is OPEN",
+        "requirement REQ-7D7A79768EF3 is OPEN",
+        "requirement REQ-81EE97B5E711 is OPEN",
+        "required verification evidence is missing",
+        "canonical integration evidence is missing"
+      ],
+      "confidence": "LOW",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "current_reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "declared_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: DRAFT",
+          "line": 7,
+          "source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md",
+          "source_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+          "value": "DRAFT"
+        }
+      ],
+      "declared_relationship_claims": [],
+      "declared_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: DRAFT",
+          "line": 7,
+          "source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md",
+          "source_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+          "value": "DRAFT"
+        }
+      ],
+      "deployment": "UNKNOWN",
+      "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+      "disposition": "DORMANT_UNRESOLVED",
+      "evidence_freshness": "UNKNOWN",
+      "implementation_last_touched_at": null,
+      "last_reconciled": "2026-12-25T06:35:37.327844Z",
+      "lifecycle": "DISCOVERING",
+      "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
+      "path": "specs/feature/333-smartaihub-auto-review-visual-hooks",
+      "primary_blocker": null,
+      "problem": null,
+      "record_key": "canonical:specs/feature/333-smartaihub-auto-review-visual-hooks",
+      "record_kind": "CANONICAL_SPEC",
+      "relationship_claims": [],
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "relevance_assessment": {
+        "active_references": [],
+        "conflict_duplication_risk": "UNASSESSED",
+        "current_architecture_fit": "UNASSESSED",
+        "current_product_relevance": "UNASSESSED",
+        "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+        "declared_claims": [
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "DECLARED_STATUS",
+            "confidence": "LOW",
+            "excerpt": "status: DRAFT",
+            "line": 7,
+            "source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md",
+            "source_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+            "value": "DRAFT"
+          }
+        ],
+        "deployment_reality": "UNVERIFIED",
+        "evidence": [
+          {
+            "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+            "kind": "NORMATIVE_SPEC",
+            "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
+          }
+        ],
+        "implementation_equivalence": "UNASSESSED",
+        "residual_requirements": [],
+        "security_data_compliance_obligations": "REVIEW_REQUIRED",
+        "successor_or_supersession": "UNASSESSED"
+      },
+      "requirements": {
+        "open": 10,
+        "pass": 0,
+        "total": 10
+      },
+      "revision": "0.1",
+      "root_kind": "CANONICAL",
+      "section_status_claims": [],
+      "slug": "333-smartaihub-auto-review-visual-hooks",
+      "spec_created_at": null,
+      "spec_id": "333",
+      "spec_last_changed_at": null,
+      "spec_path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md",
+      "successors": [],
+      "title": "Auto Review Visual Hooks and Three-Second Retention",
+      "true_blockers": 0,
+      "verification": "UNKNOWN"
     },
     {
       "acceptance": "UNKNOWN",
