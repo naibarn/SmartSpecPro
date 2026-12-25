@@ -2336,6 +2336,12 @@ export function StagedCheckpointReviewPanel(props: {
     props.state?.storyPlan?.conceptOptions?.length &&
       !props.state.storyPlan.selectedConceptId
   );
+  const allVideoPromptsReady = Boolean(
+    props.state?.shots.length &&
+      props.state.shots.every(
+        shot => shot.videoPromptReady === true || Boolean(shot.videoPrompt?.trim())
+      )
+  );
   const storyPlanApproved = storyCheckpoint
     ? storyCheckpoint.state === "approved"
     : props.state?.planReview?.status === "approved";
@@ -3456,7 +3462,10 @@ export function StagedCheckpointReviewPanel(props: {
           ) : null}
         </VStack>
       ) : null}
-      {storyCheckpoint?.state === "awaiting" &&
+      {props.state?.runStatus !== "completed" &&
+      !props.state?.storyPlan?.selectedConceptId &&
+      !allVideoPromptsReady &&
+      storyCheckpoint?.state === "awaiting" &&
       props.state?.storyPlan?.conceptOptions?.length ? (
         <section
           className="mt-4 rounded-xl border border-sky-300 bg-sky-50/70 p-4 shadow-sm"
