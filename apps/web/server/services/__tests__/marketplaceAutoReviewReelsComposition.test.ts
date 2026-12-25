@@ -3,12 +3,20 @@ import { describe, expect, it } from "vitest";
 import { RemotionTemplateConfigSchema } from "../../../shared/remotion/layerTemplateSchemas";
 import {
   buildMarketplaceReelsSplitScreenVisualLayers,
+  marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsSplitHeaderHeightPercent,
   marketplaceReelsSplitImageLayerGeometry,
   marketplaceReelsSplitPanelLayout,
 } from "../marketplaceAutoReviewReelsComposition";
 
 describe("Marketplace Reels split-screen commerce panel", () => {
+  it.each(["carousel_1", "carousel_2", "carousel_3", "carousel_4", "carousel_5", "carousel_6"] as const)(
+    "accepts %s for split-screen composition",
+    imageVariant => {
+      expect(marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant.parse(imageVariant)).toBe(imageVariant);
+    },
+  );
+
   it.each(["1:1", "4:5", "9:16"] as const)("keeps the image flush to the bottom for %s", aspectRatio => {
     const layout = marketplaceReelsSplitPanelLayout(aspectRatio);
 

@@ -29,6 +29,11 @@ export const MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY =
 export const MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY =
   "contain-safe-area-v1";
 export type MarketplaceSocialPostAspectRatio = "1:1" | "3:4" | "4:5" | "9:16";
+export const MARKETPLACE_REELS_IMAGE_VARIANTS = [
+  "caption_source", "character_reference", "product_reference",
+  "carousel_1", "carousel_2", "carousel_3", "carousel_4", "carousel_5", "carousel_6",
+] as const;
+export type MarketplaceReelsImageVariant = (typeof MARKETPLACE_REELS_IMAGE_VARIANTS)[number];
 export const MARKETPLACE_REELS_OVERLAY_POSITIONS = [
   "bottom_center",
   "bottom_left",
@@ -291,7 +296,7 @@ export function marketplaceReelsSplitHeaderHeightPercent(input: {
 export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   durationInFrames: number;
   imageAspectRatio: MarketplaceSocialPostAspectRatio;
-  imageVariant: "caption_source" | "character_reference" | "product_reference";
+  imageVariant: MarketplaceReelsImageVariant;
   language: "th" | "en";
   caption: string;
   productName: string;
@@ -304,7 +309,10 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   const headlineLines = wrapCommerceCopyLines(copy.headline, input.language, 24);
   const headerHeightPercent = input.headerHeightPercent ?? marketplaceReelsSplitHeaderHeightPercent(input);
   const layout = marketplaceReelsSplitPanelLayout(input.imageAspectRatio, headerHeightPercent);
-  const palette = SPLIT_SCREEN_COMMERCE_PALETTES[input.imageVariant];
+  const baseImageVariant = input.imageVariant.startsWith("carousel_")
+    ? (["caption_source", "character_reference", "product_reference"] as const)[(Number(input.imageVariant.slice("carousel_".length)) - 1) % 3] ?? "caption_source"
+    : input.imageVariant;
+  const palette = SPLIT_SCREEN_COMMERCE_PALETTES[baseImageVariant];
   const categoryLabel = readableProductCategory(input.productCategory, input.language);
   const brandLine = input.brand?.trim() || categoryLabel || (input.language === "th" ? "สินค้าแนะนำ" : "FEATURED PRODUCT");
   const headerHeightPx = layout.headerHeightPercent * 10.8;
@@ -362,11 +370,7 @@ export function marketplaceReelsOverlayLayerGeometry(input: {
 export const marketplaceAutoReviewReelsCompositionInputSchema = z
   .object({
     runId: z.string().trim().min(1).max(64),
-    imageVariant: z.enum([
-      "caption_source",
-      "character_reference",
-      "product_reference",
-    ]),
+    imageVariant: z.enum(MARKETPLACE_REELS_IMAGE_VARIANTS),
     compositionMode: z.enum(["split_screen", "video_ad_overlay"]).default("split_screen"),
     overlayPosition: z.enum(MARKETPLACE_REELS_OVERLAY_POSITIONS).default(MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION),
     overlayScalePercent: z.number().int().min(25).max(100).multipleOf(5).default(MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT),

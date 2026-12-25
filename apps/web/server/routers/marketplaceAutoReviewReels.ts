@@ -50,7 +50,7 @@ const snapshotSchema = z.object({
   commercialDisclosure: z.string().trim().max(500).default(""),
   allowNoAffiliate: z.boolean().optional(),
   compositionArtifactId: z.string().uuid().optional(),
-  compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
+  compositionImageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant.optional(),
   compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
   compositionOverlayPosition: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayPosition.optional(),
   compositionOverlayScalePercent: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayScalePercent.optional(),

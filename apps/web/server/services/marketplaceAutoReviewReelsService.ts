@@ -62,6 +62,7 @@ import {
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
+  MARKETPLACE_REELS_IMAGE_VARIANTS,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
   buildMarketplaceReelsSplitScreenVisualLayers,
@@ -115,7 +116,7 @@ const publishSnapshotSchema = z.object({
   commercialDisclosure: z.string().trim().max(500).default(""),
   allowNoAffiliate: z.boolean().optional(),
   compositionArtifactId: z.string().uuid().optional(),
-  compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
+  compositionImageVariant: z.enum(MARKETPLACE_REELS_IMAGE_VARIANTS).optional(),
   compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
   compositionOverlayPosition: z.enum(MARKETPLACE_REELS_OVERLAY_POSITIONS).optional(),
   compositionOverlayScalePercent: z.number().int().min(25).max(100).multipleOf(5).optional(),
@@ -396,7 +397,7 @@ async function loadAuthoritativePackage(input: {
         fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่เลือกไม่ได้มาจากงานนี้");
       }
       const legacyVariant = composition.imageVariant;
-      if (!["caption_source", "character_reference", "product_reference"].includes(String(legacyVariant))) {
+      if (!MARKETPLACE_REELS_IMAGE_VARIANTS.includes(String(legacyVariant) as (typeof MARKETPLACE_REELS_IMAGE_VARIANTS)[number])) {
         fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Reel ไม่ถูกต้อง");
       }
     } else if (candidate.artifactType === "remotion_render_mp4") {
@@ -423,7 +424,7 @@ async function loadAuthoritativePackage(input: {
         !parsedProjectId || !compositionMode ||
         !/^\d+$/.test(attemptText) || !Number.isSafeInteger(traceAttempt) ||
         traceAttempt !== Number(workerInput.projectRevision) ||
-        !["caption_source", "character_reference", "product_reference"].includes(String(imageVariant)) ||
+        !MARKETPLACE_REELS_IMAGE_VARIANTS.includes(String(imageVariant) as (typeof MARKETPLACE_REELS_IMAGE_VARIANTS)[number]) ||
         Number(profile.width) !== 1080 ||
         !/^[a-f0-9]{64}$/.test(remotionChecksum) || !Number.isSafeInteger(remotionSize) || remotionSize <= 0 || remotionSize > MAX_REELS_BYTES ||
         (remotionArtifactMetadata.contentType ?? remotionArtifactMetadata.mimeType) !== "video/mp4"
@@ -554,7 +555,7 @@ function parseDesktopReelsCompositionProjectId(value: unknown): {
   overlayScalePercent?: number;
 } | null {
   if (typeof value !== "string") return null;
-  const match = value.match(/^marketplace-reels:([a-f0-9]{64})(?::ad:(caption_source|character_reference|product_reference):(bottom_center|bottom_left|bottom_right|top_left|top_center|top_right):(\d{2,3}))?$/);
+  const match = value.match(/^marketplace-reels:([a-f0-9]{64})(?::ad:(caption_source|character_reference|product_reference|carousel_[1-6]):(bottom_center|bottom_left|bottom_right|top_left|top_center|top_right):(\d{2,3}))?$/);
   if (!match) return null;
   if (!match[2]) return { inputFingerprint: match[1] };
   const scalePercent = Number(match[4]);
