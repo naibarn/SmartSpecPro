@@ -67,6 +67,10 @@ import {
 import { buildParticleField, particleFieldParamsSchema } from "./particle_field";
 import { buildNetworkGraph, networkGraphParamsSchema } from "./network_graph";
 import { buildGlowingSphere, glowingSphereParamsSchema } from "./glowing_sphere";
+import {
+  buildChatConversation,
+  chatConversationParamsSchema,
+} from "./chat_conversation";
 
 export interface MotionTemplate {
   meta: MotionTemplateMeta;
@@ -139,6 +143,11 @@ export const MOTION_TEMPLATE_REGISTRY: Record<MotionTemplateId, MotionTemplate> 
     meta: MOTION_TEMPLATE_META.glowing_sphere,
     paramsSchema: glowingSphereParamsSchema,
     build: buildGlowingSphere,
+  },
+  chat_conversation: {
+    meta: MOTION_TEMPLATE_META.chat_conversation,
+    paramsSchema: chatConversationParamsSchema,
+    build: buildChatConversation,
   },
 };
 

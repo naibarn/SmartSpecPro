@@ -973,6 +973,8 @@ export function MarketplaceAutoReviewJobNavigator({
                 ? `ขั้นตอน ${Math.min(stageIndex, stageCount)}/${stageCount}`
                 : null;
             const mediaProgress = stagedProgress(run);
+            const storyAnimationShotCount =
+              Number(run.metadataJson?.storyAnimationShotCount) || 0;
             const productThumbnailUrl = text(run.productThumbnailUrl);
             const videoPreviewUrl = text(run.videoPreviewUrl);
             const videoPreviewPosterUrl = text(run.videoPreviewPosterUrl);
@@ -1266,6 +1268,14 @@ export function MarketplaceAutoReviewJobNavigator({
                     ) : staged ? (
                       <span className="mt-1 block truncate text-[11px] text-slate-500">
                         สถานะวิดีโอรายช็อตยังไม่มีข้อมูล
+                      </span>
+                    ) : null}
+                    {storyAnimationShotCount > 0 ? (
+                      <span
+                        className={`mt-1 block truncate text-[11px] ${isLight ? "text-violet-700" : "text-violet-300"}`}
+                        title={`บันทึก Animation ไว้ ${storyAnimationShotCount} ช็อต`}
+                      >
+                        ✨ Animation {storyAnimationShotCount} ช็อต
                       </span>
                     ) : null}
                     <span className="mt-1 block truncate text-[10px] text-slate-500">

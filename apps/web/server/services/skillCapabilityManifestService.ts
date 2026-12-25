@@ -461,11 +461,11 @@ export const RUNTIME_SKILL_MANIFEST_SEEDS: Record<
   "video-project-motion-director": {
     manifestSchemaVersion: 1,
     purpose:
-      "Propose deterministic motion-template alternatives for Video Studio scenes without generating media.",
+      "Propose deterministic motion-template alternatives and previewable animation layers for Video Studio and Marketplace Auto Review without generating media.",
     surfaceSupport: ["skill"],
     supportedOriginSurfaces: ["video_edit"],
     supportedEntryPoints: ["system"],
-    taskTypes: ["motion_variant_generation", "video_motion_planning"],
+    taskTypes: ["motion_variant_generation", "video_motion_planning", "marketplace_story_animation_generation"],
     requiredContext: ["objective_brief", "scene_sequence"],
     preferredContext: ["timeline", "template_catalog", "narration"],
     inputs: {
@@ -477,7 +477,7 @@ export const RUNTIME_SKILL_MANIFEST_SEEDS: Record<
       scenes: "motion_variant_list",
       summary: "string",
     },
-    supportedArtifactTypes: ["motion_variant_list"],
+    supportedArtifactTypes: ["motion_variant_list", "animation_layer_spec"],
     evidenceRequired: ["objective", "scene_sequence"],
     reviewChecklist: [
       "Every proposed variant references a real template and scene.",
@@ -498,7 +498,7 @@ export const RUNTIME_SKILL_MANIFEST_SEEDS: Record<
     humanApprovalRequired: false,
     allowedModelFamilies: [...COMMON_ALLOWED_MODEL_FAMILIES],
     completionSignals: ["motion_variants_ready", "template_bindings_valid"],
-    selectionSignals: ["motion", "animation", "timeline", "scene variants"],
+    selectionSignals: ["motion", "animation", "timeline", "scene variants", "story animation", "message animation"],
     negativeSignals: ["image_prompt", "video_prompt", "direct_generation"],
     requiredEvidenceKinds: ["objective", "timeline"],
     reviewerProfile: "video_producer",

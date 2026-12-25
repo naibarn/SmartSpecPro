@@ -159,6 +159,11 @@ import {
   stagedProductReferenceSet,
 } from "./marketplaceAutoReviewStagedProductFidelity";
 import { stageMarketplaceInlineImageReferences } from "./mediaGenerationService";
+import { MOTION_TEMPLATE_REGISTRY } from "../remotion/templates";
+import {
+  MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS,
+  marketplaceStoryAnimationSettingSchema,
+} from "../../shared/marketplaceAutoReview/storyAnimation";
 
 export type StagedCheckpointAuth = { userId: number; tenantId?: string };
 export type StagedCheckpointRuntime = { publicUrl?: string | null };
@@ -9902,8 +9907,26 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
                 ...(current.storyAnimations ?? []).filter(item => item.shotId !== storyAnimationChange.shotId),
                 {
                   shotId: storyAnimationChange.shotId,
-                  enabled: storyAnimationChange.enabled && Boolean(storyAnimationText),
+                  enabled: storyAnimationChange.enabled && Boolean(
+                    storyAnimationText ||
+                    (storyAnimationChange.templateId && storyAnimationChange.templateParams)
+                  ),
                   text: storyAnimationText,
+                  ...(storyAnimationChange.instruction !== undefined
+                    ? { instruction: storyAnimationChange.instruction.trim().slice(0, 1200) }
+                    : {}),
+                  ...(storyAnimationChange.templateId
+                    ? { templateId: storyAnimationChange.templateId }
+                    : {}),
+                  ...(storyAnimationChange.templateParams
+                    ? { templateParams: storyAnimationChange.templateParams }
+                    : {}),
+                  ...(storyAnimationChange.motion
+                    ? { motion: storyAnimationChange.motion }
+                    : {}),
+                  ...(storyAnimationChange.skillSlug
+                    ? { skillSlug: storyAnimationChange.skillSlug }
+                    : {}),
                 },
               ].sort((left, right) => left.shotId - right.shotId)
             : input.settings.storyAnimations ?? current.storyAnimations ?? [];
@@ -9917,6 +9940,23 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
             !knownShotIds.has(item.shotId)
           )) {
             throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot story animation setting" });
+          }
+          for (const item of storyAnimations) {
+            const parsed = marketplaceStoryAnimationSettingSchema.safeParse(item);
+            if (!parsed.success) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot story animation setting" });
+            }
+            if (item.templateId) {
+              if (!(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS as readonly string[]).includes(item.templateId)) {
+                throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported story animation template" });
+              }
+              const template = (MOTION_TEMPLATE_REGISTRY as Record<string, (typeof MOTION_TEMPLATE_REGISTRY)[keyof typeof MOTION_TEMPLATE_REGISTRY]>)[item.templateId];
+              try {
+                template.paramsSchema.parse(item.templateParams ?? {});
+              } catch {
+                throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid story animation template parameters" });
+              }
+            }
           }
           const productOverlayShotIds = new Set<number>();
           for (const item of productVideoOverlays) {

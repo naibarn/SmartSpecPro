@@ -5,6 +5,7 @@ import type {
 } from "../../shared/remotion/layerTemplateSchemas";
 import type { StagedRemotionRenderShotInput } from "./marketplaceAutoReviewStagedRemotionRender";
 import type { StagedStoryAnimationSetting } from "./marketplaceAutoReviewStagedRemotionRender";
+import { buildMarketplaceStoryAnimationLayers } from "./marketplaceAutoReviewStoryAnimationTemplates";
 import {
   AUTO_REVIEW_MASCOT_VISUAL_LANGUAGE_VERSION,
   buildAutoReviewMascotSvg,
@@ -264,6 +265,81 @@ export function planHybridShots(input: {
             : "silent"
           : "native_off_camera",
         overlayPlan: null,
+      };
+    }
+    if (
+      animationOverride?.enabled &&
+      animationOverride.templateId &&
+      animationOverride.templateParams
+    ) {
+      if (clip.type !== "video" || input.occupied.has(shot.shotId)) {
+        return {
+          ...common,
+          renderMode: "realistic" as const,
+          reason: clip.type !== "video" ? "still_fallback" : "occupied_safe_area",
+          overlayPlan: null,
+        };
+      }
+      let selectedLayers: RemotionLayer[];
+      try {
+        selectedLayers = buildMarketplaceStoryAnimationLayers({
+          templateId: animationOverride.templateId,
+          templateParams: animationOverride.templateParams,
+          durationSeconds: shot.durationSeconds ?? clip.durationFrames / template.fps,
+          fps: template.fps,
+          startFrame: clip.startFrame,
+        }).map(layer => {
+          const localStart = layer.startFrame - clip.startFrame;
+          const boundedStart = Math.min(Math.max(0, localStart), clip.durationFrames - 1);
+          return {
+            ...layer,
+            startFrame: clip.startFrame + boundedStart,
+            durationFrames: Math.max(1, Math.min(layer.durationFrames, clip.durationFrames - boundedStart)),
+          } as RemotionLayer;
+        });
+      } catch {
+        return {
+          ...common,
+          renderMode: "realistic" as const,
+          reason: "invalid_story_animation_spec",
+          overlayPlan: null,
+        };
+      }
+      if (template.layers.length + layers.length + selectedLayers.length > input.layerLimit) {
+        return {
+          ...common,
+          renderMode: "realistic" as const,
+          reason: "layer_budget",
+          overlayPlan: null,
+        };
+      }
+      layers.push(...selectedLayers);
+      return {
+        ...common,
+        renderMode: "animation_overlay" as const,
+        reason: "skill_selected_animation",
+        animationSpec: {
+          skillSlug: animationOverride.skillSlug ?? "video-project-motion-director",
+          templateId: animationOverride.templateId,
+          templateParams: animationOverride.templateParams,
+          label: animationOverride.text,
+        },
+        overlayPlan: {
+          startFrame: clip.startFrame,
+          durationFrames: clip.durationFrames,
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 100,
+          opacity: 1,
+          rotationDeg: 0,
+          kind: "callout" as const,
+          anchor: "template_canvas",
+          scale: 1,
+          motion: animationOverride.motion?.intensity ?? "medium",
+          zIndex: selectedLayers.map(layer => layer.zIndex),
+          layerIds: selectedLayers.map(layer => layer.id),
+        },
       };
     }
     if (reason || !kind)

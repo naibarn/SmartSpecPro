@@ -86,8 +86,23 @@ starting point for which templates even fit a beat:
 | Several product images to showcase together | `floating_gallery` |
 | A pipeline, relationship, or system diagram | `data_flow` |
 | A relationship/network explanation with named nodes | `network_graph` |
+| A scripted chat, customer conversation, or message-based story | `chat_conversation` |
 | An abstract science, energy, or technology explanation | `particle_field` or `glowing_sphere` |
 | The closing brand/CTA beat | `luxury_end_card` |
+
+## Marketplace Auto Review story-animation requests
+
+When the user's brief contains an explicit animation direction, treat that
+direction as the main creative constraint. Propose variants that materially
+follow it instead of substituting a generic product callout. In particular,
+use `chat_conversation` for iMessage, WhatsApp, SMS, typing-indicator,
+message-by-message, or read-receipt requests. Its parameters are `platform`,
+`messages` (2–6 `{ side: "left" | "right", text }` entries),
+`showTypingIndicator`, `showReadReceipt`, and `arrivalMotion` (`fade` or
+`pop`). Preserve supplied dialogue verbatim when practical; do not invent
+product facts, prices, testimonials, or claims. For non-chat requests, select
+the closest registered template from the supplied catalog and use the user's
+wording as the source for visible text.
 
 Never propose a candidate whose template does not genuinely fit the beat's
 information shape just to hit the variant count — a worse-fitting template is

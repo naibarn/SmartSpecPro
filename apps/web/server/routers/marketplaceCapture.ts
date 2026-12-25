@@ -50,6 +50,8 @@ import {
   listMarketplaceProductVideos,
 } from "../services/marketplaceProductVideoService";
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
+import { generateMarketplaceStoryAnimationOptions } from "../services/marketplaceAutoReviewStoryAnimationDirector";
+import { MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS } from "../../shared/marketplaceAutoReview/storyAnimation";
 import {
   attachMarketplaceAutoReviewJobPreviews,
   listMarketplaceAutoReviewRunPages,
@@ -289,6 +291,9 @@ function requireComplianceTenantId(ctx: any): string {
 }
 
 const VISUAL_SEARCH_MAX_BYTES = 5 * 1024 * 1024;
+const MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA = z
+  .record(z.string(), z.unknown())
+  .refine(value => JSON.stringify(value).length <= 20_000, "Animation parameters exceed the 20KB limit");
 const visualSearchMimeTypes = new Set([
   "image/png",
   "image/jpeg",
@@ -3518,6 +3523,14 @@ export const marketplaceCaptureRouter = router({
             shotId: z.number().int().min(1),
             enabled: z.boolean(),
             text: z.string().max(42),
+            instruction: z.string().max(1200).optional(),
+            templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
+            templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
+            motion: z.object({
+              intensity: z.enum(["low", "medium", "high"]),
+              camera: z.string().trim().min(1).max(80),
+            }).strict().optional(),
+            skillSlug: z.string().max(100).optional(),
           }).strict()).max(30).optional(),
           productVideoOverlayChange: z.object({
             shotId: z.number().int().min(1),
@@ -3534,6 +3547,14 @@ export const marketplaceCaptureRouter = router({
             shotId: z.number().int().min(1),
             enabled: z.boolean(),
             text: z.string().max(42),
+            instruction: z.string().max(1200).optional(),
+            templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
+            templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
+            motion: z.object({
+              intensity: z.enum(["low", "medium", "high"]),
+              camera: z.string().trim().min(1).max(80),
+            }).strict().optional(),
+            skillSlug: z.string().max(100).optional(),
           }).strict().optional(),
         }),
       })
@@ -3541,6 +3562,22 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .mutation(async ({ input, ctx }) =>
       updateStagedAutoReviewFinalRenderSettings({
+        ...input,
+        auth: authFromCtx(ctx),
+      })
+    ),
+
+  generateStagedAutoReviewStoryAnimationOptions: protectedProcedure
+    .input(
+      z.object({
+        runId: z.string().min(1).max(64),
+        shotId: z.number().int().positive(),
+        instruction: z.string().trim().min(1).max(1200),
+      }).strict()
+    )
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      generateMarketplaceStoryAnimationOptions({
         ...input,
         auth: authFromCtx(ctx),
       })

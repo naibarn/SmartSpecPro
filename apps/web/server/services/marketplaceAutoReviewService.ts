@@ -21582,6 +21582,23 @@ function serializeRun(
       summarizeHyperframesPreviewMarkerForUi(metadata.hyperframesAutoPreview);
     const stagedProgress = summarizeStagedAutoReviewProgress(metadata);
     const autoContinuation = summarizeAutoContinuationForUi(metadata);
+    const stagedFinalRenderSettings = asRecord(
+      asRecord(metadata.stagedPipeline).finalRenderSettings
+    );
+    const storyAnimationShotCount = new Set(
+      (Array.isArray(stagedFinalRenderSettings.storyAnimations)
+        ? stagedFinalRenderSettings.storyAnimations
+        : []
+      )
+        .map(item => asRecord(item))
+        .filter(
+          item =>
+            item.enabled === true &&
+            (cleanText(item.text) || cleanText(item.templateId))
+        )
+        .map(item => Number(item.shotId))
+        .filter(shotId => Number.isSafeInteger(shotId) && shotId > 0)
+    ).size;
     return {
       ...serializedRun,
       resultJson: summarizeMarketplaceAutoReviewResultForUi(run.resultJson),
@@ -21608,6 +21625,7 @@ function serializeRun(
         workerJobAdmissionReview: metadata.workerJobAdmissionReview ?? null,
         creativeQc: metadata.creativeQc ?? null,
         ...(stagedProgress ? { stagedProgress } : {}),
+        ...(storyAnimationShotCount > 0 ? { storyAnimationShotCount } : {}),
         ...(autoContinuation ? { autoContinuation } : {}),
         stagedSequentialStoryboard: metadata.stagedSequentialStoryboard
           ? {

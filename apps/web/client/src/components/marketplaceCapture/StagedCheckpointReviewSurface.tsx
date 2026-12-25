@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { putMarketplaceShotMediaToR2 } from "@/lib/marketplaceShotMediaUpload";
+import type { MarketplaceStoryAnimationSettingData } from "@shared/marketplaceAutoReview/storyAnimation";
 import {
   StagedCheckpointReviewPanel,
   type ReferenceManifestItem,
@@ -456,6 +457,16 @@ export function StagedCheckpointReviewSurface(props: {
     trpc.marketplaceCapture.updateStagedAutoReviewFinalRenderSettings.useMutation(
       mutationOptions
     );
+  const storyAnimationOptionsProcedure = (trpc.marketplaceCapture as any)
+    .generateStagedAutoReviewStoryAnimationOptions;
+  const storyAnimationOptionsMutation = storyAnimationOptionsProcedure?.useMutation
+    ? storyAnimationOptionsProcedure.useMutation()
+    : {
+        isPending: false,
+        mutateAsync: async (_input: unknown) => {
+          throw new Error("Animation skill is unavailable");
+        },
+      };
   const submitFinalRenderMutation =
     trpc.marketplaceCapture.submitStagedAutoReviewFinalRender.useMutation(
       mutationOptions
@@ -727,7 +738,7 @@ export function StagedCheckpointReviewSurface(props: {
         heightPercent: number;
       } | null;
     };
-    storyAnimationChange?: { shotId: number; enabled: boolean; text: string };
+    storyAnimationChange?: MarketplaceStoryAnimationSettingData;
   }) => {
     if (!requireStateDigest()) {
       if (settings.productVideoOverlayChange || settings.storyAnimationChange) return Promise.reject(new Error("ยังไม่มีข้อมูลสถานะล่าสุด กรุณารีเฟรชแล้วลองใหม่"));
@@ -743,6 +754,13 @@ export function StagedCheckpointReviewSurface(props: {
       return saveRenderSettingsMutation.mutateAsync(request).then(() => undefined);
     }
     saveRenderSettingsMutation.mutate(request);
+  };
+  const onGenerateStoryAnimationOptions = async (input: {
+    shotId: number;
+    instruction: string;
+  }) => {
+    if (!runId) throw new Error("Auto Review run is unavailable");
+    return await storyAnimationOptionsMutation.mutateAsync({ runId, ...input }) as any;
   };
   const onUploadOverlayImage = async (file: {
     fileName: string;
@@ -1188,6 +1206,7 @@ export function StagedCheckpointReviewSurface(props: {
         onUpdateShotCast={onUpdateShotCast}
         onUpdateShotProductReferences={onUpdateShotProductReferences}
         onSaveRenderSettings={onSaveRenderSettings}
+        onGenerateStoryAnimationOptions={onGenerateStoryAnimationOptions}
         onSubmitFinalRender={onSubmitFinalRender}
         onUploadOverlayImage={onUploadOverlayImage}
       />

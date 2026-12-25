@@ -132,7 +132,7 @@ const RemotionSvgLayerSchema = RemotionLayerBaseSchema.extend({
         'SVG markup rejected: contains "<script", an event-handler ' +
         'attribute (on*=), or a "javascript:" URI.',
     }),
-  animation: z.enum(["none", "fadeIn", "drawPath", "pulse"]).default("none"),
+  animation: z.enum(["none", "fadeIn", "drawPath", "pulse", "popIn"]).default("none"),
 }).strict();
 
 const RemotionMotionGraphicLayerSchema = RemotionLayerBaseSchema.extend({

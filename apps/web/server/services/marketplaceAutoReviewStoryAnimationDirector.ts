@@ -1,0 +1,172 @@
+import { TRPCError } from "@trpc/server";
+import type { RemotionTemplateConfig } from "../../shared/remotion/layerTemplateSchemas";
+import {
+  MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS,
+  marketplaceStoryAnimationCandidateSchema,
+  type MarketplaceStoryAnimationCandidateData,
+} from "../../shared/marketplaceAutoReview/storyAnimation";
+import { callLLMStructured } from "./callLLMStructured";
+import { getMarketplaceAutoReviewRun } from "./marketplaceAutoReviewService";
+import { MOTION_TEMPLATE_REGISTRY } from "../remotion/templates";
+import { buildAvailableTemplates } from "./videoProjectScenePlanner";
+import { buildMarketplaceStoryAnimationPreviewConfig } from "./marketplaceAutoReviewStoryAnimationTemplates";
+import {
+  motionDirectorOutputSchema,
+  VIDEO_PROJECT_MOTION_DIRECTOR_SYSTEM_FRAMING,
+} from "./videoProjectMotionDirectorAdapter";
+import type { MotionDirectorSkillInput } from "./videoProjectMotionDirector";
+
+export type MarketplaceStoryAnimationCandidate =
+  MarketplaceStoryAnimationCandidateData & {
+    previewConfig: RemotionTemplateConfig;
+  };
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function boundedDurationSeconds(value: unknown): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 10;
+  return Math.max(3, Math.min(20, parsed));
+}
+
+export async function generateMarketplaceStoryAnimationOptions(input: {
+  runId: string;
+  shotId: number;
+  instruction: string;
+  auth: { userId: number; tenantId?: string };
+}): Promise<{
+  skillSlug: string;
+  options: MarketplaceStoryAnimationCandidate[];
+}> {
+  const instruction = input.instruction.trim().slice(0, 1200);
+  if (!instruction) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "animation_instruction_required",
+    });
+  }
+  if (!input.auth.tenantId) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "tenant_context_required",
+    });
+  }
+  const run = await getMarketplaceAutoReviewRun(input.runId, input.auth as any);
+  const metadata = asRecord(run.metadataJson);
+  const storyboard = asRecord(metadata.stagedSequentialStoryboard);
+  const shots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+  const shot = shots
+    .map(asRecord)
+    .find(item => Number(item.shotId) === input.shotId);
+  if (!shot) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_invalid_shot_contract",
+    });
+  }
+
+  const durationSeconds = boundedDurationSeconds(shot.durationSeconds);
+  const fps = 30;
+  const allowedTemplates = buildAvailableTemplates().filter(template =>
+    (MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS as readonly string[]).includes(
+      template.id
+    )
+  );
+  const skillInput: MotionDirectorSkillInput = {
+    brief: {
+      topic: instruction,
+      audience: "short-form social video viewers",
+      language: "th",
+      platformPreset: "vertical_social_video",
+      studioType: "marketplace_auto_review",
+    },
+    format: {
+      width: 1080,
+      height: 1920,
+      fps,
+      durationMs: durationSeconds * 1000,
+    },
+    aspectRatio: "9:16",
+    availableTemplates: allowedTemplates,
+    variantsPerScene: { min: 2, max: 2 },
+    scenes: [
+      {
+        sceneId: String(input.shotId),
+        startMs: 0,
+        endMs: durationSeconds * 1000,
+        narration: `User's animation request: ${instruction}\nApproved shot dialogue: ${String(shot.dialogue ?? "").slice(0, 1200)}\nShot visual direction: ${String(shot.approvedShotAction ?? "").slice(0, 500)}`,
+        captionText: [],
+        currentTemplateId: null,
+      },
+    ],
+    brandKit: null,
+  };
+  const result = await callLLMStructured({
+    systemPrompt:
+      `${VIDEO_PROJECT_MOTION_DIRECTOR_SYSTEM_FRAMING}\n\n` +
+      "This is an interactive animation-layer preview for one existing Marketplace Auto Review shot. The user's animation request is the strongest creative direction. Return exactly two genuinely distinct options for that shot. Use only the supplied templates and parameters. Keep the source video visible by choosing overlay-friendly, text/graphic-only templates. Do not create a video, image, audio, or media URL. For chat requests, use chat_conversation with templateParams shaped as {platform: imessage|whatsapp, messages: [{side: left|right, text}], showTypingIndicator: boolean, showReadReceipt: boolean, arrivalMotion: fade|pop}; preserve supplied script lines instead of inventing product claims.",
+    userMessage: JSON.stringify(skillInput),
+    zodSchema: motionDirectorOutputSchema,
+    maxRetries: 1,
+    maxTokens: 3000,
+    userId: input.auth.userId,
+    tenantId: input.auth.tenantId ?? "",
+    billingDescription: "marketplace story animation options",
+    billingMetadata: {
+      skillSlug: "video-project-motion-director",
+      runId: input.runId,
+      shotId: input.shotId,
+    },
+    runtimeOptions: {
+      skillSlugs: ["video-project-motion-director"],
+      originSurface: "video_edit",
+      entryPoint: "system",
+      requestLabel: "marketplace-story-animation-preview",
+    },
+  });
+  const planned = result.data.scenes.find(
+    scene => scene.sceneId === String(input.shotId)
+  );
+  const options: MarketplaceStoryAnimationCandidate[] = [];
+  for (const candidate of planned?.candidates ?? []) {
+    try {
+      const previewConfig = buildMarketplaceStoryAnimationPreviewConfig({
+        templateId: candidate.templateId,
+        templateParams: candidate.templateParams,
+        durationSeconds,
+        fps,
+      });
+      const template = (
+        MOTION_TEMPLATE_REGISTRY as Record<
+          string,
+          (typeof MOTION_TEMPLATE_REGISTRY)[keyof typeof MOTION_TEMPLATE_REGISTRY]
+        >
+      )[candidate.templateId];
+      const validatedCandidate = marketplaceStoryAnimationCandidateSchema.parse(
+        {
+          ...candidate,
+          templateParams: template.paramsSchema.parse(candidate.templateParams),
+        }
+      );
+      options.push({
+        ...validatedCandidate,
+        previewConfig,
+      });
+    } catch {
+      // Invalid/unavailable candidates are dropped before they can be shown,
+      // saved, or handed to the renderer.
+    }
+    if (options.length === 2) break;
+  }
+  if (options.length === 0) {
+    throw new TRPCError({
+      code: "BAD_GATEWAY",
+      message: "animation_options_unavailable",
+    });
+  }
+  return { skillSlug: "video-project-motion-director", options };
+}

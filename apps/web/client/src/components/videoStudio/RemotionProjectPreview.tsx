@@ -66,6 +66,7 @@ export function RemotionProjectPreview({
   playerRef,
   controls = true,
   loop = true,
+  autoPlay = false,
 }: {
   config: RemotionTemplateConfig | RemotionTemplateConfig[];
   className?: string;
@@ -79,6 +80,8 @@ export function RemotionProjectPreview({
    *  overridable per-caller rather than hardcoded twice. */
   controls?: boolean;
   loop?: boolean;
+  /** Opt-in autoplay for compact, comparison-only motion previews. */
+  autoPlay?: boolean;
 }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -145,6 +148,7 @@ export function RemotionProjectPreview({
         compositionHeight={firstConfig.height}
         controls={controls}
         loop={loop}
+        autoPlay={autoPlay}
         style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
       />
       <Button

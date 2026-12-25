@@ -27,6 +27,7 @@ export const MOTION_TEMPLATE_IDS = [
   "particle_field",
   "network_graph",
   "glowing_sphere",
+  "chat_conversation",
 ] as const;
 export type MotionTemplateId = (typeof MOTION_TEMPLATE_IDS)[number];
 
@@ -195,6 +196,17 @@ export const MOTION_TEMPLATE_META: Record<MotionTemplateId, MotionTemplateMeta> 
     maxDurationMs: 60000,
     maxItems: 1,
     renderCost: "high",
+    supportedAspectRatios: ALL_ASPECT_RATIOS,
+    brandTokens: ["primaryColor", "accentColor", "font"],
+  },
+  chat_conversation: {
+    id: "chat_conversation",
+    kind: "layer_pack",
+    categories: ["conversation", "story", "social", "messaging"],
+    minDurationMs: 3000,
+    maxDurationMs: 20000,
+    maxItems: 6,
+    renderCost: "low",
     supportedAspectRatios: ALL_ASPECT_RATIOS,
     brandTokens: ["primaryColor", "accentColor", "font"],
   },

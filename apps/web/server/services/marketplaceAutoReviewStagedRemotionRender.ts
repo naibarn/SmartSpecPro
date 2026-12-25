@@ -56,6 +56,10 @@ import {
   normalizeStagedDialogueTranscript,
   normalizeStagedSpeakerLine,
 } from "../../shared/marketplaceAutoReview/stagedDialogue";
+import {
+  marketplaceStoryAnimationSettingSchema,
+  type MarketplaceStoryAnimationSettingData,
+} from "../../shared/marketplaceAutoReview/storyAnimation";
 import { z } from "zod";
 
 export class StagedRemotionRenderError extends Error {
@@ -349,11 +353,7 @@ export interface StagedFinalRenderSettings {
   storyAnimations?: StagedStoryAnimationSetting[];
 }
 
-export interface StagedStoryAnimationSetting {
-  shotId: number;
-  enabled: boolean;
-  text: string;
-}
+export type StagedStoryAnimationSetting = MarketplaceStoryAnimationSettingData;
 
 export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = {
   subtitlePresetId: "no_subtitle_style",
@@ -374,7 +374,19 @@ function normalizeStagedStoryAnimations(value: unknown): StagedStoryAnimationSet
       continue;
     }
     const text = typeof item.text === "string" ? item.text.trim().slice(0, 42) : "";
-    byShotId.set(shotId, { shotId, enabled: item.enabled && Boolean(text), text });
+    const normalized = marketplaceStoryAnimationSettingSchema.safeParse({
+      shotId,
+      enabled: item.enabled && Boolean(text || item.templateId),
+      text,
+      ...(typeof item.instruction === "string" ? { instruction: item.instruction.slice(0, 1200) } : {}),
+      ...(typeof item.templateId === "string" ? { templateId: item.templateId } : {}),
+      ...(item.templateParams && typeof item.templateParams === "object" && !Array.isArray(item.templateParams)
+        ? { templateParams: item.templateParams }
+        : {}),
+      ...(item.motion && typeof item.motion === "object" ? { motion: item.motion } : {}),
+      ...(typeof item.skillSlug === "string" ? { skillSlug: item.skillSlug.slice(0, 100) } : {}),
+    });
+    if (normalized.success) byShotId.set(shotId, normalized.data);
   }
   return [...byShotId.values()].sort((left, right) => left.shotId - right.shotId);
 }

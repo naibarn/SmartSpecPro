@@ -277,6 +277,13 @@ const SvgLayerContent: React.FC<{ layer: RemotionSvgLayer }> = ({
   let opacity = 1;
   if (layer.animation === "fadeIn") {
     opacity = enterFadeOpacity(frame, layer.durationFrames);
+  } else if (layer.animation === "popIn") {
+    opacity = enterFadeOpacity(frame, Math.min(8, layer.durationFrames));
+    const scale = interpolate(frame, [0, 8], [0.78, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    transform = `scale(${scale})`;
   } else if (layer.animation === "drawPath") {
     // Simplified "draw" effect: since the SVG markup is arbitrary
     // user-authored content (not a single known `<path>`), animating exact
