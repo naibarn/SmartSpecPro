@@ -20,6 +20,7 @@ import {
   resolveStagedStoryConceptForResume,
   reconcileStagedAutoReviewAutomation,
 } from "../marketplaceAutoReviewAutomation";
+import * as workerService from "../marketplaceAutoReviewWorkerJob";
 import { buildStagedCheckpoint } from "../marketplaceAutoReviewStoryArcPlanner";
 import {
   detectStagedAutoReviewShotPeople,
@@ -292,6 +293,35 @@ describe("automatic image results", () => {
       approvedByUserId: 7,
     });
     expect(detectStagedAutoReviewShotPeople).not.toHaveBeenCalled();
+  });
+
+  it("pauses a failed image batch on state drift instead of reusing its worker", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    const metadata = row.metadataJson;
+    Object.assign(metadata.stagedSequentialStoryboard.shots[0], {
+      imageArtifactHash: null,
+      imageArtifactUrl: null,
+      state: "image_prompt_awaiting",
+    });
+    Object.assign(metadata.stagedPipeline.autoContinuation, {
+      stage: "images",
+      workerJobIds: { images: "failed-image" },
+    });
+    const lookup = vi.spyOn(workerService, "findMarketplaceAutoReviewWorkerJobByIdempotencyKey")
+      .mockResolvedValueOnce({ id: "failed-image", status: "failed", errorMessage: "staged_state_drift" });
+
+    try {
+      await reconcileStagedAutoReviewAutomation({ ...auth, db });
+      expect(lookup).toHaveBeenCalledWith(db, auth.tenantId, expect.stringContaining(":images:missing-1:"));
+    } finally {
+      lookup.mockRestore();
+    }
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "paused_error",
+      errorCode: "automatic_state_changed",
+    });
+    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
   });
 
   it("automatically dispatches the next shot without waiting for wardrobe approval", async () => {

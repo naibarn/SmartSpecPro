@@ -629,6 +629,10 @@ export async function resumeStagedAutoReviewAutomation(input: {
   // its own review controls before the continuation can use it.
   const resumedWorkerJobIds = { ...record(continuation.workerJobIds) };
   delete resumedWorkerJobIds.acceptedImageResultsByShot;
+  if (continuation.stage === "images") {
+    resumedWorkerJobIds.images = null;
+    resumedWorkerJobIds.imageResultRecoveryAttempts = 0;
+  }
   if (
     continuation.stage === "speaker_matching" &&
     continuation.errorCode === "speaker_matching_failed"
@@ -2275,16 +2279,6 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         record(automation.workerJobIds)
           .productReferenceSelectionRecoveryAttempts ?? 0
       );
-      const key = continuationKey(
-        input.runId,
-        automation.planRevision,
-        recoveryAttempt > 0
-          ? `images-product-reference-recovery-${recoveryAttempt}`
-          : "images",
-        manualResumeAttempt
-      );
-      const imageJob = await getJobByKey(db, input.tenantId, key);
-      if (imageJob && isActiveJob(imageJob.status)) return;
       if (
         taskStates.some(({ task }) =>
           TASK_IN_FLIGHT_STATUSES.has(text(task.status))
@@ -2293,30 +2287,44 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         return;
       }
       if (await hasActiveAdvanceJob(db, input.tenantId, input.runId)) return;
-      const imageRetryRequired = Boolean(
-        (imageJob && (isFailedJob(imageJob.status) || isSucceededJob(imageJob.status))) ||
-        taskStates.some(({ task }) =>
-          ["failed", "cancelled", "canceled", "expired", "completed"].includes(text(task.status))
-        )
+      if (await hasActiveStagedBulkGeneration(db, input.tenantId, input.runId)) return;
+
+      // Lookup and dispatch must use the same shot set and attempt. Reusing a
+      // terminal job's key returns its old ID without scheduling another worker.
+      const missingIds = missingImageShots.map(shot => Number(shot.shotId)).join("-");
+      const epoch = Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0);
+      const imageKey = (attempt: number) => {
+        // The reference-selection recovery above predates shot-scoped keys.
+        if (attempt === 0 && recoveryAttempt > 0 && !manualResumeAttempt && !epoch) {
+          return continuationKey(input.runId, automation.planRevision, `images-product-reference-recovery-${recoveryAttempt}`);
+        }
+        const step = attempt > 0 ? `images-result-recovery-${attempt}` : "images";
+        return continuationKey(
+          input.runId,
+          automation.planRevision,
+          `${step}${epoch > 0 ? `:wardrobe-ready-${epoch}` : ""}:missing-${missingIds}`,
+          manualResumeAttempt
+        );
+      };
+      let generationAttempt = Number(record(automation.workerJobIds).imageResultRecoveryAttempts ?? 0);
+      const failedTask = taskStates.some(({ task }) =>
+        ["failed", "cancelled", "canceled", "expired", "completed"].includes(text(task.status))
       );
-      const imageRetryAttempts = Number(
-        record(automation.workerJobIds).imageResultRecoveryAttempts ?? 0
-      );
-      if (imageRetryRequired && imageRetryAttempts >= 2) {
-        await pauseContinuation(db, input, "image_generation_failed");
-        return;
+      let generationKey = imageKey(generationAttempt);
+      while (true) {
+        const job = await getJobByKey(db, input.tenantId, generationKey);
+        if (job && !isFailedJob(job.status) && !isSucceededJob(job.status)) return;
+        if (job?.status === "failed" && job.errorMessage === "staged_state_drift") {
+          await pauseContinuation(db, input, "automatic_state_changed");
+          return;
+        }
+        if (!job && (!failedTask || generationAttempt > 0)) break;
+        if (generationAttempt >= 2) {
+          await pauseContinuation(db, input, "image_generation_failed");
+          return;
+        }
+        generationKey = imageKey(++generationAttempt);
       }
-      const generationAttempt = imageRetryRequired ? imageRetryAttempts + 1 : 0;
-      const generationKey = continuationKey(
-        input.runId,
-        automation.planRevision,
-        `${generationAttempt > 0 ? `images-result-recovery-${generationAttempt}` : "images"}${
-          Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0) > 0
-            ? `:wardrobe-ready-${Number(record(automation.workerJobIds).imageDispatchEpoch)}`
-            : ""
-        }:missing-${missingImageShots.map(shot => Number(shot.shotId)).join("-")}`,
-        manualResumeAttempt
-      );
       const result = await startStagedAutoReviewBulkGeneration({
         runId: input.runId,
         expectedStateDigest: stagedMetadataStateDigest(metadata),

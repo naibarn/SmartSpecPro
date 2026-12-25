@@ -143,7 +143,9 @@ export function marketplaceAutoContinuationFailureCopy(input: {
         : errorCode === "automatic_plan_changed"
           ? "ตรวจและยืนยันเนื้อเรื่องเวอร์ชันล่าสุดก่อนเริ่มทำงานต่อ"
           : errorCode === "automatic_state_changed"
-            ? "รีเฟรช Run แล้วตรวจข้อมูลหรือ checkpoint ที่เปลี่ยนก่อนทำงานต่อ"
+            ? stage === "images"
+              ? 'ตรวจ Prompt ภาพล่าสุด แล้วกด "ทำต่อจาก Run เดิม" เพื่อสร้างเฉพาะภาพที่ยังขาด'
+              : "รีเฟรช Run แล้วตรวจข้อมูลหรือ checkpoint ที่เปลี่ยนก่อนทำงานต่อ"
             : errorCode === "automatic_model_unavailable"
               ? "เลือกโมเดลที่พร้อมใช้งานก่อนเริ่มทำงานต่อ"
               : errorCode === "image_results_incomplete"
