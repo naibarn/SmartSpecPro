@@ -5,6 +5,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { DateTimeInput } from "@astryxdesign/core/DateTimeInput";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
@@ -852,36 +853,38 @@ export function FacebookReelsPublishCard(props: {
             {readyPhotoVariants.length ? (
               <VStack gap={2}>
                 <Text type="label">เลือกรูปสำหรับ Facebook Photo Post</Text>
-                {readyPhotoVariants.map(image => (
-                  <Card key={image.variant} variant="muted">
-                    <CheckboxInput
-                      label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}
-                      value={photoVariants.includes(image.variant as PhotoVariant)}
-                      isDisabled={blockedPhotoVariants.has(image.variant)}
-                      onChange={checked => {
-                        const variant = image.variant as PhotoVariant;
-                        setPhotoVariant(variant);
-                        setPhotoVariants(current => {
-                          if (!checked) return current.filter(item => item !== variant);
-                          if (current.includes(variant)) return current;
-                          if (current.length === 1 && !current[0].startsWith("carousel_") && !variant.startsWith("carousel_")) return [variant];
-                          if (current.length === 1 && !current[0].startsWith("carousel_") && variant.startsWith("carousel_")) return [variant];
-                          return [...current, variant];
-                        });
-                      }}
-                    />
-                    <AuthenticatedMediaImage
-                      src={image.imageUrl!}
-                      alt={image.sourceLabel}
-                      style={{
-                        aspectRatio: "4 / 5",
-                        borderRadius: "var(--radius-md)",
-                        objectFit: "contain",
-                        width: "min(100%, calc(var(--spacing-12) * 3.5))",
-                      }}
-                    />
-                  </Card>
-                ))}
+                <Grid columns={{ minWidth: 220, max: 4 }} gap={2} align="start">
+                  {readyPhotoVariants.map(image => (
+                    <Card key={image.variant} variant="muted">
+                      <CheckboxInput
+                        label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}
+                        value={photoVariants.includes(image.variant as PhotoVariant)}
+                        isDisabled={blockedPhotoVariants.has(image.variant)}
+                        onChange={checked => {
+                          const variant = image.variant as PhotoVariant;
+                          setPhotoVariant(variant);
+                          setPhotoVariants(current => {
+                            if (!checked) return current.filter(item => item !== variant);
+                            if (current.includes(variant)) return current;
+                            if (current.length === 1 && !current[0].startsWith("carousel_") && !variant.startsWith("carousel_")) return [variant];
+                            if (current.length === 1 && !current[0].startsWith("carousel_") && variant.startsWith("carousel_")) return [variant];
+                            return [...current, variant];
+                          });
+                        }}
+                      />
+                      <AuthenticatedMediaImage
+                        src={image.imageUrl!}
+                        alt={image.sourceLabel}
+                        style={{
+                          aspectRatio: "4 / 5",
+                          borderRadius: "var(--radius-md)",
+                          objectFit: "contain",
+                          width: "min(100%, calc(var(--spacing-12) * 3.5))",
+                        }}
+                      />
+                    </Card>
+                  ))}
+                </Grid>
                 <Text type="supporting" color={photoVariants.length === 1 || (photoVariants.length >= 4 && photoVariants.length <= 6) ? "secondary" : "primary"}>
                   เลือกอยู่ {photoVariants.length} ภาพ · โพสต์ชุดต้องเลือก 4–6 ภาพ
                 </Text>
