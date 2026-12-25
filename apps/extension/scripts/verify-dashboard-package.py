@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -40,6 +41,14 @@ with zipfile.ZipFile(zip_path) as archive:
         fail(f"manifest version {manifest.get('version')} does not match package version {version}")
     if manifest.get("name") != "SmartAIHub Companion":
         fail(f"unexpected manifest name: {manifest.get('name')}")
+
+    for script in manifest.get("content_scripts", []):
+        for file_name in script.get("js", []):
+            if file_name not in names:
+                fail(f"content script is missing from the ZIP: {file_name}")
+            source = archive.read(file_name).decode("utf-8", errors="ignore")
+            if re.match(r"^\s*import(?:\s|\{|\*|['\"])", source):
+                fail(f"content script contains an unsupported static import: {file_name}")
 
     panel_js = archive.read("assets/panel.js").decode("utf-8", errors="ignore")
     bundled_js = "\n".join(
