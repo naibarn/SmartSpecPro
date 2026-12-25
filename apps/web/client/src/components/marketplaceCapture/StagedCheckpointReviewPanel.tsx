@@ -1294,6 +1294,41 @@ function animationInstruction(direction: string, text: string) {
   ].filter(Boolean).join("\n");
 }
 
+function shotAnimationInstruction(
+  shot: StagedReviewState["shots"][number],
+  direction?: string
+) {
+  const plan = shot.storyAnimationPlan;
+  const scene = shot.storySummary?.trim() || shot.approvedShotAction?.trim() ||
+    shot.visualSummary?.trim() || shot.title?.trim() || "";
+  const lines = (shot.dialogue ?? "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const cues = lines.map(line => {
+    const turn = line.match(/^([^:：]{1,80})[:：]\s*(.+)$/);
+    const speech = turn?.[2] ?? line;
+    const phrases = speech.split(/(?:แล้ว|ส่วน|เดี๋ยว|[，,。!?！？])/u)
+      .map(part => part.trim()).filter(Boolean);
+    return {
+      speaker: turn?.[1],
+      text: phrases.find(part => part.length >= 4 && part.length <= 42) ?? speech,
+    };
+  });
+  const motion = direction || (plan?.status === "planned" && plan.kind !== "palette" ? plan.description : "") ||
+    (plan?.kind === "palette" && lines.length ? "แสดงแถบสีขนาดเล็กพร้อมข้อความตามจังหวะบทพูดด้านบน" : "") ||
+    "เลื่อนข้อความขึ้นเบา ๆ แล้วค่อย ๆ จางออก";
+  if (!cues.length) {
+    return animationInstruction(motion, plan?.label || scene.slice(0, 42));
+  }
+  const limit = Math.max(24, Math.floor(760 / cues.length));
+  return [
+    motion,
+    scene && `ภาพประกอบ: ${scene.slice(0, 160)}`,
+    ...cues.map(({ speaker, text }, index) =>
+      `จังหวะ ${index + 1} เมื่อ${speaker || "ผู้พูด"}พูด ให้เผย ${JSON.stringify(text.slice(0, limit))} แล้วจางออกก่อนข้อความถัดไป`
+    ),
+    "แสดงเฉพาะข้อความในเครื่องหมายคำพูดตามตัวอักษร ไม่บังใบหน้าหรือสินค้า",
+  ].filter(Boolean).join("\n").slice(0, 1200);
+}
+
 export function StagedCheckpointReviewPanel(props: {
   runId: string;
   state: StagedReviewState | null | undefined;
@@ -2396,10 +2431,7 @@ export function StagedCheckpointReviewPanel(props: {
       enabled,
       text,
       instruction: shot.storyAnimation?.instruction?.trim() ||
-        (enabled && plan ? animationInstruction(
-          plan.status === "planned" ? plan.description : animationStyles["คำสำคัญ"],
-          text
-        ) : ""),
+        shotAnimationInstruction(shot),
     };
   };
   const storyAnimationValue = (shot: StagedReviewState["shots"][number]) =>
@@ -6255,7 +6287,7 @@ export function StagedCheckpointReviewPanel(props: {
                                     ...storyAnimationValue(shot),
                                     enabled,
                                     instruction: storyAnimationValue(shot).instruction ||
-                                      animationInstruction(animationStyles["คำสำคัญ"], storyAnimationValue(shot).text),
+                                      shotAnimationInstruction(shot),
                                   },
                                 }))
                               }
@@ -6269,7 +6301,7 @@ export function StagedCheckpointReviewPanel(props: {
                                   isDisabled={renderSettingsLocked || storyAnimationGeneratingShotId !== null}
                                   onChange={style => {
                                     const direction = animationStyles[style as keyof typeof animationStyles];
-                                    if (direction) updateAnimationInstruction(shot, animationInstruction(direction, storyAnimationValue(shot).text));
+                                    if (direction) updateAnimationInstruction(shot, shotAnimationInstruction(shot, direction));
                                   }}
                                 />
                                 <TextArea
