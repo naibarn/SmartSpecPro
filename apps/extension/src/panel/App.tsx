@@ -488,7 +488,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.172";
+const EXTENSION_VERSION = "0.1.173";
 const EXTENSION_BUILD_LABEL = "2026-12-21";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -2367,6 +2367,7 @@ async function requestCaptureJson<T>(input: {
 }
 
 const TIKTOK_START_URLS = [
+  { label: "TikTok Studio Content", url: "https://www.tiktok.com/tiktokstudio/content" },
   { label: "TikTok Showcase", url: "https://shop.tiktok.com/streamer/showcase/product/list" },
   { label: "TikTok Shop TH", url: "https://www.tiktok.com/shop/th?source=ecommerce_shoppingguide" },
   { label: "TikTok Home Supplies", url: "https://www.tiktok.com/shop/th/c/home-supplies/600001" },
