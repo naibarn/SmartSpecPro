@@ -3306,7 +3306,7 @@ export function StagedCheckpointReviewPanel(props: {
             }).format(date);
       })()
     : null;
-  const storedSocialPostImages = props.state.socialCaption?.postImages;
+  const storedSocialPostImages = props.state?.socialCaption?.postImages;
   const storedCarouselCount = storedSocialPostImages?.carouselTotal ?? (() => {
     const carouselIndexes = [1, 2, 3, 4, 5, 6].filter(index =>
       Boolean(storedSocialPostImages?.variants[`carousel_${index}` as keyof typeof storedSocialPostImages.variants])
