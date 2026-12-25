@@ -51,7 +51,7 @@ import {
   listMarketplaceProductVideos,
 } from "../services/marketplaceProductVideoService";
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
-import { generateMarketplaceStoryAnimationOptions } from "../services/marketplaceAutoReviewStoryAnimationDirector";
+import { generateMarketplaceStoryAnimationOptions, suggestMarketplaceAnimationInstruction } from "../services/marketplaceAutoReviewStoryAnimationDirector";
 import { MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS } from "../../shared/marketplaceAutoReview/storyAnimation";
 import {
   attachMarketplaceAutoReviewJobPreviews,
@@ -3569,6 +3569,19 @@ export const marketplaceCaptureRouter = router({
       updateStagedAutoReviewFinalRenderSettings({
         ...input,
         auth: authFromCtx(ctx),
+      })
+    ),
+
+  suggestStagedAutoReviewAnimationInstruction: protectedProcedure
+    .input(z.object({
+      runId: z.string().min(1).max(64),
+      shotId: z.number().int().positive(),
+    }).strict())
+    .mutation(async ({ input, ctx }) =>
+      suggestMarketplaceAnimationInstruction({
+        ...input,
+        auth: authFromCtx(ctx),
+        publicUrl: (await getAppRuntimeConfig()).publicUrl,
       })
     ),
 

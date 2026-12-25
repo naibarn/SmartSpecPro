@@ -1434,6 +1434,7 @@ export function StagedCheckpointReviewPanel(props: {
     };
     storyAnimationChange?: MarketplaceStoryAnimationSettingData;
   }) => Promise<void> | void;
+  onSuggestAnimationInstruction?: (shotId: number) => Promise<{ instruction: string }>;
   onGenerateStoryAnimationOptions?: (input: {
     shotId: number;
     instruction: string;
@@ -1468,6 +1469,8 @@ export function StagedCheckpointReviewPanel(props: {
     { enabled: Boolean(props.productId), staleTime: 30_000 },
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const suggestionVersion = useRef(0);
+  const [suggestingShot, setSuggestingShot] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [storyAnimationDrafts, setStoryAnimationDrafts] = useState<
     Record<number, Omit<MarketplaceStoryAnimationSettingData, "shotId">>
@@ -2256,11 +2259,14 @@ export function StagedCheckpointReviewPanel(props: {
 
   useEffect(() => {
     setDrafts({});
+    suggestionVersion.current++;
+    setSuggestingShot(null);
+    setStoryAnimationOptions({});
     setStoryAnimationDrafts({});
     setRedraftNotes("");
     setFinalOrderDraft("");
     setIncludeAudioDraft(null);
-  }, [props.state?.stateDigest]);
+  }, [props.runId, props.state?.stateDigest]);
   const activeCheckpointByKey = useMemo(() => {
     const map = new Map<string, StagedCheckpoint>();
     for (const checkpoint of props.state?.checkpoints ?? []) {
@@ -2459,6 +2465,19 @@ export function StagedCheckpointReviewPanel(props: {
       delete next[shot.shotId];
       return next;
     });
+  };
+  const suggestAnimation = async (shot: StagedReviewState["shots"][number]) => {
+    if (!props.onSuggestAnimationInstruction) return;
+    const version = ++suggestionVersion.current;
+    setSuggestingShot(shot.shotId);
+    try {
+      const { instruction } = await props.onSuggestAnimationInstruction(shot.shotId);
+      if (version === suggestionVersion.current) updateAnimationInstruction(shot, instruction);
+    } catch {
+      toast.error("วิเคราะห์ช็อตไม่สำเร็จ กรุณาตรวจภาพและลองอีกครั้ง");
+    } finally {
+      if (version === suggestionVersion.current) setSuggestingShot(null);
+    }
   };
   const saveStoryAnimation = (shotId: number) => {
     if (!props.onSaveRenderSettings) return;
@@ -6279,7 +6298,7 @@ export function StagedCheckpointReviewPanel(props: {
                               label="เพิ่มแอนิเมชันช่วยเล่าเรื่องในช็อตนี้"
                               description="เอาเครื่องหมายออกเพื่อไม่ใส่เลเยอร์นี้ในช็อต"
                               value={storyAnimationValue(shot).enabled}
-                              isDisabled={renderSettingsLocked}
+                              isDisabled={renderSettingsLocked || suggestingShot !== null}
                               onChange={enabled =>
                                 setStoryAnimationDrafts(current => ({
                                   ...current,
@@ -6292,13 +6311,28 @@ export function StagedCheckpointReviewPanel(props: {
                                 }))
                               }
                             />
+                            <Button
+                              label="ให้ AI คิดคำสั่ง Animation"
+                              variant="secondary"
+                              size="sm"
+                              isLoading={suggestingShot === shot.shotId}
+                              isDisabled={renderSettingsLocked || !shot.imageArtifactUrl ||
+                                !props.onSuggestAnimationInstruction || suggestingShot !== null ||
+                                storyAnimationGeneratingShotId !== null}
+                              onClick={() => void suggestAnimation(shot)}
+                            />
+                            <Text type="supporting" color="secondary">
+                              {shot.imageArtifactUrl
+                                ? "ใช้ภาพ การกระทำ เรื่องราว และบทพูดที่บันทึกไว้ เพื่อเติมคำสั่งใหม่และเปิด Animation อาจใช้เครดิต AI"
+                                : "เพิ่มภาพช็อตก่อนให้ AI คิดคำสั่ง"}
+                            </Text>
                             {storyAnimationValue(shot).enabled ? (
                               <VStack gap={2}>
                                 <Selector
                                   label="รูปแบบ Animation"
                                   placeholder="เลือกเพื่อเติมคำสั่ง"
                                   options={Object.keys(animationStyles)}
-                                  isDisabled={renderSettingsLocked || storyAnimationGeneratingShotId !== null}
+                                  isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
                                   onChange={style => {
                                     const direction = animationStyles[style as keyof typeof animationStyles];
                                     if (direction) updateAnimationInstruction(shot, shotAnimationInstruction(shot, direction));
@@ -6311,7 +6345,7 @@ export function StagedCheckpointReviewPanel(props: {
                                   rows={3}
                                   maxLength={1200}
                                   width="100%"
-                                  isDisabled={renderSettingsLocked || storyAnimationGeneratingShotId !== null}
+                                  isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
                                   onChange={instruction => updateAnimationInstruction(shot, instruction)}
                                 />
                                 <Button
@@ -6323,7 +6357,7 @@ export function StagedCheckpointReviewPanel(props: {
                                     renderSettingsLocked ||
                                     !props.onGenerateStoryAnimationOptions ||
                                     !(storyAnimationValue(shot).instruction ?? "").trim() ||
-                                    storyAnimationGeneratingShotId !== null
+                                    suggestingShot !== null || storyAnimationGeneratingShotId !== null
                                   }
                                   onClick={() => void generateStoryAnimationOptions(shot.shotId)}
                                 />

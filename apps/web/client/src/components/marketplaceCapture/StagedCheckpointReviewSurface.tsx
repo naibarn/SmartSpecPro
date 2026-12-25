@@ -457,6 +457,8 @@ export function StagedCheckpointReviewSurface(props: {
     trpc.marketplaceCapture.updateStagedAutoReviewFinalRenderSettings.useMutation(
       mutationOptions
     );
+  const animationInstructionMutation = (trpc.marketplaceCapture as any)
+    .suggestStagedAutoReviewAnimationInstruction?.useMutation();
   const storyAnimationOptionsProcedure = (trpc.marketplaceCapture as any)
     .generateStagedAutoReviewStoryAnimationOptions;
   const storyAnimationOptionsMutation = storyAnimationOptionsProcedure?.useMutation
@@ -1206,6 +1208,9 @@ export function StagedCheckpointReviewSurface(props: {
         onUpdateShotCast={onUpdateShotCast}
         onUpdateShotProductReferences={onUpdateShotProductReferences}
         onSaveRenderSettings={onSaveRenderSettings}
+        onSuggestAnimationInstruction={animationInstructionMutation && runId
+          ? shotId => animationInstructionMutation.mutateAsync({ runId, shotId })
+          : undefined}
         onGenerateStoryAnimationOptions={onGenerateStoryAnimationOptions}
         onSubmitFinalRender={onSubmitFinalRender}
         onUploadOverlayImage={onUploadOverlayImage}
