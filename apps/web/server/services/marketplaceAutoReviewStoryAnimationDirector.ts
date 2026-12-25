@@ -5,7 +5,7 @@ import {
   marketplaceStoryAnimationCandidateSchema,
   type MarketplaceStoryAnimationCandidateData,
 } from "../../shared/marketplaceAutoReview/storyAnimation";
-import { callLLMStructured } from "./callLLMStructured";
+import { callLLMStructured, LLMStructuredOutputError } from "./callLLMStructured";
 import { getMarketplaceAutoReviewRun } from "./marketplaceAutoReviewService";
 import { MOTION_TEMPLATE_REGISTRY } from "../remotion/templates";
 import { buildAvailableTemplates } from "./videoProjectScenePlanner";
@@ -31,6 +31,40 @@ function boundedDurationSeconds(value: unknown): number {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return 10;
   return Math.max(3, Math.min(20, parsed));
+}
+
+function localTextOptions(instruction: string, dialogue: string) {
+  const quoted = Array.from(instruction.matchAll(/"([^"\n]+)"|“([^”]+)”/gu),
+    match => match[1] ?? match[2]);
+  const lines = quoted.length ? quoted : dialogue.split(/\r?\n/).map(line =>
+    line.replace(/^[^:：]{1,80}[:：]\s*/, "").trim()
+  ).filter(Boolean);
+  const words = lines.flatMap(line => line.match(/.{1,40}/gu) ?? []).slice(0, 30);
+  if (!words.length) return [];
+  const motion = { intensity: "low" as const, camera: "static" };
+  const messages = lines.flatMap(line => line.match(/.{1,120}/gu) ?? []);
+  return [
+    {
+      templateId: "kinetic_typography",
+      templateParams: { words },
+      motion,
+      label: "ข้อความตามจังหวะ",
+      rationale: "ตัวเลือกสำรองจากข้อความของช็อตนี้",
+    },
+    ...(messages.length >= 2 && messages.length <= 6 ? [{
+      templateId: "chat_conversation",
+      templateParams: {
+        platform: /whatsapp/i.test(instruction) ? "whatsapp" : "imessage",
+        messages: messages.map((text, index) => ({ side: index % 2 ? "right" : "left", text })),
+        showTypingIndicator: true,
+        showReadReceipt: true,
+        arrivalMotion: "fade",
+      },
+      motion,
+      label: "แชตทีละข้อความ",
+      rationale: "ตัวเลือกสำรองเรียงตามบทพูด",
+    }] : []),
+  ];
 }
 
 export async function generateMarketplaceStoryAnimationOptions(input: {
@@ -109,7 +143,23 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
     systemPrompt:
       `${VIDEO_PROJECT_MOTION_DIRECTOR_SYSTEM_FRAMING}\n\n` +
       "This is an interactive animation-layer preview for one existing Marketplace Auto Review shot. The user's animation request is the strongest creative direction. Return exactly two genuinely distinct options for that shot. Use only the supplied templates and parameters. Keep the source video visible by choosing overlay-friendly, text/graphic-only templates. Do not create a video, image, audio, or media URL. For chat requests, use chat_conversation with templateParams shaped as {platform: imessage|whatsapp, messages: [{side: left|right, text}], showTypingIndicator: boolean, showReadReceipt: boolean, arrivalMotion: fade|pop}; preserve supplied script lines instead of inventing product claims.",
-    userMessage: JSON.stringify(skillInput),
+    userMessage: JSON.stringify({
+      ...skillInput,
+      outputContract: {
+        format: "Return one JSON object with scenes and summary. Put both candidates inside the same scene. Replace placeholders using availableTemplates.",
+        scenes: [{
+          sceneId: String(input.shotId),
+          candidates: Array.from({ length: 2 }, () => ({
+            templateId: "<template id>",
+            templateParams: {},
+            motion: { intensity: "low", camera: "static" },
+            label: "<Thai label>",
+            rationale: "<Thai reason>",
+          })),
+        }],
+        summary: "<Thai summary>",
+      },
+    }),
     zodSchema: motionDirectorOutputSchema,
     maxRetries: 1,
     maxTokens: 3000,
@@ -127,12 +177,18 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
       entryPoint: "system",
       requestLabel: "marketplace-story-animation-preview",
     },
+  }).catch(error => {
+    if (!(error instanceof LLMStructuredOutputError) || !error.zodErrors) throw error;
+    return { data: { scenes: [] } };
   });
   const planned = result.data.scenes.find(
     scene => scene.sceneId === String(input.shotId)
   );
   const options: MarketplaceStoryAnimationCandidate[] = [];
-  for (const candidate of planned?.candidates ?? []) {
+  const candidates = planned?.candidates ?? [];
+  const fallback = localTextOptions(instruction, String(shot.dialogue ?? ""));
+  for (const candidate of [...candidates, ...fallback]) {
+    if (candidate === fallback[0] && options.length) break;
     try {
       const previewConfig = buildMarketplaceStoryAnimationPreviewConfig({
         templateId: candidate.templateId,
