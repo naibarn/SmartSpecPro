@@ -410,7 +410,9 @@ export async function executeMarketplaceAutoReviewAffiliateCommentCheck(input: {
       }
     }
   } else {
-    const photoId = text(metadata.externalPhotoId);
+    const providerReceipt = record(metadata.providerReceipt);
+    const carouselPhotoIds = Array.isArray(providerReceipt.photoIds) ? providerReceipt.photoIds : [];
+    const photoId = text(metadata.externalPhotoId) ?? text(carouselPhotoIds[0]);
     if (photoId) {
       try {
         const providerStatus = await readFacebookPagePhoto({

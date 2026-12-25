@@ -286,14 +286,14 @@ describe("Auto Review affiliate comment follow-up job", () => {
     vi.useRealTimers();
   });
 
-  it("posts on the first visible Photo Post read without the Reel stability delay", async () => {
+  it("uses the first carousel photo when checking Photo Post readiness", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-06T04:05:00.000Z"));
     const row = createPublishedReelRow();
     row.post.metadata = {
       ...row.post.metadata,
       source: "marketplace_auto_review_photo_post",
-      externalPhotoId: "photo-42",
+      providerReceipt: { photoIds: ["photo-42", "photo-43"] },
       snapshot: { affiliateMode: "first_comment", targetPlatform: "facebook", affiliateUrl: "https://shop.example/item" },
       affiliateCommentCheckAttempt: 0,
     };
@@ -309,6 +309,7 @@ describe("Auto Review affiliate comment follow-up job", () => {
 
     expect(result.status).toBe("published");
     expect(mocks.readFacebookPagePhoto).toHaveBeenCalledTimes(1);
+    expect(mocks.readFacebookPagePhoto).toHaveBeenCalledWith(expect.objectContaining({ photoId: "photo-42" }));
     expect(mocks.postAffiliateCommentOnPublishedAutoReview).toHaveBeenCalledWith(expect.objectContaining({ format: "photo_post" }));
     expect(mocks.createControlPlaneJob).not.toHaveBeenCalled();
     vi.useRealTimers();
