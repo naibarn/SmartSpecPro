@@ -1312,9 +1312,16 @@ function shotAnimationInstruction(
       text: phrases.find(part => part.length >= 4 && part.length <= 42) ?? speech,
     };
   });
-  const motion = direction || (plan?.status === "planned" && plan.kind !== "palette" ? plan.description : "") ||
-    (plan?.kind === "palette" && lines.length ? "แสดงแถบสีขนาดเล็กพร้อมข้อความตามจังหวะบทพูดด้านบน" : "") ||
-    "เลื่อนข้อความขึ้นเบา ๆ แล้วค่อย ๆ จางออก";
+  const styles = [
+    "เผยคำสำคัญทีละคำตามจังหวะเปิดเรื่อง",
+    "เลื่อนป้ายสั้นจากขอบภาพเมื่อเห็นจุดเด่น",
+    "เปิดข้อความสองฝั่งตามลำดับเพื่อเทียบรายละเอียด",
+    "สลับฟองข้อความตามผู้พูดแต่ละคน",
+    "ขีดเส้นใต้คำสำคัญแล้วค่อย ๆ ลดความเข้ม",
+  ];
+  const motion = direction || (plan?.kind === "palette" && lines.length
+    ? ["เผยแถบสีทีละช่องตามบทพูด", "เลื่อนชื่อสีเข้าข้างสินค้าเมื่อเห็นสีนั้น", "วางคู่สีเทียบกันแล้วเน้นสีที่กำลังพูดถึง"][(shot.shotId - 1) % 3]
+    : styles[(shot.shotId - 1) % styles.length]);
   if (!cues.length) {
     return animationInstruction(motion, plan?.label || scene.slice(0, 42));
   }

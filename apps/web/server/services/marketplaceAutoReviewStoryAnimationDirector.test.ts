@@ -1,8 +1,11 @@
+import sharp from "sharp";
+import { storageReadBuffer } from "../storage";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 import { callLLMStructured, LLMStructuredOutputError } from "./callLLMStructured";
 import { generateMarketplaceStoryAnimationOptions, suggestMarketplaceAnimationInstruction } from "./marketplaceAutoReviewStoryAnimationDirector";
 
+vi.mock("../storage", () => ({ storageReadBuffer: vi.fn() }));
 vi.mock("./marketplaceAutoReviewService", () => ({
   getMarketplaceAutoReviewRun: async () => ({
     metadataJson: { stagedSequentialStoryboard: { shots: [{
@@ -11,7 +14,14 @@ vi.mock("./marketplaceAutoReviewService", () => ({
       approvedShotAction: "หมุนตัว",
       storySummary: "ลองเสื้อ",
       dialogue: "Nida: สีดำ",
-    }, { shotId: 3 }] } },
+    }, { shotId: 3 }, {
+      shotId: 4,
+      imageArtifactUrl: "/api/storage/files/marketplace-auto-review/tenant/test/media/image/staged-shot-4-abc",
+      storySummary: "เดินผ่านกระจก",
+    }, {
+      shotId: 5,
+      imageArtifactUrl: "/api/storage/files/marketplace-auto-review/other/test/media/image/staged-shot-5-abc",
+    }] } },
   }),
 }));
 vi.mock("./callLLMStructured", async importOriginal => ({
@@ -67,4 +77,34 @@ it("directs the selected shot with its image and saved storyboard fields", async
   });
   await expect(suggestMarketplaceAnimationInstruction({ ...input, shotId: 3 }))
     .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+});
+
+it("passes private frame bytes and a distinct direction for the next shot", async () => {
+  const frame = await sharp({ create: {
+    width: 32, height: 48, channels: 3, background: "green",
+  } }).png().toBuffer();
+  vi.mocked(storageReadBuffer).mockResolvedValueOnce(frame);
+  const input = { ...request, publicUrl: "https://smartaihub.app" };
+  vi.mocked(callLLMStructured).mockClear();
+  const contexts = [];
+  for (const shotId of [2, 4]) {
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({ data: { instruction: "test" } } as any);
+    await suggestMarketplaceAnimationInstruction({ ...input, shotId });
+    const message = vi.mocked(callLLMStructured).mock.calls.at(-1)![0].userMessage as any;
+    contexts.push(JSON.parse(message[0].text));
+    if (shotId === 4) {
+      expect(message[1].image_url.url).toMatch(/^data:image\/jpeg;base64,\/9j/);
+      expect(message[1].image_url.url).not.toContain("/api/storage/files/");
+    }
+  }
+  expect(contexts[1].otherShots).toContainEqual(expect.objectContaining({ shotId: 2, story: "ลองเสื้อ" }));
+  expect(contexts[1].suggestedApproach).not.toEqual(contexts[0].suggestedApproach);
+  expect(storageReadBuffer).toHaveBeenCalledWith("marketplace-auto-review/tenant/test/media/image/staged-shot-4-abc");
+  await expect(suggestMarketplaceAnimationInstruction({ ...input, shotId: 5 }))
+    .rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(storageReadBuffer).toHaveBeenCalledTimes(1);
+  vi.mocked(storageReadBuffer).mockResolvedValueOnce(null);
+  await expect(suggestMarketplaceAnimationInstruction({ ...input, shotId: 4 }))
+    .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  expect(callLLMStructured).toHaveBeenCalledTimes(2);
 });
