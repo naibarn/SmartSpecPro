@@ -2202,7 +2202,6 @@ export function StagedCheckpointReviewPanel(props: {
   useEffect(() => {
     setDrafts({});
     setStoryAnimationDrafts({});
-    setStoryAnimationPreviewKeys({});
     setRedraftNotes("");
     setFinalOrderDraft("");
     setIncludeAudioDraft(null);
