@@ -1,3 +1,4 @@
+import { Selector } from "@astryxdesign/core/Selector";
 import { HookQuality } from "@/components/marketplace/HookQuality";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -1270,14 +1271,28 @@ function StagedShotVideoPreview({
   );
 }
 
-const STORY_ANIMATION_PROMPT_EXAMPLES = [
-  "Turn this shot's dialogue into an iMessage overlay. Reveal messages in order, show typing dots before replies and a read receipt. Preserve the dialogue exactly.",
-  "Animate this shot as a WhatsApp conversation, one bubble at a time, with a gentle pop on each send. Keep the supplied wording unchanged.",
-  "ทำการ์ด 3 ใบค่อย ๆ ปรากฏ เพื่อเน้นคุณสมบัติสินค้าที่มีอยู่ในบทพูดช็อตนี้เท่านั้น",
-  "ทำแอนิเมชัน 3 ขั้นตอนตามลำดับจากบทพูด ใช้ข้อความสั้น อ่านง่าย และไม่เพิ่มข้อมูลใหม่",
-  "เปรียบเทียบก่อนและหลังแบบเรียบง่าย โดยใช้เฉพาะข้อมูลที่มีในช็อตนี้",
-  "เน้นคำสำคัญจากบทพูดให้ปรากฏทีละคำ พร้อมการเคลื่อนไหวที่นุ่มนวลและไม่บังคนหรือสินค้า",
-];
+const animationStyles = {
+  "แชต iMessage": "แสดงบทสนทนาแบบ iMessage ทีละข้อความ มีจุดกำลังพิมพ์และสถานะอ่านแล้ว",
+  "แชต WhatsApp": "แสดงบทสนทนาแบบ WhatsApp ทีละข้อความพร้อมเด้งเบา ๆ",
+  "การ์ดจุดเด่น": "เลื่อนการ์ดจุดเด่นเข้ามาทีละใบ",
+  "ขั้นตอน": "เผยขั้นตอนตามลำดับ เน้นขั้นตอนปัจจุบัน",
+  "ก่อนและหลัง": "เลื่อนเปิดข้อมูลเปรียบเทียบก่อนและหลัง",
+  "คำสำคัญ": "เน้นคำสำคัญทีละคำตามจังหวะเสียงพูด",
+  "คำรีวิว": "เฟดประโยครีวิวพร้อมเน้นวลีสำคัญ",
+  "การ์ดปิดท้าย": "เผยข้อความปิดท้ายแบบเรียบหรู",
+  "แผนผัง": "ลากเส้นเชื่อมประเด็นตามลำดับ",
+  "กราฟ": "แสดงกราฟจากตัวเลขในบทพูดเท่านั้น",
+  "ประกายแสง": "ให้ประกายแสงลอยรอบข้อความ",
+  "วงแสง": "ให้วงแสงเต้นเบา ๆ เน้นข้อความ",
+};
+
+function animationInstruction(direction: string, text: string) {
+  return [
+    direction,
+    text && `แสดงข้อความนี้ตามตัวอักษร: ${JSON.stringify(text)}`,
+    "ใช้เฉพาะข้อมูลในช็อตนี้ ไม่บังใบหน้าหรือสินค้า",
+  ].filter(Boolean).join("\n");
+}
 
 export function StagedCheckpointReviewPanel(props: {
   runId: string;
@@ -1418,6 +1433,7 @@ export function StagedCheckpointReviewPanel(props: {
     { enabled: Boolean(props.productId), staleTime: 30_000 },
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [showGuide, setShowGuide] = useState(false);
   const [storyAnimationDrafts, setStoryAnimationDrafts] = useState<
     Record<number, Omit<MarketplaceStoryAnimationSettingData, "shotId">>
   >({});
@@ -2371,22 +2387,28 @@ export function StagedCheckpointReviewPanel(props: {
   const finalCheckpoint = runCheckpoint("final_assembly");
   const finalRenderSettings = props.state?.finalRender?.settings ?? null;
   const productVideoOverlays = finalRenderSettings?.productVideoOverlays ?? [];
-  const storyAnimationValue = (shot: StagedReviewState["shots"][number]) => {
-    const automatic: Omit<MarketplaceStoryAnimationSettingData, "shotId"> = {
-      enabled: shot.storyAnimationPlan?.status === "planned",
-      text: shot.storyAnimationPlan?.label ?? "",
-      instruction: "",
+  const initialAnimation = (shot: StagedReviewState["shots"][number]) => {
+    const plan = shot.storyAnimationPlan;
+    const enabled = shot.storyAnimation?.enabled ?? (plan?.status === "planned");
+    const text = shot.storyAnimation?.text ?? plan?.label ?? "";
+    return {
+      ...shot.storyAnimation,
+      enabled,
+      text,
+      instruction: shot.storyAnimation?.instruction?.trim() ||
+        (enabled && plan ? animationInstruction(
+          plan.status === "planned" ? plan.description : animationStyles["คำสำคัญ"],
+          text
+        ) : ""),
     };
-    return storyAnimationDrafts[shot.shotId] ?? shot.storyAnimation ?? automatic;
   };
+  const storyAnimationValue = (shot: StagedReviewState["shots"][number]) =>
+    storyAnimationDrafts[shot.shotId] ?? initialAnimation(shot);
+
   const storyAnimationChanged = (shot: StagedReviewState["shots"][number]) => {
     const draft = storyAnimationDrafts[shot.shotId];
     if (!draft) return false;
-    const saved: Omit<MarketplaceStoryAnimationSettingData, "shotId"> = shot.storyAnimation ?? {
-      enabled: shot.storyAnimationPlan?.status === "planned",
-      text: shot.storyAnimationPlan?.label ?? "",
-      instruction: "",
-    };
+    const saved = initialAnimation(shot);
     return draft.enabled !== saved.enabled ||
       draft.text.trim() !== saved.text ||
       (draft.instruction ?? "") !== (saved.instruction ?? "") ||
@@ -2394,6 +2416,17 @@ export function StagedCheckpointReviewPanel(props: {
       JSON.stringify(draft.templateParams ?? null) !== JSON.stringify(saved.templateParams ?? null) ||
       JSON.stringify(draft.motion ?? null) !== JSON.stringify(saved.motion ?? null) ||
       draft.skillSlug !== saved.skillSlug;
+  };
+  const updateAnimationInstruction = (shot: StagedReviewState["shots"][number], instruction: string) => {
+    setStoryAnimationDrafts(values => ({
+      ...values,
+      [shot.shotId]: { enabled: true, text: storyAnimationValue(shot).text, instruction },
+    }));
+    setStoryAnimationOptions(values => {
+      const next = { ...values };
+      delete next[shot.shotId];
+      return next;
+    });
   };
   const saveStoryAnimation = (shotId: number) => {
     if (!props.onSaveRenderSettings) return;
@@ -6198,6 +6231,7 @@ export function StagedCheckpointReviewPanel(props: {
                             as="section"
                             gap={2}
                             padding={3}
+                            style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }}
                             aria-label={`แผนแอนิเมชันช่วยเล่าเรื่องช็อตที่ ${shot.shotId}`}
                           >
                             <Text type="supporting" color="primary">
@@ -6208,20 +6242,7 @@ export function StagedCheckpointReviewPanel(props: {
                             <Text type="supporting" color="secondary">
                               ปรับแยกแต่ละช็อตได้ การบันทึกไม่สร้างวิดีโอ; ค่าจะใช้เมื่อผู้ใช้สั่งรวมวิดีโอเอง
                             </Text>
-                            <Card variant="muted">
-                              <VStack gap={1}>
-                                <Heading level={4}>คู่มือสร้าง Animation ของช็อตนี้</Heading>
-                                <Text type="supporting" color="secondary">
-                                  1. เลือกคำสั่งแนะนำด้านล่างหรือเขียนคำสั่งเอง เช่น รูปแบบแชต จุดเด่นสินค้า ขั้นตอน หรือก่อน–หลัง
-                                </Text>
-                                <Text type="supporting" color="secondary">
-                                  2. กดสร้างตัวเลือกเพื่อให้ Skill เสนอรูปแบบ 2 แบบ แล้วดู Preview เฉพาะเลเยอร์ Animation
-                                </Text>
-                                <Text type="supporting" color="secondary">
-                                  3. เลือกแบบที่ต้องการแล้วบันทึก ระบบจะเก็บไว้กับช็อตนี้และใช้เมื่อคุณสั่งรวมวิดีโอเอง
-                                </Text>
-                              </VStack>
-                            </Card>
+                            <Button label="วิธีใช้ Animation" size="sm" variant="secondary" onClick={() => setShowGuide(true)} />
                             <CheckboxInput
                               label="เพิ่มแอนิเมชันช่วยเล่าเรื่องในช็อตนี้"
                               description="เอาเครื่องหมายออกเพื่อไม่ใส่เลเยอร์นี้ในช็อต"
@@ -6233,116 +6254,80 @@ export function StagedCheckpointReviewPanel(props: {
                                   [shot.shotId]: {
                                     ...storyAnimationValue(shot),
                                     enabled,
+                                    instruction: storyAnimationValue(shot).instruction ||
+                                      animationInstruction(animationStyles["คำสำคัญ"], storyAnimationValue(shot).text),
                                   },
                                 }))
                               }
                             />
-                            <TextArea
-                              label="คำสั่งและข้อความที่ต้องการให้ Animation แสดง"
-                              description="แก้ข้อความหรือจังหวะตามต้องการ แล้วกดสร้างตัวเลือกเพื่อดูเฉพาะเลเยอร์นี้ก่อนบันทึก"
-                              value={storyAnimationValue(shot).instruction ?? ""}
-                              placeholder="เช่น แสดงบทสนทนาเป็น WhatsApp ทีละข้อความ มีจุดกำลังพิมพ์และสถานะอ่านแล้ว"
-                              rows={3}
-                              maxLength={1200}
-                              width="100%"
-                              isDisabled={renderSettingsLocked}
-                              onChange={instruction => {
-                                const current = storyAnimationValue(shot);
-                                setStoryAnimationDrafts(values => ({
-                                  ...values,
-                                  [shot.shotId]: {
-                                    ...current,
-                                    instruction,
-                                    enabled: instruction.trim() ? current.enabled : false,
-                                  templateId: undefined,
-                                  templateParams: undefined,
-                                  motion: undefined,
-                                  skillSlug: undefined,
-                                  },
-                                }));
-                                setStoryAnimationOptions(values => {
-                                  const next = { ...values };
-                                  delete next[shot.shotId];
-                                  return next;
-                                });
-                              }}
-                            />
-                            <Text type="label" color="primary">
-                              คำสั่งแนะนำที่ใช้ได้บ่อย · กดเพื่อแก้ไขต่อ
-                            </Text>
-                            <HStack gap={1} wrap="wrap">
-                              {STORY_ANIMATION_PROMPT_EXAMPLES.map(example => (
-                                <Button
-                                  key={example}
-                                  label={example}
-                                  variant="secondary"
-                                  size="sm"
-                                  isDisabled={renderSettingsLocked}
-                                  onClick={() => {
-                                    setStoryAnimationDrafts(values => ({
-                                      ...values,
-                                      [shot.shotId]: {
-                                        ...storyAnimationValue(shot),
-                                        enabled: true,
-                                        instruction: example,
-                                        templateId: undefined,
-                                        templateParams: undefined,
-                                        motion: undefined,
-                                      },
-                                    }));
-                                    setStoryAnimationOptions(values => {
-                                      const next = { ...values };
-                                      delete next[shot.shotId];
-                                      return next;
-                                    });
+                            {storyAnimationValue(shot).enabled ? (
+                              <VStack gap={2}>
+                                <Selector
+                                  label="รูปแบบ Animation"
+                                  placeholder="เลือกเพื่อเติมคำสั่ง"
+                                  options={Object.keys(animationStyles)}
+                                  isDisabled={renderSettingsLocked || storyAnimationGeneratingShotId !== null}
+                                  onChange={style => {
+                                    const direction = animationStyles[style as keyof typeof animationStyles];
+                                    if (direction) updateAnimationInstruction(shot, animationInstruction(direction, storyAnimationValue(shot).text));
                                   }}
                                 />
-                              ))}
-                            </HStack>
-                            <Button
-                              label="สร้างตัวเลือก Animation และ Preview"
-                              variant="primary"
-                              size="sm"
-                              isLoading={storyAnimationGeneratingShotId === shot.shotId}
-                              isDisabled={
-                                renderSettingsLocked ||
-                                !props.onGenerateStoryAnimationOptions ||
-                                !(storyAnimationValue(shot).instruction ?? "").trim() ||
-                                storyAnimationGeneratingShotId !== null
-                              }
-                              onClick={() => void generateStoryAnimationOptions(shot.shotId)}
-                            />
-                            <Text type="supporting" color="secondary">
-                              เรียก Skill เพื่อสร้าง animation spec และ preview ซึ่งอาจใช้เครดิต AI; ไม่ได้สร้างหรือส่งงานวิดีโอ
-                            </Text>
-                            {storyAnimationOptions[shot.shotId]?.length ? (
-                              <VStack gap={2}>
-                                <Text type="label" color="primary">เลือกแบบที่ต้องการ</Text>
-                                {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
-                                  const selected = storyAnimationValue(shot).templateId === option.templateId &&
-                                    JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
-                                  return (
-                                    <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
-                                      <VStack gap={2}>
-                                        <Text type="label" color="primary">{option.label}</Text>
-                                        {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
-                                        <RemotionProjectPreview
-                                          config={option.previewConfig}
-                                          controls={false}
-                                          loop
-                                          autoPlay
-                                          className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
-                                        />
-                                        <Button
-                                          label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
-                                          variant={selected ? "primary" : "secondary"}
-                                          size="sm"
-                                          onClick={() => selectStoryAnimationOption(shot.shotId, option)}
-                                        />
-                                      </VStack>
-                                    </Card>
-                                  );
-                                })}
+                                <TextArea
+                                  label="คำสั่งและข้อความที่ต้องการให้ Animation แสดง"
+                                  description="แก้ข้อความในเครื่องหมายคำพูด เช่น แสดง “ด้ามไม้” แล้วค่อย ๆ จางออก"
+                                  value={storyAnimationValue(shot).instruction ?? ""}
+                                  rows={3}
+                                  maxLength={1200}
+                                  width="100%"
+                                  isDisabled={renderSettingsLocked || storyAnimationGeneratingShotId !== null}
+                                  onChange={instruction => updateAnimationInstruction(shot, instruction)}
+                                />
+                                <Button
+                                  label="สร้างตัวเลือก Animation และ Preview"
+                                  variant="primary"
+                                  size="sm"
+                                  isLoading={storyAnimationGeneratingShotId === shot.shotId}
+                                  isDisabled={
+                                    renderSettingsLocked ||
+                                    !props.onGenerateStoryAnimationOptions ||
+                                    !(storyAnimationValue(shot).instruction ?? "").trim() ||
+                                    storyAnimationGeneratingShotId !== null
+                                  }
+                                  onClick={() => void generateStoryAnimationOptions(shot.shotId)}
+                                />
+                                <Text type="supporting" color="secondary">
+                                  เรียก Skill เพื่อสร้าง animation spec และ preview ซึ่งอาจใช้เครดิต AI; ไม่ได้สร้างหรือส่งงานวิดีโอ
+                                </Text>
+                                {storyAnimationOptions[shot.shotId]?.length ? (
+                                  <VStack gap={2}>
+                                    <Text type="label" color="primary">เลือกแบบที่ต้องการ</Text>
+                                    {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
+                                      const selected = storyAnimationValue(shot).templateId === option.templateId &&
+                                        JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
+                                      return (
+                                        <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
+                                          <VStack gap={2}>
+                                            <Text type="label" color="primary">{option.label}</Text>
+                                            {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
+                                            <RemotionProjectPreview
+                                              config={option.previewConfig}
+                                              controls={false}
+                                              loop
+                                              autoPlay
+                                              className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
+                                            />
+                                            <Button
+                                              label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
+                                              variant={selected ? "primary" : "secondary"}
+                                              size="sm"
+                                              onClick={() => selectStoryAnimationOption(shot.shotId, option)}
+                                            />
+                                          </VStack>
+                                        </Card>
+                                      );
+                                    })}
+                                  </VStack>
+                                ) : null}
                               </VStack>
                             ) : null}
                             {storyAnimationChanged(shot) ? (
@@ -7448,6 +7433,17 @@ export function StagedCheckpointReviewPanel(props: {
         </div>
       )}
 
+      <Dialog open={showGuide} onOpenChange={setShowGuide}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>คู่มือสร้าง Animation ของช็อตนี้</DialogTitle>
+            <DialogDescription>
+              เลือกรูปแบบหรือแก้คำสั่งจากแผนของช็อต ใส่ข้อความที่จะให้แสดงในเครื่องหมายคำพูด
+              แล้วกดสร้างตัวเลือกเพื่อดู Preview ทั้งสองแบบ ตรวจข้อความ เลือกแบบ และบันทึกก่อนรวมวิดีโอ
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={Boolean(generationConfirmation)}
         onOpenChange={open => {
