@@ -6261,7 +6261,7 @@ export function StagedCheckpointReviewPanel(props: {
                               onClick={() => void generateStoryAnimationOptions(shot.shotId)}
                             />
                             <Text type="supporting" color="secondary">
-                              สร้างเฉพาะ animation spec และ preview ในหน้าเว็บ ไม่ได้สร้างหรือส่งงานวิดีโอ
+                              เรียก Skill เพื่อสร้าง animation spec และ preview ซึ่งอาจใช้เครดิต AI; ไม่ได้สร้างหรือส่งงานวิดีโอ
                             </Text>
                             {storyAnimationOptions[shot.shotId]?.length ? (
                               <VStack gap={2}>
