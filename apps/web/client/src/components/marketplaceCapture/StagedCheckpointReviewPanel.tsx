@@ -281,6 +281,11 @@ export type StagedReviewState = {
     shotId?: number | null;
     sourceLabel?: string;
     generatedAt?: string;
+    postImageAdCopyByVariant?: Partial<Record<
+      "caption_source" | "character_reference" | "product_reference" |
+      "carousel_1" | "carousel_2" | "carousel_3" | "carousel_4" | "carousel_5" | "carousel_6",
+      { headline: string; supporting: string; points: string[]; cta: string }
+    >>;
     postImages?: StagedSocialImageSet | null;
     videoOverlays?: StagedSocialImageSet | null;
     photoCaptions?: {

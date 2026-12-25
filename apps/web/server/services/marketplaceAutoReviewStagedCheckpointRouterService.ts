@@ -814,6 +814,21 @@ function stagedSocialCaptionProjection(
         : null,
     sourceLabel: stagedTextOrEmpty(caption.sourceLabel).slice(0, 240),
     generatedAt: stagedTextOrEmpty(caption.generatedAt).slice(0, 64),
+    postImageAdCopyByVariant: Object.fromEntries(
+      STAGED_SOCIAL_IMAGE_VARIANTS.flatMap(variant => {
+        const adCopy = record(record(caption.postImageAdCopyByVariant)[variant]);
+        return stagedTextOrEmpty(adCopy.headline)
+          ? [[variant, {
+              headline: stagedTextOrEmpty(adCopy.headline).slice(0, 160),
+              supporting: stagedTextOrEmpty(adCopy.supporting).slice(0, 500),
+              points: Array.isArray(adCopy.points)
+                ? adCopy.points.filter((point: unknown): point is string => typeof point === "string").slice(0, 3).map((point: string) => point.slice(0, 180))
+                : [],
+              cta: stagedTextOrEmpty(adCopy.cta).slice(0, 120),
+            }]]
+          : [];
+      })
+    ),
     postImages: stagedSocialPostImagesProjection(caption.postImages, scope),
     videoOverlays: stagedSocialPostImagesProjection(caption.videoOverlays, scope),
     photoCaptions: stagedSocialPhotoCaptionsProjection(caption.photoCaptions),
@@ -1013,6 +1028,7 @@ function stagedSocialPostImagesProjection(
           (!rawLastRepairErrorCode && entry.lastRepairStatus === "failed"
             ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
             : null);
+        const projectedAdCopy = record(entry.adCopy ?? entry.adCopyOverride);
         return [
           variant,
           {
@@ -1024,17 +1040,13 @@ function stagedSocialPostImagesProjection(
             transparentTopFraction:
               Number(entry.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
-            ...(record(entry.adCopy).headline
+            ...(projectedAdCopy.headline
               ? {
                   adCopy: {
-                    headline: stagedTextOrEmpty(
-                      record(entry.adCopy).headline
-                    ).slice(0, 160),
-                    supporting: stagedTextOrEmpty(
-                      record(entry.adCopy).supporting
-                    ).slice(0, 240),
-                    points: Array.isArray(record(entry.adCopy).points)
-                      ? record(entry.adCopy).points
+                    headline: stagedTextOrEmpty(projectedAdCopy.headline).slice(0, 160),
+                    supporting: stagedTextOrEmpty(projectedAdCopy.supporting).slice(0, 240),
+                    points: Array.isArray(projectedAdCopy.points)
+                      ? projectedAdCopy.points
                           .filter(
                             (point: unknown): point is string =>
                               typeof point === "string"
@@ -1042,7 +1054,7 @@ function stagedSocialPostImagesProjection(
                           .slice(0, 3)
                           .map((point: string) => point.slice(0, 180))
                       : [],
-                    cta: stagedTextOrEmpty(record(entry.adCopy).cta).slice(
+                    cta: stagedTextOrEmpty(projectedAdCopy.cta).slice(
                       0,
                       120
                     ),
@@ -3465,6 +3477,47 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
       return [variant, fallbackCopy];
     })
   );
+  await db.transaction(async tx => {
+    const [lockedRun] = await tx
+      .select()
+      .from(marketplaceAutoReviewRuns)
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, input.runId),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          tenantAccessClause(input.auth)
+        )
+      )
+      .for("update")
+      .limit(1);
+    if (!lockedRun) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Auto review run not found" });
+    }
+    const currentMetadata = parseStagedMetadata(lockedRun);
+    if (stagedMetadataStateDigest(currentMetadata) !== input.expectedStateDigest) {
+      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
+    const raw = record(lockedRun.metadataJson);
+    const pipeline = record(raw.stagedPipeline);
+    const socialCaption = record(pipeline.socialCaption);
+    const savedCopies = record(socialCaption.postImageAdCopyByVariant);
+    await tx
+      .update(marketplaceAutoReviewRuns)
+      .set({
+        metadataJson: {
+          ...raw,
+          stagedPipeline: {
+            ...pipeline,
+            socialCaption: {
+              ...socialCaption,
+              postImageAdCopyByVariant: { ...savedCopies, ...adCopyByVariant },
+            },
+          },
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(marketplaceAutoReviewRuns.id, lockedRun.id));
+  });
   return {
     requestHash: context.requestHash,
     adCopyByVariant,

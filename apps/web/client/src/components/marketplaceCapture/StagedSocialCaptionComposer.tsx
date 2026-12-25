@@ -380,12 +380,13 @@ export function StagedSocialCaptionComposer(props: {
     );
   const preparePostImageAdCopyMutation =
     trpc.marketplaceCapture.prepareStagedAutoReviewSocialPostAdCopy.useMutation({
-      onSuccess: result => {
+      onSuccess: async result => {
         setActionError(null);
         setEditedAdCopy(current => ({
           ...current,
           ...result.adCopyByVariant,
         }));
+        await props.onRefresh();
       },
       onError: error => {
         const message = error.message;
@@ -562,7 +563,11 @@ export function StagedSocialCaptionComposer(props: {
   const adCopyForVariant = (
     variant: SocialImageVariant,
     image?: { adCopy?: SocialPostAdCopy | null } | null
-  ) => editedAdCopy[variant] ?? image?.adCopy ?? null;
+  ) =>
+    editedAdCopy[variant] ??
+    props.state?.socialCaption?.postImageAdCopyByVariant?.[variant] ??
+    image?.adCopy ??
+    null;
 
   const readyCaptionVariants = (postImageMode === "carousel" ? [] : activePostImageVariants).filter(variant => {
     const image = postImages?.variants[variant.key];
@@ -958,7 +963,10 @@ export function StagedSocialCaptionComposer(props: {
             {!postImages ? (
               <Grid columns={{ minWidth: 240, max: 3 }} gap={2}>
                 {activePostImageVariants.map(variant => {
-                  const adCopy = editedAdCopy[variant.key];
+                  const adCopy = adCopyForVariant(
+                    variant.key,
+                    postImages?.variants[variant.key]
+                  );
                   const updateAdCopy = (
                     update: (current: SocialPostAdCopy) => SocialPostAdCopy
                   ) => {
@@ -1028,7 +1036,7 @@ export function StagedSocialCaptionComposer(props: {
                       ) : null}
                       <Button
                         label={
-                          editedAdCopy[variant.key]
+                          adCopyForVariant(variant.key, postImages?.variants[variant.key])
                             ? `ยืนยันข้อความและสร้างภาพ · ${variant.label}`
                             : `เตรียมข้อความ · ${variant.label}`
                         }
@@ -1047,7 +1055,10 @@ export function StagedSocialCaptionComposer(props: {
                           preparePostImageAdCopyMutation.isPending
                         }
                         onClick={() => {
-                          const adCopy = editedAdCopy[variant.key];
+                          const adCopy = adCopyForVariant(
+                            variant.key,
+                            postImages?.variants[variant.key]
+                          );
                           if (adCopy) {
                             generateSocialPostImages({
                               variants: [variant.key],
