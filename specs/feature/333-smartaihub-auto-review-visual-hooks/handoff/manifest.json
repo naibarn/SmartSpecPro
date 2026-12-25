@@ -6,7 +6,7 @@
   },
   "authority": {
     "claims": [],
-    "confidence": "UNRESOLVED",
+    "confidence": "HIGH",
     "conflicts": [],
     "evidence": [
       {
@@ -16,24 +16,24 @@
       }
     ],
     "predecessors": [],
-    "status": "UNRESOLVED",
+    "status": "ACTIVE_CANONICAL",
     "successors": []
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": null,
+    "expected_canonical_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
     "expected_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263"
   },
   "continuation": {
-    "next_action": null,
+    "next_action": "Validate a permitted end-to-end run and a page-owned CSV against published receipts. Keep automatic ranking and experiments (E) outside A–D.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
     "resume_point": null,
     "waiting_predicate": null
   },
   "continuation_assessment": {
-    "confidence": "UNRESOLVED",
-    "decision": "RECONCILIATION_REQUIRED",
+    "confidence": "HIGH",
+    "decision": "VALIDATION_ONLY",
     "evidence": [
       {
         "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
@@ -41,8 +41,8 @@
         "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
       }
     ],
-    "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
-    "rationale": "Incomplete status, file age, and Spec number are insufficient to justify continuation.",
+    "next_action": "Validate a permitted end-to-end run and a page-owned CSV against published receipts. Keep automatic ranking and experiments (E) outside A–D.",
+    "rationale": "A–D integrated with scoped evidence. Live acceptance remains unverified. Phase E is a separate scope.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -60,7 +60,7 @@
     "status": "UNKNOWN"
   },
   "disposition": {
-    "confidence": "UNRESOLVED",
+    "confidence": "HIGH",
     "evidence": [
       {
         "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
@@ -68,10 +68,10 @@
         "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
       }
     ],
-    "rationale": "Current product/architecture relevance is not proven by deterministic repository evidence alone.",
-    "value": "DORMANT_UNRESOLVED"
+    "rationale": "Owner requested implementation of SPEC-333 A through D on 2026-12-25.",
+    "value": "ACTIVE_CANONICAL"
   },
-  "generation": 1,
+  "generation": 3,
   "identity": {
     "canonical_path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md",
     "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
@@ -88,26 +88,376 @@
     "title": "Auto Review Visual Hooks and Three-Second Retention"
   },
   "implementation": {
-    "checkpoint_shas": [],
+    "checkpoint_shas": [
+      "9aea6dc1543ec98eb3cff598804015bc3e9af5ad",
+      "edcd88c5bc38af748a4f743f8644532cc98d3737"
+    ],
     "mapping": [],
-    "source_paths": [],
-    "started": false,
-    "status": "UNKNOWN"
+    "source_paths": [
+      "apps/web/client/src/components/marketplace/HookQuality.test.tsx",
+      "apps/web/client/src/components/marketplace/HookQuality.tsx",
+      "apps/web/client/src/components/marketplaceCapture/MarketplaceDraftQualityQcPanel.tsx",
+      "apps/web/client/src/components/marketplaceCapture/StagedCheckpointReviewPanel.tsx",
+      "apps/web/client/src/components/marketplaceCapture/StagedStoryConceptPicker.tsx",
+      "apps/web/client/src/components/marketplaceCapture/__tests__/StagedCheckpointReviewSurface.test.tsx",
+      "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+      "apps/web/client/src/lib/marketplaceCaptureAutoReviewPreferences.test.ts",
+      "apps/web/client/src/lib/marketplaceCaptureAutoReviewPreferences.ts",
+      "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+      "apps/web/client/src/pages/SocialAnalytics.tsx",
+      "apps/web/server/routers/__tests__/users.marketplaceAutoReviewPreferences.test.ts",
+      "apps/web/server/routers/marketplaceCapture.ts",
+      "apps/web/server/routers/users.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+      "apps/web/server/services/__tests__/socialAnalyticsCsvImport.test.ts",
+      "apps/web/server/services/__tests__/socialAnalyticsService.test.ts",
+      "apps/web/server/services/marketplaceAutoReviewCreativeAttribution.ts",
+      "apps/web/server/services/marketplaceAutoReviewDraftQualityQc.ts",
+      "apps/web/server/services/marketplaceAutoReviewService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedPromptCompiler.ts",
+      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+      "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+      "apps/web/server/services/marketplaceAutoReviewVisualHooks.ts",
+      "apps/web/server/services/marketplaceAutoReviewWorkerJob.ts",
+      "apps/web/server/services/socialAnalyticsCsvImport.ts",
+      "apps/web/server/services/socialAnalyticsService.ts",
+      "apps/web/shared/marketplaceAutoReview/__tests__/hookQuality.test.ts",
+      "apps/web/shared/marketplaceAutoReview/contracts.ts",
+      "apps/web/shared/marketplaceAutoReview/draftQualityQc.ts",
+      "apps/web/shared/marketplaceAutoReview/hookQuality.ts",
+      "apps/web/shared/marketplaceAutoReview/visualHooks.ts"
+    ],
+    "started": true,
+    "status": "PARTIAL"
   },
   "integration": {
-    "canonical_ref": null,
-    "canonical_sha": null,
-    "integrated": false,
-    "integrated_at": null
+    "canonical_ref": "origin/main",
+    "canonical_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+    "integrated": true,
+    "integrated_at": "2026-12-25T07:03:04.657165Z"
   },
   "lifecycle": {
-    "current_state": "DISCOVERING",
-    "previous_state": null,
+    "current_state": "PARTIAL_INTEGRATED",
+    "previous_state": "DISCOVERING",
     "state_evidence": [],
-    "updated_at": "2026-12-25T06:35:37.327844Z"
+    "updated_at": "2026-12-25T07:03:04.657165Z"
+  },
+  "manual_decisions": {
+    "authority": {
+      "claims": [],
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        {
+          "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
+        }
+      ],
+      "predecessors": [],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "VALIDATION_ONLY",
+      "evidence": [
+        {
+          "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
+        }
+      ],
+      "next_action": "Validate a permitted end-to-end run and a page-owned CSV against published receipts. Keep automatic ranking and experiments (E) outside A–D.",
+      "rationale": "A–D integrated with scoped evidence. Live acceptance remains unverified. Phase E is a separate scope.",
+      "residual_requirements": []
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        {
+          "digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md"
+        }
+      ],
+      "rationale": "Owner requested implementation of SPEC-333 A through D on 2026-12-25.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "PARTIAL_INTEGRATED",
+      "previous_state": "DISCOVERING",
+      "state_evidence": [],
+      "updated_at": "2026-12-25T07:03:04.657165Z"
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+      "value": "HIGH"
+    },
+    "requirements": {
+      "REQ-2CF82E98988B": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L157"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L157",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Exercise a persisted worker retry and inspect the approved revision.",
+        "requirement_digest": "141cf77ac20dcd8c538a7b8fcb8057460338f86d8467671200432099ead52e9e",
+        "requirement_id": "REQ-2CF82E98988B",
+        "requirement_text": "4. การแก้ เลือก อนุมัติ retry และ resume คง revision ที่ถูกต้อง ภาพนิ่งแสดงจุดเริ่มต้น วิดีโอเคลื่อนต่อจากภาพ และไม่มีคำสั่งกำกับหลุดลงบทพูด",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/__tests__/StagedCheckpointReviewSurface.test.tsx",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-91F5052D9528": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L155"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L155",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewVisualHooks.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Review creative diversity in generated examples.",
+        "requirement_digest": "30c029c424f3a104be0e3b94916d3bd8fd735b96e25ef64486384d4a2a8b06ce",
+        "requirement_id": "REQ-91F5052D9528",
+        "requirement_text": "2. ชุดทดสอบครอบคลุมทั้ง 15 เทคนิคและ custom เมื่อขอสามหรือห้าไอเดียที่มีทางเลือกเพียงพอ ได้จำนวนตามโหมดและกลไกแตกต่างกัน รวมถึงกรณีประวัติซ้ำและตัวเลือกจำกัด",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-A4D35C782052": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L159"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L159",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/shared/marketplaceAutoReview/draftQualityQc.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Confirm evidence completeness on an authorized real QC response.",
+        "requirement_digest": "c011692b33924a6b2e0cd831e0bad21c3717320305770726ceac51df0f3969f7",
+        "requirement_id": "REQ-A4D35C782052",
+        "requirement_text": "6. QC ทดสอบคะแนน 0, 59, 60, 79, 80, 100 และข้อมูลขาด แสดงคำแนะนำโดยไม่บล็อกงานสร้างสรรค์ ไม่ข้าม compliance และไม่เพิ่มคำขอเสียเงิน",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/shared/marketplaceAutoReview/__tests__/hookQuality.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-B2CF5F7BF491": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L158"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L158",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewVisualHooks.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Verify reference fidelity and cast constraints in rendered media.",
+        "requirement_digest": "a0edf2ca3c66327ae1fa0add1d28de027a92e0792e44a25d97e7f76ec245fa0d",
+        "requirement_id": "REQ-B2CF5F7BF491",
+        "requirement_text": "5. ทุกโหมดในตารางผ่านกรณีทดสอบข้อจำกัด รวมถึงไม่มีสินค้า ไม่มีคน ไม่มีเสียง ปิด Hybrid และโหมดที่ต้องรักษาหลักฐาน ห้ามสื่อสรรพคุณเกินจริงหรือแสดงการเสี่ยงจริง",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-CC342517464B": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L161"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L161",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/socialAnalyticsService.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Validate signed-in page isolation and receipt-bound import on a configured database.",
+        "requirement_digest": "d53d9c8e811d9c85cf9ab96e79cabaaf14e4846cf88e21eed67ba5597fafc16e",
+        "requirement_id": "REQ-CC342517464B",
+        "requirement_text": "8. โพสต์ที่มี 240 จาก 400 starts แสดง 60% รวมกับ 60 จาก 100 ได้ 60% ทดสอบตัวหารศูนย์ ข้อมูลซ้ำ สิทธิ์ไม่พอ นิยามต่างกัน และการแยก tenant กับเพจ",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/services/__tests__/socialAnalyticsCsvImport.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-DC9B2B1E4BCF": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L154"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L154",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Confirm persisted defaults in signed-in setup.",
+        "requirement_digest": "a5eb4915ccaa577920056f8a3fb59be27aafa0f116bf876bb76499d7fe78d546",
+        "requirement_id": "REQ-DC9B2B1E4BCF",
+        "requirement_text": "1. UI เลือกได้ครบห้าระดับ บันทึกและโหลดกลับได้ มีค่า Auto สำหรับงานใหม่ และไม่เปลี่ยนงานเก่าหรือสร้างค่าใช้จ่ายเมื่อสลับค่า",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/routers/__tests__/users.marketplaceAutoReviewPreferences.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-E3D08BC3DCF9": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L160"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L160",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/client/src/components/marketplace/HookQuality.tsx",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Inspect real media for product obstruction and timing.",
+        "requirement_digest": "4f4b0bea114cd8cb0878e0eb9a79ab69a2a33d8631b2943bf877aac30353085d",
+        "requirement_id": "REQ-E3D08BC3DCF9",
+        "requirement_text": "7. ใช้คลิป fixture ตรวจภาพเปิดปกติ จอดำ ภาพถูกบัง และคลิปสั้น ระบุสิ่งที่ตรวจไม่ได้และไม่สร้างงานเรนเดอร์ซ้ำ",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/client/src/components/marketplace/HookQuality.test.tsx",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      },
+      "REQ-E5B61347A37F": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L156"
+        ],
+        "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L156",
+        "blocker": null,
+        "current_relevance": "UNASSESSED",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+        "final_state": "VALIDATION_PENDING",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Watch with audio muted and confirm the clue timing for each example.",
+        "requirement_digest": "da83ed1cc83edb1cb40eb7173fca1c7643661605fda498b5aea7cd2eac9d72e2",
+        "requirement_id": "REQ-E5B61347A37F",
+        "requirement_text": "3. ตัวอย่างหม้อ กระทะ น้ำหอมมีภาพเปิด คำถาม เบาะแสและจุดเฉลยเชื่อมกัน ตรวจแบบปิดเสียงได้ ระยะช็อต 1.5, 3 และ 6 วินาทีไม่เพิ่มจำนวนช็อตหรือเวลารวม",
+        "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+            "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+          }
+        ],
+        "verification_method": "Scoped Vitest and targeted acceptance checks"
+      }
+    }
   },
   "reconciliation": {
-    "confidence": "LOW",
+    "confidence": "HIGH",
     "inferred_fields": [
       "authority.status",
       "disposition.value",
@@ -173,7 +523,7 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 0,
+    "applicable": 8,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
@@ -182,14 +532,28 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-25T06:35:37.327844Z",
+  "updated_at": "2026-12-25T07:03:04.666831Z",
   "verification": {
-    "baseline_issues": [],
-    "evidence": [],
-    "freshness": "UNKNOWN",
-    "required_profiles": [],
-    "sha": null,
-    "status": "UNKNOWN",
+    "baseline_issues": [
+      "Six StagedPromptCompiler fixture tests call missing buildStagedStoryArcPlan on both e866be5c1 and the indexed A–D checkpoint. Independent working changes to that test preserved. Two non-indexed draft QC revision tests fail with local edits but pass on integrated source."
+    ],
+    "evidence": [
+      {
+        "observed_at": "2026-12-25T07:03:04.657165Z",
+        "outcome": "101 + 2 passed. Standalone Chromium 390px picker and muted inspection checked edited frame, black/white WebM and unavailable seeking. No paid generations, publishing or deployment.",
+        "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+        "profile": "quick",
+        "resource": "MemAvailable 24096 MiB during run; no OOM, SIGKILL or exit 137.",
+        "scope": "apps/web pnpm exec vitest run --maxWorkers=1 (12 scoped files and StagedCheckpointReviewSurface concept confirmation navigation). Vite loaded indexed versions of files with unrelated working changes.",
+        "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+      }
+    ],
+    "freshness": "FRESH",
+    "required_profiles": [
+      "quick"
+    ],
+    "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+    "status": "PARTIAL",
     "task_regressions": []
   }
 }

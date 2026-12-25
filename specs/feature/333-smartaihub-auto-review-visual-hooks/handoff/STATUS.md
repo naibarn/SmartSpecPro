@@ -1,12 +1,12 @@
 <!-- GENERATED FROM manifest.json AND requirement-ledger.json; DO NOT EDIT -->
 # 333 — Auto Review Visual Hooks and Three-Second Retention
 
-- Disposition: `DORMANT_UNRESOLVED` (UNRESOLVED)
-- Lifecycle: `DISCOVERING`
-- Continuation: `RECONCILIATION_REQUIRED` (UNRESOLVED)
+- Disposition: `ACTIVE_CANONICAL` (HIGH)
+- Lifecycle: `PARTIAL_INTEGRATED`
+- Continuation: `VALIDATION_ONLY` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Review consolidated ambiguity evidence and assess current relevance.
-- Manifest generation: 1
+- Next action: Validate a permitted end-to-end run and a page-owned CSV against published receipts. Keep automatic ranking and experiments (E) outside A–D.
+- Manifest generation: 3
 
 ## Source-declared status and relationship claims
 

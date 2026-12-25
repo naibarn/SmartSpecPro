@@ -1,182 +1,262 @@
 {
-  "generation": 1,
+  "generation": 2,
   "reconciliation_version": 3,
   "requirements": [
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L154"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L154",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Confirm persisted defaults in signed-in setup.",
       "requirement_digest": "a5eb4915ccaa577920056f8a3fb59be27aafa0f116bf876bb76499d7fe78d546",
       "requirement_id": "REQ-DC9B2B1E4BCF",
       "requirement_text": "1. UI เลือกได้ครบห้าระดับ บันทึกและโหลดกลับได้ มีค่า Auto สำหรับงานใหม่ และไม่เปลี่ยนงานเก่าหรือสร้างค่าใช้จ่ายเมื่อสลับค่า",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/server/routers/__tests__/users.marketplaceAutoReviewPreferences.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L155"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L155",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualHooks.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Review creative diversity in generated examples.",
       "requirement_digest": "30c029c424f3a104be0e3b94916d3bd8fd735b96e25ef64486384d4a2a8b06ce",
       "requirement_id": "REQ-91F5052D9528",
       "requirement_text": "2. ชุดทดสอบครอบคลุมทั้ง 15 เทคนิคและ custom เมื่อขอสามหรือห้าไอเดียที่มีทางเลือกเพียงพอ ได้จำนวนตามโหมดและกลไกแตกต่างกัน รวมถึงกรณีประวัติซ้ำและตัวเลือกจำกัด",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L156"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L156",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Watch with audio muted and confirm the clue timing for each example.",
       "requirement_digest": "da83ed1cc83edb1cb40eb7173fca1c7643661605fda498b5aea7cd2eac9d72e2",
       "requirement_id": "REQ-E5B61347A37F",
       "requirement_text": "3. ตัวอย่างหม้อ กระทะ น้ำหอมมีภาพเปิด คำถาม เบาะแสและจุดเฉลยเชื่อมกัน ตรวจแบบปิดเสียงได้ ระยะช็อต 1.5, 3 และ 6 วินาทีไม่เพิ่มจำนวนช็อตหรือเวลารวม",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L157"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L157",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Exercise a persisted worker retry and inspect the approved revision.",
       "requirement_digest": "141cf77ac20dcd8c538a7b8fcb8057460338f86d8467671200432099ead52e9e",
       "requirement_id": "REQ-2CF82E98988B",
       "requirement_text": "4. การแก้ เลือก อนุมัติ retry และ resume คง revision ที่ถูกต้อง ภาพนิ่งแสดงจุดเริ่มต้น วิดีโอเคลื่อนต่อจากภาพ และไม่มีคำสั่งกำกับหลุดลงบทพูด",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/client/src/components/marketplaceCapture/__tests__/StagedCheckpointReviewSurface.test.tsx",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L158"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L158",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/server/services/marketplaceAutoReviewVisualHooks.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Verify reference fidelity and cast constraints in rendered media.",
       "requirement_digest": "a0edf2ca3c66327ae1fa0add1d28de027a92e0792e44a25d97e7f76ec245fa0d",
       "requirement_id": "REQ-B2CF5F7BF491",
       "requirement_text": "5. ทุกโหมดในตารางผ่านกรณีทดสอบข้อจำกัด รวมถึงไม่มีสินค้า ไม่มีคน ไม่มีเสียง ปิด Hybrid และโหมดที่ต้องรักษาหลักฐาน ห้ามสื่อสรรพคุณเกินจริงหรือแสดงการเสี่ยงจริง",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceAutoReviewVisualHooks.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L159"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L159",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/shared/marketplaceAutoReview/draftQualityQc.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Confirm evidence completeness on an authorized real QC response.",
       "requirement_digest": "c011692b33924a6b2e0cd831e0bad21c3717320305770726ceac51df0f3969f7",
       "requirement_id": "REQ-A4D35C782052",
       "requirement_text": "6. QC ทดสอบคะแนน 0, 59, 60, 79, 80, 100 และข้อมูลขาด แสดงคำแนะนำโดยไม่บล็อกงานสร้างสรรค์ ไม่ข้าม compliance และไม่เพิ่มคำขอเสียเงิน",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/shared/marketplaceAutoReview/__tests__/hookQuality.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L160"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L160",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/client/src/components/marketplace/HookQuality.tsx",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Inspect real media for product obstruction and timing.",
       "requirement_digest": "4f4b0bea114cd8cb0878e0eb9a79ab69a2a33d8631b2943bf877aac30353085d",
       "requirement_id": "REQ-E3D08BC3DCF9",
       "requirement_text": "7. ใช้คลิป fixture ตรวจภาพเปิดปกติ จอดำ ภาพถูกบัง และคลิปสั้น ระบุสิ่งที่ตรวจไม่ได้และไม่สร้างงานเรนเดอร์ซ้ำ",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/client/src/components/marketplace/HookQuality.test.tsx",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L161"
       ],
       "authority_source": "specs/feature/333-smartaihub-auto-review-visual-hooks/spec.md#L161",
       "blocker": null,
       "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "edcd88c5bc38af748a4f743f8644532cc98d3737",
+      "final_state": "VALIDATION_PENDING",
+      "implementation_evidence": [
+        {
+          "path": "apps/web/server/services/socialAnalyticsService.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "Validate signed-in page isolation and receipt-bound import on a configured database.",
       "requirement_digest": "d53d9c8e811d9c85cf9ab96e79cabaaf14e4846cf88e21eed67ba5597fafc16e",
       "requirement_id": "REQ-CC342517464B",
       "requirement_text": "8. โพสต์ที่มี 240 จาก 400 starts แสดง 60% รวมกับ 60 จาก 100 ได้ 60% ทดสอบตัวหารศูนย์ ข้อมูลซ้ำ สิทธิ์ไม่พอ นิยามต่างกัน และการแยก tenant กับเพจ",
       "source_spec_digest": "45b54363226e03757b68d8ae09ff3670dc317e5c89219b77973b71134c103263",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        {
+          "path": "apps/web/server/services/__tests__/socialAnalyticsCsvImport.test.ts",
+          "sha": "edcd88c5bc38af748a4f743f8644532cc98d3737"
+        }
+      ],
+      "verification_method": "Scoped Vitest and targeted acceptance checks"
     },
     {
       "applicability": "UNASSESSED",
