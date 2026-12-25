@@ -930,6 +930,19 @@ function storedSocialPostImageUrl(value: unknown): string | null {
   return `/api/storage/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// Read the stored keys before the projection adds pending slots for every format.
+function savedCarouselSize(images: Record<string, any>): 4 | 5 | 6 | null {
+  if (images.postImageMode === "three_variants") return null;
+  const variants = record(images.variants);
+  const slides = STAGED_SOCIAL_IMAGE_VARIANTS.filter(
+    key => key.startsWith("carousel_") && variants[key]
+  );
+  if (!slides.length && images.postImageMode !== "carousel") return null;
+  const total = Number(images.carouselTotal);
+  if (total === 4 || total === 5 || total === 6) return total;
+  return variants.carousel_6 ? 6 : variants.carousel_5 ? 5 : 4;
+}
+
 function stagedSocialPostImagesProjection(
   value: unknown,
   scope?: { tenantId: string; runId: string }
@@ -937,6 +950,7 @@ function stagedSocialPostImagesProjection(
   const postImages = record(value);
   if (!stagedTextOrEmpty(postImages.batchId)) return null;
   const variants = record(postImages.variants);
+  const carouselTotal = savedCarouselSize(postImages);
   return {
     batchId: stagedTextOrEmpty(postImages.batchId).slice(0, 100),
     requestHash: stagedTextOrEmpty(postImages.requestHash).slice(0, 256),
@@ -949,12 +963,8 @@ function stagedSocialPostImagesProjection(
         : postImages.aspectRatio === "9:16"
           ? ("9:16" as const)
           : ("4:5" as const),
-    carouselTotal:
-      Number.isInteger(postImages.carouselTotal) &&
-      Number(postImages.carouselTotal) >= 4 &&
-      Number(postImages.carouselTotal) <= 6
-        ? (Number(postImages.carouselTotal) as 4 | 5 | 6)
-        : null,
+    postImageMode: carouselTotal ? "carousel" as const : "three_variants" as const,
+    carouselTotal,
     transparentTopFraction:
       Number(postImages.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
     characterReferenceIndex:
@@ -3541,6 +3551,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
   imageSet?: "social_post" | "video_overlay";
+  carouselTotal?: 4 | 5 | 6;
   reviewExistingImages?: boolean;
   variants: MarketplaceSocialImageVariant[];
   replaceCompletedVariants?: boolean;
@@ -3882,14 +3893,16 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         requestHash: lockedContext.requestHash,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
-        ...(imageSet === "social_post" && variants.every(variant => variant.startsWith("carousel_"))
-          ? {
-              carouselTotal:
-                Number(previousImages.carouselTotal) >= 4 &&
-                Number(previousImages.carouselTotal) <= 6
-                  ? Number(previousImages.carouselTotal)
-                  : variants.length,
-            }
+        ...(imageSet === "social_post"
+          ? variants.every(variant => variant.startsWith("carousel_"))
+            ? {
+                postImageMode: "carousel",
+                carouselTotal: Math.max(
+                  input.carouselTotal ?? (sameBatch ? savedCarouselSize(previousImages) : null) ?? 4,
+                  ...variants.map(variant => Number(variant.slice("carousel_".length)))
+                ),
+              }
+            : { postImageMode: "three_variants", carouselTotal: null }
           : {}),
         ...(imageSet === "video_overlay"
           ? { transparentTopFraction: 0.7 }
@@ -4275,7 +4288,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         runId: run.id,
         batchId: input.batchId,
         requestIdempotencyKey: input.requestIdempotencyKey,
-        ...(variant.startsWith("carousel_") ? { carouselTotal: variants.length } : {}),
+        ...(variant.startsWith("carousel_") ? { carouselTotal: savedCarouselSize(postImages) ?? variants.length } : {}),
         resumeProviderTask,
         onProviderTaskCreated: async taskId => {
           await persistVariant(variant, {

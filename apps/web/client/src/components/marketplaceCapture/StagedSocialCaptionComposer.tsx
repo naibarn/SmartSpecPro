@@ -243,13 +243,19 @@ export function StagedSocialCaptionComposer(props: {
   useEffect(() => {
     if (!postImages?.batchId || restoredPostImageBatch.current === postImages.batchId) return;
     const carouselKeys = CAROUSEL_IMAGE_VARIANTS.map(item => item.key);
-    const hasCarousel = carouselKeys.some(key => Object.hasOwn(postImages.variants, key));
-    if (!hasCarousel) return;
-    const inferredCount = Number(postImages.carouselTotal) || Math.max(4, ...carouselKeys.flatMap((key, index) => postImages.variants[key] ? [index + 1] : []));
-    setPostImageMode("carousel");
-    setCarouselImageCount(Math.min(6, Math.max(4, inferredCount)) as 4 | 5 | 6);
+    const slides = carouselKeys.filter(key => {
+      const image = postImages.variants[key];
+      return image && (image.status !== "pending" || image.sourceLabel || image.imageUrl);
+    });
+    const mode = postImages.postImageMode ??
+      (postImages.carouselTotal || slides.length ? "carousel" : "three_variants");
     restoredPostImageBatch.current = postImages.batchId;
-  }, [postImages]);
+    setPostImageMode(mode);
+    if (mode === "carousel") {
+      setCarouselImageCount(postImages.carouselTotal ??
+        (slides.includes("carousel_6") ? 6 : slides.includes("carousel_5") ? 5 : 4));
+    }
+  }, [props.runId, postImages]);
   const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
   const videoOverlaysNeedRegeneration = Boolean(
     videoOverlays && (
@@ -584,6 +590,9 @@ export function StagedSocialCaptionComposer(props: {
         options?.aspectRatio ??
         (imageSet === "video_overlay" ? "9:16" : effectivePostAspectRatio),
       ...(imageSet === "video_overlay" ? { imageSet } : {}),
+      ...(imageSet === "social_post" && postImageMode === "carousel"
+        ? { carouselTotal: carouselImageCount }
+        : {}),
       ...(options?.replaceCompletedVariants
         ? { replaceCompletedVariants: true }
         : {}),

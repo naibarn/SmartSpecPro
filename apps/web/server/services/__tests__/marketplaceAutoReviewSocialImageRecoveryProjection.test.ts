@@ -37,6 +37,21 @@ describe("staged generated image recovery projection", () => {
     });
 
     expect(projected.aspectRatio).toBe("1:1");
+    expect(projected.postImageMode).toBe("three_variants");
+    expect(projected.carouselTotal).toBeNull();
+  });
+
+  it("recovers legacy carousel size and honors a newer ad selection in a mixed batch", () => {
+    const batch = {
+      batchId: "saved",
+      variants: { carousel_5: { status: "completed" } },
+    };
+    expect(projectStagedSocialPostImagesForTest(batch)).toMatchObject({
+      postImageMode: "carousel", carouselTotal: 5,
+    });
+    expect(projectStagedSocialPostImagesForTest({
+      ...batch, postImageMode: "three_variants", carouselTotal: 5,
+    })).toMatchObject({ postImageMode: "three_variants", carouselTotal: null });
   });
 
   it.each([

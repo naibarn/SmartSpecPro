@@ -182,6 +182,7 @@ type StagedSocialImageSet = {
   requestHash: string;
   modelId: string;
   aspectRatio: "4:5" | "9:16";
+  postImageMode?: "three_variants" | "carousel";
   carouselTotal?: 4 | 5 | 6 | null;
   transparentTopFraction?: number | null;
   characterReferenceIndex: number | null;
@@ -3309,7 +3310,9 @@ export function StagedCheckpointReviewPanel(props: {
       })()
     : null;
   const storedSocialPostImages = props.state?.socialCaption?.postImages;
-  const storedCarouselCount = storedSocialPostImages?.carouselTotal ?? (() => {
+  const storedCarouselCount = storedSocialPostImages?.postImageMode === "three_variants"
+    ? null
+    : storedSocialPostImages?.carouselTotal ?? (() => {
     const carouselIndexes = [1, 2, 3, 4, 5, 6].filter(index =>
       Boolean(storedSocialPostImages?.variants[`carousel_${index}` as keyof typeof storedSocialPostImages.variants])
     );

@@ -2932,6 +2932,7 @@ export const marketplaceCaptureRouter = router({
           modelId: z.string().trim().min(1).max(200),
           aspectRatio: z.enum(["1:1", "3:4", "4:5", "9:16"]),
           imageSet: z.enum(["social_post", "video_overlay"]).optional(),
+          carouselTotal: z.union([z.literal(4), z.literal(5), z.literal(6)]).optional(),
           reviewExistingImages: z.boolean().optional(),
           replaceCompletedVariants: z.boolean().optional(),
           repairInstructions: z

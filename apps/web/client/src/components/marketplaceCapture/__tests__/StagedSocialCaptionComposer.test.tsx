@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const prepareImageCopy = vi.hoisted(() => vi.fn());
 const mocks = vi.hoisted(() => ({
   generateCaption: vi.fn(),
   generatePostImages: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock("@/lib/trpc", () => ({
         useMutation: (options: { onSuccess?: (result: unknown) => void }) => ({
           isPending: false,
           mutate: (input: { variants: string[] }) => {
-            mocks.preparePostImageAdCopy(input);
+            prepareImageCopy(input);
             options.onSuccess?.({
               requestHash: "social-images-hash-1",
               adCopyByVariant: Object.fromEntries(
@@ -190,6 +191,37 @@ describe("StagedSocialCaptionComposer social post images", () => {
     vi.clearAllMocks();
     mocks.userPreferences = { marketplaceAutoReviewSocialPostAspectRatio: "4:5" };
     mocks.fetchAuthenticatedMedia.mockResolvedValue(new Blob(["image"]));
+  });
+
+  it("keeps three ads after one image finishes even with all carousel placeholders", () => {
+    const view = (batchId: string, postImageMode: string, status: string) => (
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={stateFixture({ socialCaption: { postImages: {
+          batchId, postImageMode, status,
+          carouselTotal: postImageMode === "carousel" ? 5 : null,
+          variants: {
+            caption_source: { status },
+            ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [
+              "carousel_" + (i + 1), { status: "pending", sourceLabel: "" },
+            ])),
+          },
+        } } }) as any}
+        onRefresh={vi.fn()}
+      />
+    );
+    const { rerender } = render(view("previous", "carousel", "completed"));
+    expect(screen.getByText("เตรียมข้อความบนภาพ 5 แบบ")).toBeTruthy();
+    const selector = screen.getByRole("combobox", { name: "รูปแบบการสร้างภาพ" });
+    fireEvent.click(selector);
+    fireEvent.click(screen.getByRole("option", { name: "3 ภาพโฆษณาคนละแนว" }));
+    rerender(view("previous", "carousel", "completed"));
+    expect(screen.getByText("เตรียมข้อความบนภาพ 3 แบบ")).toBeTruthy();
+    rerender(view("current", "three_variants", "running"));
+    rerender(view("current", "three_variants", "completed"));
+    expect(screen.queryByRole("combobox", { name: "จำนวนภาพในโพสต์" })).toBeNull();
+    expect(screen.getByText("เตรียมข้อความบนภาพ 3 แบบ")).toBeTruthy();
+    expect(mocks.generatePostImages).not.toHaveBeenCalled();
   });
 
   it("offers 1:1 for a compatible model, saves the choice, and uses it for generation", async () => {
@@ -370,7 +402,7 @@ describe("StagedSocialCaptionComposer social post images", () => {
     ).not.toBeInTheDocument();
     fireEvent.click(generateButton);
 
-    expect(mocks.preparePostImageAdCopy).toHaveBeenCalledWith(
+    expect(prepareImageCopy).toHaveBeenCalledWith(
       expect.objectContaining({
         runId: "run-social-1",
         expectedStateDigest: "state-digest-1",
@@ -598,7 +630,7 @@ describe("StagedSocialCaptionComposer social post images", () => {
     expect(image).toHaveAttribute("data-gallery-index", "0");
     fireEvent.click(screen.getAllByRole("button", { name: "ขยายภาพ" })[0]);
     expect(mocks.openLightbox).toHaveBeenCalledWith(0);
-    const download = screen.getAllByRole("button", { name: "ดาวน์โหลดภาพ" })[0];
+    const download = screen.getAllByRole("button", { name: "ดาวน์โหลดภาพนี้" })[0];
     fireEvent.click(download);
 
     await waitFor(() => {
