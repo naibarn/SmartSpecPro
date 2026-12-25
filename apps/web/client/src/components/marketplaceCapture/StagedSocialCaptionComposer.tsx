@@ -344,7 +344,7 @@ export function StagedSocialCaptionComposer(props: {
     () =>
       activePostImageVariants.flatMap(variant => {
         const image = postImages?.variants[variant.key];
-        return image?.status === "completed" && image.imageUrl
+        return image?.imageUrl
           ? [
               {
                 key: variant.key,
@@ -639,7 +639,7 @@ export function StagedSocialCaptionComposer(props: {
   );
   const readyPostImageCount = activePostImageVariants.filter(variant => {
     const image = postImages?.variants[variant.key];
-    return image?.status === "completed" && Boolean(image.imageUrl);
+    return Boolean(image?.imageUrl);
   }).length;
   const availableVideoOverlayCount = SOCIAL_IMAGE_VARIANTS.filter(variant => {
     const image = videoOverlays?.variants[variant.key];
@@ -701,7 +701,7 @@ export function StagedSocialCaptionComposer(props: {
   const downloadPostImageSet = async () => {
     const ready = activePostImageVariants.flatMap(variant => {
       const image = postImages?.variants[variant.key];
-      return image?.status === "completed" && image.imageUrl ? [{ key: variant.key, url: image.imageUrl }] : [];
+      return image?.imageUrl ? [{ key: variant.key, url: image.imageUrl }] : [];
     });
     if (!ready.length) return;
     setIsDownloadingPostImages(true);
@@ -910,12 +910,6 @@ export function StagedSocialCaptionComposer(props: {
                 description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ได้"
                 collapsible={false}
               />
-            ) : null}
-            {readyPostImageCount > 0 ? (
-              <HStack gap={2}>
-                <Button label="ดาวน์โหลดภาพชุด (.zip)" variant="secondary" isLoading={isDownloadingPostImages} onClick={() => void downloadPostImageSet()} />
-                <Text type="supporting" color="secondary">ดาวน์โหลดได้ {readyPostImageCount} ภาพที่สร้างเสร็จ</Text>
-              </HStack>
             ) : null}
             <Selector
               label="รูปแบบการสร้างภาพ"
@@ -1184,6 +1178,12 @@ export function StagedSocialCaptionComposer(props: {
                 <Text type="supporting" color="secondary">
                   ระบบแจ้งเหตุขัดข้องด้านการสร้างและไฟล์ภาพได้ หากภาพไม่ผ่านด้านข้อความ สี หรือองค์ประกอบ ให้ระบุจุดที่ต้องแก้ในช่องของภาพนั้น แล้วสร้างใหม่เฉพาะใบนั้น
                 </Text>
+                {readyPostImageCount > 0 ? (
+                  <HStack gap={2}>
+                    <Button label="ดาวน์โหลดภาพชุด (.zip)" variant="secondary" isLoading={isDownloadingPostImages} onClick={() => void downloadPostImageSet()} />
+                    <Text type="supporting" color="secondary">ดาวน์โหลดได้ {readyPostImageCount} ภาพ</Text>
+                  </HStack>
+                ) : null}
                 <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
                 {activePostImageVariants.map(variant => {
                   const image = postImages.variants[variant.key];
@@ -1233,7 +1233,7 @@ export function StagedSocialCaptionComposer(props: {
                             สร้างภาพทดแทนใบนี้เสร็จแล้ว
                           </Text>
                         ) : null}
-                        {image?.status === "completed" && image.imageUrl ? (
+                        {image?.imageUrl ? (
                           <>
                             <AuthenticatedMediaImage
                               src={image.imageUrl}
@@ -1260,6 +1260,11 @@ export function StagedSocialCaptionComposer(props: {
                               label="ขยายภาพ"
                               variant="secondary"
                               onClick={() => lightbox.open(galleryIndex)}
+                            />
+                            <Button
+                              label="ดาวน์โหลดภาพนี้"
+                              variant="secondary"
+                              onClick={() => void downloadSocialImage(image.imageUrl!, variant.key)}
                             />
                           </>
                         ) : (
@@ -1345,18 +1350,8 @@ export function StagedSocialCaptionComposer(props: {
                           width="100%"
                           placeholder="เช่น ทำให้ฉลากสินค้าอ่านชัดขึ้น และคงสี/รูปทรงสินค้าให้ตรงภาพอ้างอิง"
                         />
-                        {image?.status === "completed" && image.imageUrl ? (
+                        {image?.imageUrl ? (
                           <VStack gap={1}>
-                            <Button
-                              label="ดาวน์โหลดภาพ"
-                              variant="secondary"
-                              onClick={() =>
-                                void downloadSocialImage(
-                                  image.imageUrl!,
-                                  variant.key
-                                )
-                              }
-                            />
                             <Button
                               label={
                                 adCopy
