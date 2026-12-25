@@ -286,6 +286,7 @@ describe("FacebookReelsPublishCard", () => {
     mocks.pagePreference = { pageId: null, seriesPageId: 44, seriesRouting: "linked" };
     render(<FacebookReelsPublishCard runId="run-1" />);
     expect(screen.getByLabelText("Facebook Page")).toHaveValue("");
+    expect(screen.getByText("กรุณาเลือก Facebook Page ที่จะเผยแพร่ด้านบน")).toBeVisible();
     expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeDisabled();
   });
 

@@ -774,17 +774,42 @@ export function FacebookReelsPublishCard(props: {
       : selectedSourceHistory[0]
         ? STATUS_LABELS[String(selectedSourceHistory[0].status)] ?? String(selectedSourceHistory[0].status)
         : "ยังไม่เผยแพร่";
-  const canPublish = Boolean(
-    readiness.data?.ready && sourceReady && selectedPage?.publishingReady && caption.trim() &&
-    caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
-    (reelAffiliateMode === "description" ? readiness.data?.hasAffiliateLink : reelAffiliateMode === "first_comment" ? readiness.data?.hasAffiliateLink : reelAffiliateMode === "none") &&
-    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
-  );
-  const canPrepareManualHandoff = Boolean(
-    reelAffiliateMode === "manual_native" && readiness.data?.ready && sourceReady && selectedPage?.publishingReady &&
-    caption.trim() && caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
-    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
-  );
+  const destinationLabel = reelTargetPlatform === "instagram" ? "บัญชี Instagram" : "Facebook Page";
+  const reelBlockers: string[] = [];
+  if (readiness.isError) reelBlockers.push("โหลดข้อมูลการเผยแพร่ไม่ได้ กรุณาโหลดหน้าใหม่");
+  else if (!readiness.data) reelBlockers.push("กำลังตรวจความพร้อมของ Reel");
+  else {
+    if (!readiness.data.ready) {
+      reelBlockers.push("ระบบยังไม่พร้อมเผยแพร่ กรุณาตรวจข้อความแจ้งเตือนด้านบน");
+    }
+    if (!sourceReady) reelBlockers.push(`รอให้${selectedVideoSourceLabel}พร้อมใช้งาน`);
+    if (!pageId) {
+      reelBlockers.push(readyPages.length
+        ? `กรุณาเลือก ${destinationLabel} ที่จะเผยแพร่ด้านบน`
+        : `ยังไม่มี${destinationLabel}ที่พร้อมเผยแพร่ ตรวจสอบสิทธิ์ใน Social Channels`);
+    } else if (!selectedPage?.publishingReady) {
+      reelBlockers.push(`${destinationLabel} ที่เลือกยังไม่พร้อมเผยแพร่ กรุณาตรวจสอบสิทธิ์หรือเลือกใหม่`);
+    }
+    if ((reelAffiliateMode === "description" || reelAffiliateMode === "first_comment") && !readiness.data.hasAffiliateLink) {
+      reelBlockers.push("กรุณาเพิ่ม Affiliate Link หรือเลือกโพสต์โดยไม่แนบลิงก์");
+    }
+  }
+  if (!caption.trim()) reelBlockers.push("กรุณาเพิ่ม Caption สำหรับโพสต์โซเชียล");
+  if (caption.length > 2000) reelBlockers.push("ลด Caption ให้เหลือไม่เกิน 2,000 ตัวอักษร");
+  if (commercialDisclosure.length > 500) reelBlockers.push("ลดข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ให้เหลือไม่เกิน 500 ตัวอักษร");
+  if (invalidHashtags) reelBlockers.push(tooManyHashtags ? "ลดแฮชแท็กให้เหลือไม่เกิน 20 รายการ" : "แก้ไขแฮชแท็กใน Caption ใช้ตัวอักษร ตัวเลข หรือขีดล่าง ไม่เกิน 80 ตัวต่อแท็ก");
+  if (history.isLoading) reelBlockers.push("กำลังตรวจสอบประวัติการเผยแพร่");
+  if (history.isError) reelBlockers.push("โหลดประวัติการเผยแพร่ไม่ได้ กรุณาโหลดหน้าใหม่");
+  if (publish.isPending) reelBlockers.push("กำลังส่งคำขอเผยแพร่");
+  if (savePagePreference.isPending) reelBlockers.push("กำลังบันทึกเพจที่เลือก");
+  if (scheduleEnabled) {
+    if (reelAffiliateMode === "manual_native") reelBlockers.push("ปิดการตั้งเวลาเพื่อส่งต่อให้ติดแท็กใน Facebook");
+    if (!scheduleAt) reelBlockers.push("กรุณาเลือกวันและเวลาเผยแพร่");
+    else if (scheduleIsTooSoon) reelBlockers.push(`เวลาที่เลือกใกล้เกินไป กรุณาเลือกเวลาล่วงหน้าอย่างน้อย ${scheduleMinimumMinutes} นาที`);
+    if (scheduleQueueCheckPending) reelBlockers.push(scheduleSuggestionQuery.isError ? "ตรวจสอบคิวโพสต์ไม่ได้ กรุณาโหลดหน้าใหม่" : "กำลังตรวจสอบคิวโพสต์ของเพจ");
+    else if (scheduleIsBeforeQueueSuggestion) reelBlockers.push("เวลาที่เลือกอยู่ก่อนคิวของเพจ กรุณาเลือกเวลาที่ระบบแนะนำหรือช้ากว่า");
+  }
+  const reelDisabled = activePublication || selectedSourceAlreadyPublished || reelBlockers.length > 0;
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
   const selectedPhotoPage = (photoReadiness.data?.pages ?? []).find(page => String(page.id) === pageId);
@@ -1055,7 +1080,7 @@ export function FacebookReelsPublishCard(props: {
       setError("เวลาที่เลือกอยู่ก่อนคิวโพสต์ล่าสุด กรุณาเลือกเวลาแนะนำหรือหลังจากนั้น");
       return;
     }
-    if ((!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || reelAffiliateMode === "manual_native"))) return;
+    if (reelDisabled) return;
     publish.mutate({
       runId: props.runId,
       pageId: Number(pageId),
@@ -1457,9 +1482,11 @@ export function FacebookReelsPublishCard(props: {
         {reelDraftQuery.data ? <Banner title="มีฉบับร่าง Reel ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(reelDraftQuery.data.savedAt) ?? reelDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restoreReelDraft} /></Banner> : null}
         {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
         {error ? <Banner title={error === REEL_SOURCE_ALREADY_PUBLISHED_MESSAGE ? "วิดีโอนี้เผยแพร่แล้ว" : "ส่งงานไม่สำเร็จ"} collapsible={false}><Text>{error}</Text></Banner> : null}
-        <Text type="supporting" color="secondary">
-          สถานะของ{selectedVideoSourceLabel}สำหรับ {reelTargetPlatform === "instagram" ? "Instagram account" : "Facebook Page"} ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
-        </Text>
+        {pageId ? (
+          <Text type="supporting" color="secondary">
+            สถานะของ{selectedVideoSourceLabel}สำหรับ {destinationLabel} ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
+          </Text>
+        ) : null}
         {selectedSourceAlreadyPublished ? (
           <Banner title={`${selectedVideoSourceLabel}เผยแพร่แล้ว`} collapsible={false}>
             <Text>ปิดการเผยแพร่ซ้ำสำหรับวิดีโอชนิดนี้และปลายทางนี้แล้ว สถานะวิดีโอรวม วิดีโอแบ่งจอ และวิดีโอพร้อมโฆษณาแยกจากกัน</Text>
@@ -1468,10 +1495,14 @@ export function FacebookReelsPublishCard(props: {
           <Banner title={`${selectedVideoSourceLabel}มีงานเผยแพร่ค้างอยู่`} collapsible={false}>
             <Text>{selectedSourceStatus} — ระบบปิดการส่งซ้ำจนกว่าสถานะของวิดีโอชนิดนี้จะชัดเจน</Text>
           </Banner>
+        ) : reelBlockers.length ? (
+          <Banner title={scheduleEnabled ? "ยังตั้งเวลา Reel ไม่ได้" : "ยังเผยแพร่ Reel ไม่ได้"} collapsible={false}>
+            {reelBlockers.map(reason => <Text key={reason}>{reason}</Text>)}
+          </Banner>
         ) : null}
         <HStack hAlign="end">
           <Button label="บันทึกฉบับร่าง Reel" variant="secondary" isLoading={saveReelDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={saveReelUnpublishedDraft} />
-          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || scheduleIsTooSoon || scheduleIsBeforeQueueSuggestion || scheduleQueueCheckPending || reelAffiliateMode === "manual_native"))} onClick={submit} />
+          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={reelDisabled} onClick={submit} />
         </HStack>
         <Heading level={4}>สถานะและประวัติการเผยแพร่</Heading>
         {history.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}
