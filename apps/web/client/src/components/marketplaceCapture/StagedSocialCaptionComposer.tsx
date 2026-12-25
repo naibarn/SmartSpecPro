@@ -77,6 +77,50 @@ const CAROUSEL_IMAGE_VARIANTS: Array<{ key: SocialImageVariant; label: string }>
     label: `ภาพชุดที่ ${index + 1}`,
   }));
 
+function buildStoredZip(entries: Array<{ name: string; bytes: Uint8Array }>): Uint8Array {
+  const encoder = new TextEncoder();
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let value = n;
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    crcTable[n] = value >>> 0;
+  }
+  const crc32 = (bytes: Uint8Array) => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const locals: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const crc = crc32(entry.bytes);
+    const local = new Uint8Array(30 + name.length + entry.bytes.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true); localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true); localView.setUint16(8, 0, true);
+    localView.setUint32(14, crc, true); localView.setUint32(18, entry.bytes.length, true); localView.setUint32(22, entry.bytes.length, true);
+    localView.setUint16(26, name.length, true); local.set(name, 30); local.set(entry.bytes, 30 + name.length);
+    const central = new Uint8Array(46 + name.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true); centralView.setUint16(4, 20, true); centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true); centralView.setUint16(10, 0, true);
+    centralView.setUint32(16, crc, true); centralView.setUint32(20, entry.bytes.length, true); centralView.setUint32(24, entry.bytes.length, true);
+    centralView.setUint16(28, name.length, true); centralView.setUint32(42, offset, true); central.set(name, 46);
+    locals.push(local); centrals.push(central); offset += local.length;
+  }
+  const centralSize = centrals.reduce((sum, item) => sum + item.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true); endView.setUint16(8, entries.length, true); endView.setUint16(10, entries.length, true);
+  endView.setUint32(12, centralSize, true); endView.setUint32(16, offset, true);
+  const result = new Uint8Array(offset + centralSize + end.length);
+  let cursor = 0;
+  for (const part of [...locals, ...centrals, end]) { result.set(part, cursor); cursor += part.length; }
+  return result;
+}
+
 const ACTIVE_JOB_STATUSES = new Set([
   "pending",
   "queued",
@@ -164,6 +208,7 @@ export function StagedSocialCaptionComposer(props: {
     useState<SocialPostAspectRatio>("4:5");
   const hasChosenAspectRatio = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [isDownloadingPostImages, setIsDownloadingPostImages] = useState(false);
   const [activePhotoCaptionVariant, setActivePhotoCaptionVariant] =
     useState<SocialImageVariant | null>(null);
   useEffect(() => {
@@ -189,6 +234,22 @@ export function StagedSocialCaptionComposer(props: {
     .join(" ");
   const affiliateUrls = props.state.affiliateUrls ?? [];
   const postImages = props.state?.socialCaption?.postImages ?? null;
+  const restoredPostImageBatch = useRef<string | null>(null);
+  useEffect(() => {
+    restoredPostImageBatch.current = null;
+    setPostImageMode("three_variants");
+    setCarouselImageCount(4);
+  }, [props.runId]);
+  useEffect(() => {
+    if (!postImages?.batchId || restoredPostImageBatch.current === postImages.batchId) return;
+    const carouselKeys = CAROUSEL_IMAGE_VARIANTS.map(item => item.key);
+    const hasCarousel = carouselKeys.some(key => Object.hasOwn(postImages.variants, key));
+    if (!hasCarousel) return;
+    const inferredCount = Number(postImages.carouselTotal) || Math.max(4, ...carouselKeys.flatMap((key, index) => postImages.variants[key] ? [index + 1] : []));
+    setPostImageMode("carousel");
+    setCarouselImageCount(Math.min(6, Math.max(4, inferredCount)) as 4 | 5 | 6);
+    restoredPostImageBatch.current = postImages.batchId;
+  }, [postImages]);
   const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
   const videoOverlaysNeedRegeneration = Boolean(
     videoOverlays && (
@@ -637,6 +698,34 @@ export function StagedSocialCaptionComposer(props: {
     }
   };
 
+  const downloadPostImageSet = async () => {
+    const ready = activePostImageVariants.flatMap(variant => {
+      const image = postImages?.variants[variant.key];
+      return image?.status === "completed" && image.imageUrl ? [{ key: variant.key, url: image.imageUrl }] : [];
+    });
+    if (!ready.length) return;
+    setIsDownloadingPostImages(true);
+    try {
+      const entries = await Promise.all(ready.map(async item => ({
+        name: `smartaihub-social-${item.key.replaceAll("_", "-")}.png`,
+        bytes: new Uint8Array(await (await fetchAuthenticatedMedia(item.url)).arrayBuffer()),
+      })));
+      const zip = buildStoredZip(entries);
+      const objectUrl = URL.createObjectURL(new Blob([zip.slice().buffer as ArrayBuffer], { type: "application/zip" }));
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = "smartaihub-social-images.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch {
+      setActionError("ดาวน์โหลดชุดภาพไม่สำเร็จ กรุณาลองอีกครั้ง");
+    } finally {
+      setIsDownloadingPostImages(false);
+    }
+  };
+
   return (
     <Card>
       <VStack gap={3}>
@@ -805,7 +894,7 @@ export function StagedSocialCaptionComposer(props: {
               </Text>
             </HStack>
           }
-          defaultIsOpen={false}
+          defaultIsOpen={true}
         >
           <VStack gap={3}>
             <Text type="supporting" color="secondary">
@@ -821,6 +910,12 @@ export function StagedSocialCaptionComposer(props: {
                 description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ได้"
                 collapsible={false}
               />
+            ) : null}
+            {readyPostImageCount > 0 ? (
+              <HStack gap={2}>
+                <Button label="ดาวน์โหลดภาพชุด (.zip)" variant="secondary" isLoading={isDownloadingPostImages} onClick={() => void downloadPostImageSet()} />
+                <Text type="supporting" color="secondary">ดาวน์โหลดได้ {readyPostImageCount} ภาพที่สร้างเสร็จ</Text>
+              </HStack>
             ) : null}
             <Selector
               label="รูปแบบการสร้างภาพ"

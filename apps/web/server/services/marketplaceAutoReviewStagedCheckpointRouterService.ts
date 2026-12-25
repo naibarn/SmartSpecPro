@@ -947,6 +947,12 @@ function stagedSocialPostImagesProjection(
         : postImages.aspectRatio === "9:16"
           ? ("9:16" as const)
           : ("4:5" as const),
+    carouselTotal:
+      Number.isInteger(postImages.carouselTotal) &&
+      Number(postImages.carouselTotal) >= 4 &&
+      Number(postImages.carouselTotal) <= 6
+        ? (Number(postImages.carouselTotal) as 4 | 5 | 6)
+        : null,
     transparentTopFraction:
       Number(postImages.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
     characterReferenceIndex:
@@ -3874,6 +3880,15 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         requestHash: lockedContext.requestHash,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        ...(imageSet === "social_post" && variants.every(variant => variant.startsWith("carousel_"))
+          ? {
+              carouselTotal:
+                Number(previousImages.carouselTotal) >= 4 &&
+                Number(previousImages.carouselTotal) <= 6
+                  ? Number(previousImages.carouselTotal)
+                  : variants.length,
+            }
+          : {}),
         ...(imageSet === "video_overlay"
           ? { transparentTopFraction: 0.7 }
           : {}),

@@ -181,6 +181,7 @@ type StagedSocialImageSet = {
   requestHash: string;
   modelId: string;
   aspectRatio: "4:5" | "9:16";
+  carouselTotal?: 4 | 5 | 6 | null;
   transparentTopFraction?: number | null;
   characterReferenceIndex: number | null;
   productReferenceIndex: number | null;
@@ -3305,6 +3306,13 @@ export function StagedCheckpointReviewPanel(props: {
             }).format(date);
       })()
     : null;
+  const storedSocialPostImages = props.state.socialCaption?.postImages;
+  const storedCarouselCount = storedSocialPostImages?.carouselTotal ?? (() => {
+    const carouselIndexes = [1, 2, 3, 4, 5, 6].filter(index =>
+      Boolean(storedSocialPostImages?.variants[`carousel_${index}` as keyof typeof storedSocialPostImages.variants])
+    );
+    return carouselIndexes.length >= 4 ? Math.max(...carouselIndexes) as 4 | 5 | 6 : null;
+  })();
 
   return (
     <>
@@ -4390,6 +4398,10 @@ export function StagedCheckpointReviewPanel(props: {
             />
             <FacebookReelsPublishCard
               runId={props.runId}
+              initialFormat={storedCarouselCount ? "photo" : undefined}
+              initialPhotoVariants={storedCarouselCount
+                ? Array.from({ length: storedCarouselCount }, (_, index) => `carousel_${index + 1}` as "carousel_1" | "carousel_2" | "carousel_3" | "carousel_4" | "carousel_5" | "carousel_6")
+                : undefined}
               initialCaption={props.state.socialCaption?.caption ?? ""}
               initialHashtags={props.state.socialCaption?.hashtags ?? []}
               initialPhotoCaptions={props.state.socialCaption?.photoCaptions?.variants ?? undefined}

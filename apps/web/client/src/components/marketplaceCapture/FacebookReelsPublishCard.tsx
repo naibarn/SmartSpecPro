@@ -274,12 +274,14 @@ export function FacebookReelsPublishCard(props: {
   initialCaption?: string;
   initialHashtags?: string[];
   initialPhotoCaptions?: Partial<Record<PhotoVariant, PhotoCaptionEntry>>;
+  initialFormat?: "reel" | "photo";
+  initialPhotoVariants?: PhotoVariant[];
   photoImagesRevision?: string;
   initialVideoOverlays?: VideoOverlayImageSet;
   videoOverlaysRevision?: string;
 }) {
   const [manualPage, setManualPage] = useState<{ runId: string; pageId: number } | null>(null);
-  const [format, setFormat] = useState<"reel" | "photo">("reel");
+  const [format, setFormat] = useState<"reel" | "photo">(props.initialFormat ?? "reel");
   const [reelTargetPlatform, setReelTargetPlatform] = useState<"facebook" | "instagram">("facebook");
   const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen" | "video_with_ad">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
@@ -293,7 +295,7 @@ export function FacebookReelsPublishCard(props: {
     overlayScalePercent: number;
   } | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
-  const [photoVariants, setPhotoVariants] = useState<PhotoVariant[]>(["caption_source"]);
+  const [photoVariants, setPhotoVariants] = useState<PhotoVariant[]>(props.initialPhotoVariants?.length ? props.initialPhotoVariants : ["caption_source"]);
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
   >({});
@@ -500,14 +502,14 @@ export function FacebookReelsPublishCard(props: {
   const hashtags = format === "photo" ? photoDraft.hashtags : reelHashtags;
   useEffect(() => {
     setManualPage(null);
-    setFormat("reel");
+    setFormat(props.initialFormat ?? "reel");
     setReelVideoSource("original");
     setCompositionImageVariant("caption_source");
     setOverlayPosition("bottom_center");
     setOverlayScalePercent(100);
     setCompositionJobToWatch(null);
     setPhotoVariant("caption_source");
-    setPhotoVariants(["caption_source"]);
+    setPhotoVariants(props.initialPhotoVariants?.length ? props.initialPhotoVariants : ["caption_source"]);
     setPhotoDrafts({});
     setAffiliateMode("first_comment");
     setAiGenerated(true);
@@ -518,6 +520,15 @@ export function FacebookReelsPublishCard(props: {
     setDraftSavedAt(null);
     setReelDraftOverride(null);
   }, [props.runId]);
+
+  const initialPhotoVariantsKey = props.initialPhotoVariants?.join("|") ?? "";
+  useEffect(() => {
+    if (props.initialFormat === "photo") setFormat("photo");
+    if (props.initialPhotoVariants?.length) {
+      setPhotoVariants(props.initialPhotoVariants);
+      setPhotoVariant(props.initialPhotoVariants[0]!);
+    }
+  }, [initialPhotoVariantsKey, props.initialFormat]);
 
   useEffect(() => {
     const watchedJob = compositionJobToWatch;
@@ -633,6 +644,7 @@ export function FacebookReelsPublishCard(props: {
   };
 
   useEffect(() => {
+    if (!photoReadiness.data) return;
     const firstReady = photoReadiness.data?.imageVariants.find(image => image.status === "completed");
     if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === photoVariant && image.status === "completed")) {
       setPhotoVariant(firstReady.variant);
@@ -819,7 +831,7 @@ export function FacebookReelsPublishCard(props: {
   if (format === "photo") {
     return (
       <Card>
-        <Collapsible defaultIsOpen={false} trigger={<Text type="label">เผยแพร่บน Facebook · Marketplace Auto Review</Text>}>
+        <Collapsible defaultIsOpen={true} trigger={<Text type="label">เผยแพร่บน Facebook · Marketplace Auto Review</Text>}>
           <VStack gap={3}>
             <Heading level={3}>เผยแพร่บน Facebook</Heading>
             <HStack>
@@ -1151,7 +1163,7 @@ export function FacebookReelsPublishCard(props: {
 
   return (
     <Card>
-      <Collapsible defaultIsOpen={false} trigger={<Text type="label">เผยแพร่บน Facebook · Marketplace Auto Review</Text>}>
+      <Collapsible defaultIsOpen={props.initialFormat === "photo"} trigger={<Text type="label">เผยแพร่บน Facebook · Marketplace Auto Review</Text>}>
       <VStack gap={3}>
         <HStack>
           <Button label="Facebook Reel" variant="primary" onClick={() => setFormat("reel")} />
