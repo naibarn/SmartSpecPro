@@ -6308,7 +6308,7 @@ export function StagedCheckpointReviewPanel(props: {
                                   renderSettingsLocked ||
                                   !props.onSaveRenderSettings ||
                                   !storyAnimationChanged(shot) ||
-                                  (Boolean(storyAnimationValue(shot).instruction?.trim()) && !storyAnimationValue(shot).templateId)
+                                  (storyAnimationValue(shot).enabled && !storyAnimationValue(shot).templateId)
                                 }
                                 onClick={() => {
                                   Promise.resolve(saveStoryAnimation(shot.shotId)).then(() => {
