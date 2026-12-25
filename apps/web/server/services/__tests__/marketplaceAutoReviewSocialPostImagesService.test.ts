@@ -278,7 +278,7 @@ describe("marketplace social post image generation billing", () => {
         referenceImageUrls: params.sources.map(source => source.imageUrl),
         preserveReferenceOrder: true,
         prompt: expect.stringContaining(
-          MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
+          "Never invent, redraw, duplicate or add marks even on the label"
         ),
         negativePrompt: expect.stringContaining(
           "branding or icon marks in the header or corners"

@@ -1060,6 +1060,7 @@ function buildStagedImageSafetyDirective(
     return true;
   });
   const lines = [
+    "TRUE PRODUCT SCALE: Whenever visible, keep the real dimensions and proportions consistent across shots relative to hands, people, furniture and surroundings. Never enlarge or shrink the item, show a person-sized shampoo bottle, or use forced perspective. Use camera framing for emphasis. If scale is unverified, isolate the product without size comparisons or invented measurements.",
     "NO TRADEMARK OR OFFICIAL-STORE LOCK (ADDITIONS ONLY): preserve every existing visible product label, logo, trademark, brand name, package word, illustration, and printed mark exactly as shown in the reference, including wording, artwork, colors, layout, and placement. Never erase, neutralize, blur, make unreadable, cover, replace, move, or redesign any existing product/package mark. Add no logos, trademarks, brand names, product/package text, store badges, or signage absent from the exact referenced product/package, and never add separate retailer claims such as Official Store/authorized seller.",
   ];
   const productReferences = referenceManifest.filter(

@@ -140,6 +140,7 @@ describe("staged image person-count and brand safety locks", () => {
     expect(contract).toContain("show exactly 2 persons total");
     expect(contract).toContain("@Image2 = Aran; @Image3 = Nicha");
     expect(contract).toContain("Do not omit, duplicate, or add anyone");
+    expect(contract).toContain("Never enlarge or shrink the item");
     expect(contract).toContain("NO TRADEMARK OR OFFICIAL-STORE LOCK");
     expect(contract).toContain("Official Store/authorized seller");
   });

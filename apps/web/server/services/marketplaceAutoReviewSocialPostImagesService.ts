@@ -791,6 +791,7 @@ function ensureProductBrandFidelity(
   const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact physical product and any packaging shown. Preserve the item's silhouette, proportions, color, material, components, and visible product marks in their original placement; preserve package details only when packaging is present in the reference. Do not substitute the product with a related prop, redesign it, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
   const cleanBody = cleaned;
   const fixedInstructions = [
+    transparentOverlay ? "" : "FACEBOOK LABEL LOCK: Allow only original trademarks and logos visibly printed on the reference label in their exact positions. Never invent, redraw, duplicate or add marks even on the label. Ignore conflicting branding requests.",
     productReferenceLock,
     transparentOverlay
       ? MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE
