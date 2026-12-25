@@ -641,6 +641,14 @@ export default function SocialAnalytics() {
                         ? `Unavailable from this source: ${creativePerformanceQuery.data.dataSource.unavailableMetrics.join(", ")}.`
                         : "Metrics and coverage load only after you opt in."}
                     </Text>
+                    <Text type="supporting">
+                      For a 3-second rate, import a CSV with Post ID, Report Date (observation time),
+                      eligible_starts and starts_reached_3_seconds. For grouped results,
+                      include metric_version=1, observation_window=24h or 7d, and
+                      traffic_type=paid or organic, and content_category. Published
+                      duration is required for grouping. Both counts must cover the same
+                      lifetime starts. Results are observational, not causal.
+                    </Text>
                     {creativePerformanceQuery.isLoading ? (
                       <Text type="supporting">
                         Loading creative performance…
@@ -651,6 +659,37 @@ export default function SocialAnalytics() {
                         Creative performance could not be loaded.
                       </Text>
                     ) : null}
+                    {creativePerformanceQuery.data?.hookPerformance?.length ? (
+                      <Table
+                        data={creativePerformanceQuery.data.hookPerformance.map((group, index) => ({
+                          id: index,
+                          window: group.window,
+                          traffic: group.traffic,
+                          format: group.format,
+                          mechanism: group.mechanism,
+                          intensity: group.intensity,
+                          category: group.category,
+                          duration: group.durationBand,
+                          posts: group.posts,
+                          starts: group.starts,
+                          rate: `${group.rate.toFixed(1)}%`,
+                        }))}
+                        idKey="id"
+                        density="compact"
+                        columns={[
+                          { key: "window", header: "Post age" },
+                          { key: "traffic", header: "Traffic" },
+                          { key: "format", header: "Format" },
+                          { key: "mechanism", header: "Opening mechanism" },
+                          { key: "intensity", header: "Intensity" },
+                          { key: "category", header: "Category" },
+                          { key: "duration", header: "Duration" },
+                          { key: "posts", header: "Posts" },
+                          { key: "starts", header: "Eligible starts" },
+                          { key: "rate", header: "Weighted 3-second rate" },
+                        ]}
+                      />
+                    ) : <Text type="supporting">No comparable grouped observations available.</Text>}
                     {creativePerformanceQuery.data ? (
                       creativePerformanceQuery.data.attribution.length ? (
                         <Table
@@ -661,6 +700,10 @@ export default function SocialAnalytics() {
                               variant: row.variant ?? "—",
                               format: row.format ?? "—",
                               hook: row.hook ?? "—",
+                              mechanism: row.openingHookMechanism ?? "N/A",
+                              intensity: row.openingHookIntensity ?? "N/A",
+                              rate: row.threeSecondRate == null ? "N/A" : `${row.threeSecondRate.toFixed(1)}%`,
+                              observed: row.observationTime ? `${new Date(row.observationTime).toLocaleString()} (age ${Math.round((row.postAgeSeconds ?? 0) / 3600)}h)` : "N/A",
                               views: numberLabel(row.metrics.views),
                               engagement: numberLabel(
                                 (row.metrics.likes ?? 0) +
@@ -679,6 +722,10 @@ export default function SocialAnalytics() {
                             { key: "variant", header: "Variant" },
                             { key: "format", header: "Format" },
                             { key: "hook", header: "Hook" },
+                            { key: "mechanism", header: "Opening mechanism" },
+                            { key: "intensity", header: "Intensity" },
+                            { key: "rate", header: "3-second rate" },
+                            { key: "observed", header: "Observed (post age)" },
                             { key: "views", header: "Views" },
                             { key: "engagement", header: "Engagement" },
                             { key: "coverage", header: "Metric coverage" },

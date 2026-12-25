@@ -33,14 +33,17 @@ describe("usersRouter Auto Review preferences", () => {
       user: { id: 42 },
     } as any).updatePreferences({
       marketplaceAutoReviewSocialPostAspectRatio: "1:1",
+      marketplaceAutoReviewHookIntensity: "wow",
     });
 
     expect(updateSet).toHaveBeenCalledWith({
       userPreferences: {
         keepExistingSetting: true,
         marketplaceAutoReviewSocialPostAspectRatio: "1:1",
+        marketplaceAutoReviewHookIntensity: "wow",
       },
     });
+    expect(result.marketplaceAutoReviewHookIntensity).toBe("wow");
     expect(result.marketplaceAutoReviewSocialPostAspectRatio).toBe("1:1");
   });
 });

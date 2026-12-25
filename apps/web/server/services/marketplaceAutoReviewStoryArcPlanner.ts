@@ -1,3 +1,5 @@
+import { openingStill, planOpeningHooks, readOpeningHook } from "./marketplaceAutoReviewVisualHooks";
+import { type HookIntensity, type OpeningHook, openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { z } from "zod";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
@@ -11,10 +13,7 @@ import {
   type CallLLMStructuredResult,
 } from "./callLLMStructured";
 import { getSkillByIdAsync, syncSingleSkillIfChanged } from "./skillRegistry";
-import {
-  isRepeatedReviewConcept,
-  type UsedReviewConcept,
-} from "./marketplaceAutoReviewUsedConcepts";
+import type { UsedReviewConcept } from "./marketplaceAutoReviewUsedConcepts";
 import {
   isMarketplaceCastLeadRole,
   marketplaceStoryWardrobeStylePrompt,
@@ -1794,6 +1793,7 @@ export type StagedStoryConceptOption = {
   storySummary: string;
   dialoguePreview: string;
   /** Full idea draft shown before a concept is converted into storyboard shots. */
+  openingHook?: OpeningHook;
   storyDraft?: string;
   /** Full spoken-dialogue draft for the idea, when the planner provides it. */
   dialogueDraft?: string;
@@ -1818,6 +1818,7 @@ export type StagedStoryArcPlan = {
     creditsUsed: number;
   };
   languagePlan?: StagedStoryArcLanguagePlan;
+  openingHook?: OpeningHook;
   conceptOptions?: StagedStoryConceptOption[];
   selectedConceptId?: string;
   /** Optional content metadata for downstream prompts and Page DNA analytics. */
@@ -1892,6 +1893,7 @@ export function buildStagedImagePrompt(input: {
    *  looks, which is every pre-existing run. */
   castLooks?: Record<string, ShotCastLook> | null;
 }): string {
+  input = { ...input, shot: openingStill(input.plan, input.shot) };
   const thai = input.plan.languagePlan?.promptLanguage === "th";
   const visualStyleDirective = input.plan.visualStyle
     ? marketplaceAutoReviewVisualStyleShotDirective(input.plan.visualStyle, "en")
@@ -2820,6 +2822,7 @@ export function buildStagedPlanView(plan: StagedStoryArcPlan) {
       : {}),
     storySummary: plan.storySummary,
     source: plan.source,
+    ...(plan.openingHook ? { openingHook: plan.openingHook } : {}),
     ...(plan.conceptOptions ? { conceptOptions: plan.conceptOptions } : {}),
     ...(plan.selectedConceptId
       ? { selectedConceptId: plan.selectedConceptId }
@@ -2898,7 +2901,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   experimentId?: string | null;
   targetAudience?: string | null;
   excludePromotionalContent?: boolean;
-  /** User guidance for the three generated review ideas; separate from product facts. */
+  hookIntensity?: HookIntensity;
+  hookConceptCount?: 3 | 5;
+  /** User guidance for review ideas, separate from product facts. */
   additionalIdeaGuidance?: string | null;
   /** User-supplied character guidance for productless Visual Entertainment. */
   characterBrief?: string | null;
@@ -3042,11 +3047,10 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       !isDocumentaryVisualExplainerContent &&
       clean(input.reviewFormat) === "drama_tie_in") ||
     (input.cast ?? []).some(member => member.source === "vd_character");
-  const requestedConceptCount = 3;
+  const requestedConceptCount = input.hookConceptCount === 5 ? 5 : 3;
   const tipsKnowledgeConfig = {
     ...normalizeMarketplaceAutoReviewTipsKnowledgeConfig(input.tipsKnowledgeConfig),
-    // Legacy topicCount values no longer control the idea picker. The user
-    // sees three concrete, reviewable drafts on every request.
+    // Legacy topicCount values do not override the explicit picker size.
     topicCount: requestedConceptCount,
   };
   const pageDna = clean(input.pageDna).slice(0, 2400);
@@ -3335,7 +3339,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       !explicitlyRequestsVisualOnlyStory(input.previousStorySummary)
   );
   const selectedConceptInstruction = input.selectedConcept
-    ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify(input.selectedConcept)}${selectedConceptRequestsSpokenDialogue ? "\nThe selected concept includes a spoken-dialogue draft. Preserve its spoken-audio intent in the storyboard and adapt the dialogue naturally to the scenes. Do not turn this selected concept into a visual-only story unless the user explicitly requests silence." : ""}`
+    ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify({ ...input.selectedConcept, openingHook: undefined })}${selectedConceptRequestsSpokenDialogue ? "\nThe selected concept includes a spoken-dialogue draft. Preserve its spoken-audio intent in the storyboard and adapt the dialogue naturally to the scenes. Do not turn this selected concept into a visual-only story unless the user explicitly requests silence." : ""}`
     : "";
   const directVisualStoryInstruction =
     input.skipConceptSelection && isDocumentaryVisualExplainerContent
@@ -3449,10 +3453,28 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
-    openingHookDirection,
+    input.hookIntensity === "natural" || input.hookIntensity === "attention"
+      ? "FIRST THREE SECONDS: Start in a recognizable everyday moment, build a simple visual question on mute, and reveal a clue within three seconds. No fantasy, added shots or invented claims. Preserve the selected opening."
+      : openingHookDirection,
+    ...(input.conceptsOnly && (usedReviewConcepts.length || priorConceptSuggestions.length)
+      ? ["Compare the premise, action and payoff to prior ideas the user has already been shown and confirmed choices. Use history as a variety cue only, never a rejection list."]
+      : []),
+    ...(input.hookIntensity || input.selectedConcept?.openingHook
+      ? [planOpeningHooks({
+          mode: contentMode,
+          requested: input.hookIntensity,
+          seed: creativeVariationSeed,
+          count: requestedConceptCount,
+          previous: [...usedReviewConcepts, ...priorConceptSuggestions],
+          seconds: input.shotDurationSeconds,
+        })]
+      : []),
     skillInstructions,
     ...(documentarySkillInstructions ? [documentarySkillInstructions] : []),
     runtimeInstructions,
+    ...(requestedConceptCount === 5 && !input.skipConceptSelection
+      ? ["For this request use exactly FIVE distinct conceptOptions whenever options are returned. This overrides the default three-option count. Keep each draft concise."]
+      : []),
     ...(generatedCharacterDirection ? [generatedCharacterDirection] : []),
   ].join("\n\n");
 
@@ -3491,6 +3513,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       reviewTone: toneKey,
       excludePromotionalContent: input.excludePromotionalContent !== false,
       revisionNotes: revisionNotes || undefined,
+      ...(input.hookConceptCount === 5 ? { requestedConceptCount } : {}),
       selectedConcept: input.selectedConcept,
       ...(creativeDirection ? { creativeDirection } : {}),
       ...(resolvedEmotionalDirection
@@ -3627,6 +3650,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     // These fields improve concept review when the model returns them. Keep
     // them optional so an incomplete creative draft never blocks storyboard
     // production; legacy concept records also remain readable.
+    openingHook: openingHookSchema.optional().catch(undefined),
     storyDraft: z.string().trim().min(1).max(4000).optional(),
     dialogueDraft: z.string().trim().min(1).max(8000).optional(),
   });
@@ -3634,6 +3658,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     .array(conceptOptionSchema)
     .length(requestedConceptCount);
   const ZodLLMPlanSchema = z.object({
+    openingHook: openingHookSchema.optional().catch(undefined),
     storySummary: z.string().optional(),
     creativeMetadata: z.object({
       presentationStyle: z.string().trim().min(1).max(80).optional(),
@@ -3738,6 +3763,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     if (input.conceptsOnly) {
       const planRevision = Math.max(1, Math.floor(input.revision ?? 1));
       const conceptOptions = llmRes.data.conceptOptions.map(option => ({
+        ...readOpeningHook(option.openingHook, contentMode, input.hookIntensity),
         conceptId: clean(option.conceptId),
         title: clean(option.title),
         angle: clean(option.angle),
@@ -3850,6 +3876,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         input.preservedConceptOptions ??
         (input.selectedConcept ? [input.selectedConcept] : []);
       const generatedConceptOptions = conceptOptionsSource.map(option => ({
+          ...readOpeningHook(option.openingHook, contentMode, input.hookIntensity),
           conceptId: clean(option.conceptId),
           title: clean(option.title),
           angle: clean(option.angle),
@@ -3931,6 +3958,9 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       const castById = new Map(
         (input.cast ?? []).map(member => [member.castId, member])
       );
+      const opening = input.skipConceptSelection
+        ? readOpeningHook(llmRes.data.openingHook, contentMode, input.hookIntensity).openingHook
+        : conceptOptions.find(option => option.conceptId === selectedConceptId)?.openingHook;
       const shots = generatedShots.map((shot: z.infer<typeof shotObjectSchema>, idx: number) => {
         const shotId = idx + 1;
         const hasReferenceCast = (input.cast?.length ?? 0) > 0;
@@ -4073,12 +4103,16 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           title: clean(shot.title),
           storySummary:
             clean(shot.storySummary) || clean(shot.visualSummary),
-          visualSummary: clean(shot.visualSummary),
+          visualSummary: idx === 0 && opening
+            ? [opening.firstFrame, opening.tension, opening.firstClue].join(" → ")
+            : clean(shot.visualSummary),
           productInShot: shot.productInShot,
           ...(clean(shot.cameraDirection)
             ? { cameraDirection: clean(shot.cameraDirection) }
             : {}),
-          movementDirection: clean(shot.movementDirection),
+          movementDirection: idx === 0 && opening
+            ? [opening.tension, opening.firstClue].join(" → ").slice(0, 240)
+            : clean(shot.movementDirection),
           ...(clean(shot.transition)
             ? { transition: clean(shot.transition) }
             : {}),
@@ -4262,6 +4296,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           contentMode,
           ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
           ...(selectedConceptId ? { selectedConceptId } : {}),
+          ...(opening ? { openingHook: opening } : {}),
           conceptOptions,
           ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(creativeDirection ? { creativeDirection } : {}),
@@ -4300,6 +4335,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           title: `Staged Story Arc (LLM: ${chosenModel})`,
           storySummary,
           conceptOptions,
+          ...(opening ? { openingHook: opening } : {}),
           ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(selectedConceptId ? { selectedConceptId } : {}),
           product: {

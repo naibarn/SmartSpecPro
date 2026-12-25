@@ -251,6 +251,11 @@ vi.mock("@/lib/trpc", () => ({
           };
         },
       },
+      listProductPreviewVideos: { useQuery: () => ({ data: [] }) },
+      updateStagedAutoReviewShotProductReferences: { useMutation: () => genericMutation() },
+      editAutoReviewSequentialShotImage: { useMutation: () => genericMutation() },
+      acceptAutoReviewSequentialShotImageEdit: { useMutation: () => genericMutation() },
+      discardAutoReviewSequentialShotImageEdit: { useMutation: () => genericMutation() },
       editStagedAutoReviewAudioPlan: { useMutation: () => genericMutation() },
       editStagedAutoReviewFinalAssembly: {
         useMutation: () => genericMutation(),
@@ -419,6 +424,7 @@ describe("StagedCheckpointReviewSurface — concept confirmation navigation", ()
         conceptOptions: [
           {
             conceptId: "idea-1",
+            openingHook: { version: 1, resolvedIntensity: "attention", mechanism: "macro_reveal", firstFrame: "Original frame", tension: "Pull back", firstClue: "Nozzle", payoff: "Bottle", subjectLink: "Shape", reason: "Design" },
             title: "เหตุการณ์ระหว่างเดินทาง",
             angle: "เล่าผ่านกิจวัตร",
             storySummary: "เพื่อนสองคนแก้ปัญหาระหว่างเดินทาง",
@@ -431,6 +437,7 @@ describe("StagedCheckpointReviewSurface — concept confirmation navigation", ()
     };
 
     render(<StagedCheckpointReviewSurface runId="run-1" />);
+    fireEvent.change(screen.getByLabelText("แก้คำบรรยายเฟรมแรก"), { target: { value: "Edited frame" } });
     fireEvent.click(
       screen.getByRole("button", { name: "ยืนยันแนวคิดและทำต่ออัตโนมัติ" })
     );
@@ -438,7 +445,7 @@ describe("StagedCheckpointReviewSurface — concept confirmation navigation", ()
     await waitFor(() => expect(mockRedraftMutate).toHaveBeenCalledTimes(1));
     expect(mockRedraftMutate).toHaveBeenCalledWith(
       expect.objectContaining({
-        selectedConcept: expect.objectContaining({ conceptId: "idea-1" }),
+        selectedConcept: expect.objectContaining({ conceptId: "idea-1", openingHook: expect.objectContaining({ firstFrame: "Edited frame", payoff: "Bottle" }) }),
         autoContinuation: {},
       })
     );

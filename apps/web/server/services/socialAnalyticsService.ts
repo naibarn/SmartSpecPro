@@ -320,8 +320,8 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function asNumber(value: string | number | null | undefined): number | null {
-  if (value === null || value === undefined || value === "") return null;
+function asNumber(value: unknown): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -412,6 +412,10 @@ export function buildSocialCreativeAttribution(
       text(metadata.publicationFormat) ??
       text(snapshot.publicationFormat),
     hook: text(creativeAttribution.hook),
+    conceptId: text(creativeAttribution.conceptId),
+    planRevision: typeof creativeAttribution.planRevision === "number" ? creativeAttribution.planRevision : null,
+    openingHookMechanism: text(creativeAttribution.openingHookMechanism),
+    openingHookIntensity: text(creativeAttribution.openingHookIntensity),
     ...(text(creativeAttribution.creativeFormat)
       ? { creativeFormat: text(creativeAttribution.creativeFormat) }
       : {}),
@@ -2333,11 +2337,79 @@ export async function getSocialAnalyticsDashboard(input: {
   };
 }
 
+/** CSV counts must describe the same observation and period; views are never a denominator. */
+export function threeSecondRate(metricsValue: unknown): number | null {
+  const metrics = Object.values(record(metricsValue)).map(record);
+  const starts = metrics.filter(metric => metric.canonicalName === "eligible_starts" && metric.status === "available");
+  const reached = metrics.filter(metric => metric.canonicalName === "starts_reached_3_seconds" && metric.status === "available");
+  if (starts.length !== 1 || reached.length !== 1 || starts[0].period !== "lifetime" || starts[0].period !== reached[0].period) return null;
+  const denominator = asNumber(starts[0].value as number | string | null);
+  const numerator = asNumber(reached[0].value as number | string | null);
+  if (denominator === null || numerator === null || !Number.isInteger(denominator) || !Number.isInteger(numerator) || denominator <= 0 || numerator < 0 || numerator > denominator) return null;
+  return numerator / denominator * 100;
+}
+
+type HookObservation = {
+  provider_post_id: string;
+  metadata: unknown;
+  metrics: unknown;
+  raw_source_values: unknown;
+  captured_at: string | Date;
+  post_age_seconds: number;
+};
+
+/** Deduplicate each post/window before summing cumulative counts. */
+export function aggregateHookObservations(observations: HookObservation[]) {
+  const latest = new Map<string, HookObservation>();
+  const metadataValue = (raw: unknown, name: string): string | null => {
+    const matches = Object.entries(record(raw)).filter(([key]) => new RegExp(`^${name}_\\d+$`).test(key));
+    return matches.length === 1 ? text(matches[0][1]) : null;
+  };
+  for (const observation of observations) {
+    const traffic = metadataValue(observation.raw_source_values, "traffic_type");
+    const window = metadataValue(observation.raw_source_values, "observation_window");
+    const version = metadataValue(observation.raw_source_values, "metric_version");
+    const expected = window === "24h" ? 86400 : window === "7d" ? 604800 : 0;
+    const tolerance = window === "24h" ? 3600 : 43200;
+    if ((traffic !== "paid" && traffic !== "organic") || version !== "1" || !expected ||
+        !Number.isFinite(observation.post_age_seconds) || Math.abs(observation.post_age_seconds - expected) > tolerance ||
+        threeSecondRate(observation.metrics) === null || !Number.isFinite(new Date(observation.captured_at).getTime())) continue;
+    const key = `${observation.provider_post_id}\0${window}\0${traffic}`;
+    const previous = latest.get(key);
+    if (!previous || new Date(observation.captured_at).getTime() > new Date(previous.captured_at).getTime()) latest.set(key, observation);
+  }
+  const groups = new Map<string, { window: string; traffic: string; mechanism: string; intensity: string; format: string; category: string; durationBand: string; starts: number; reached: number; posts: number; rate: number }>();
+  for (const observation of latest.values()) {
+    const traffic = metadataValue(observation.raw_source_values, "traffic_type")!;
+    const window = metadataValue(observation.raw_source_values, "observation_window")!;
+    const attribution = record(record(observation.metadata).creativeAttribution);
+    const mechanism = text(attribution.openingHookMechanism);
+    const intensity = text(attribution.openingHookIntensity);
+    const format = text(attribution.format) ?? text(record(observation.metadata).publicationFormat);
+    const category = text(attribution.category) ?? metadataValue(observation.raw_source_values, "content_category");
+    const duration = asNumber(attribution.durationSeconds as number | string | null);
+    if (!mechanism || !intensity || !format || !category || category.length > 120 || duration === null || duration < 3) continue;
+    const durationBand = duration < 15 ? "<15s" : duration < 30 ? "15–29s" : duration < 60 ? "30–59s" : "60s+";
+    const metrics = Object.values(record(observation.metrics)).map(record);
+    const starts = Number(metrics.find(metric => metric.canonicalName === "eligible_starts" && metric.status === "available")!.value);
+    const reached = Number(metrics.find(metric => metric.canonicalName === "starts_reached_3_seconds" && metric.status === "available")!.value);
+    const key = JSON.stringify([window, traffic, mechanism, intensity, format, category, durationBand]);
+    const group = groups.get(key) ?? { window, traffic, mechanism, intensity, format, category, durationBand, starts: 0, reached: 0, posts: 0, rate: 0 };
+    group.starts += starts; group.reached += reached; group.posts += 1;
+    group.rate = group.reached / group.starts * 100;
+    groups.set(key, group);
+  }
+  return Array.from(groups.values());
+}
+
 type CreativeAttributionRow = {
   social_post_id: number;
   provider_post_id: string;
   metadata: unknown;
   run_metadata: unknown;
+  observed_metrics: unknown;
+  observed_at: string | null;
+  post_age_seconds: number | null;
   views: string | number | null;
   likes: string | number | null;
   comments: string | number | null;
@@ -2368,6 +2440,9 @@ export async function getSocialCreativePerformance(input: {
       p.id AS social_post_id,
       p."providerPostId" AS provider_post_id,
       p.metadata AS metadata,
+      o.metrics AS observed_metrics,
+      o."capturedAt" AS observed_at,
+      EXTRACT(EPOCH FROM (o."capturedAt" - p."publishedAt"))::integer AS post_age_seconds,
       s.views::text AS views,
       s.likes::text AS likes,
       s.comments::text AS comments,
@@ -2378,6 +2453,14 @@ export async function getSocialCreativePerformance(input: {
       AND s."pageId" = p."pageId"
       AND s."providerPostId" = p."providerPostId"
       AND s."snapshotDate" <= ${dateTo}::date
+    LEFT JOIN LATERAL (
+      SELECT obs.metrics, obs."capturedAt"
+      FROM "social_post_metric_observations" obs
+      WHERE obs."tenantId" = p."tenantId" AND obs."pageId" = p."pageId"
+        AND obs."providerPostId" = p."providerPostId" AND obs."sourceType" = 'meta_csv'
+        AND obs."capturedAt" IS NOT NULL AND obs."capturedAt" < (${dateTo}::date + 1)
+      ORDER BY obs."capturedAt" DESC, obs.id DESC LIMIT 1
+    ) o ON true
     WHERE p."tenantId" = ${input.tenantId}
       AND p."pageId" = ${input.pageId}
       AND p."createdByUserId" = ${input.userId}
@@ -2388,22 +2471,46 @@ export async function getSocialCreativePerformance(input: {
       AND p.metadata->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
     ORDER BY p.id, s."snapshotDate" DESC NULLS LAST
   `);
-  const attribution = rows
-    .map(row =>
-      buildSocialCreativeAttribution({
-        socialPostId: row.social_post_id,
-        providerPostId: row.provider_post_id,
-        metadata: row.metadata,
-        metrics: row,
-      })
-    )
-    .filter((row): row is NonNullable<typeof row> => row !== null);
+  const attribution = rows.flatMap(row => {
+    const receipt = buildSocialCreativeAttribution({
+      socialPostId: row.social_post_id,
+      providerPostId: row.provider_post_id,
+      metadata: row.metadata,
+      metrics: row,
+    });
+    if (!receipt) return [];
+    const eligible = receipt.durationSeconds != null && receipt.durationSeconds >= 3 &&
+      row.post_age_seconds !== null && row.post_age_seconds >= 0;
+    return [{
+      ...receipt,
+      threeSecondRate: eligible ? threeSecondRate(row.observed_metrics) : null,
+      observationTime: row.observed_at,
+      postAgeSeconds: row.post_age_seconds,
+    }];
+  });
 
+  const observations = await db.execute(sql<HookObservation[]>`
+    SELECT p."providerPostId" AS provider_post_id, p.metadata, o.metrics,
+      o."rawSourceValues" AS raw_source_values, o."capturedAt" AS captured_at,
+      EXTRACT(EPOCH FROM (o."capturedAt" - p."publishedAt"))::integer AS post_age_seconds
+    FROM "social_posts" p
+    JOIN "social_post_metric_observations" o ON o."tenantId" = p."tenantId"
+      AND o."pageId" = p."pageId" AND o."providerPostId" = p."providerPostId"
+      AND o."sourceType" = 'meta_csv' AND o."capturedAt" IS NOT NULL
+      AND o."capturedAt" < (${dateTo}::date + 1)
+    WHERE p."tenantId" = ${input.tenantId} AND p."pageId" = ${input.pageId}
+      AND p."createdByUserId" = ${input.userId} AND p.status = 'published'
+      AND p."providerPostId" IS NOT NULL AND p."publishedAt" >= ${dateFrom}::date
+      AND p."publishedAt" < (${dateTo}::date + 1)
+      AND p.metadata->>'source' = 'marketplace_auto_review_reels'
+    ORDER BY o."capturedAt" DESC, o.id DESC
+  `);
   return {
     pageId: input.pageId,
     dateFrom,
     dateTo,
     attribution,
+    hookPerformance: aggregateHookObservations(observations),
     dataSource: {
       provider: "meta",
       scope: "published Auto Review receipts matched to Meta post IDs",

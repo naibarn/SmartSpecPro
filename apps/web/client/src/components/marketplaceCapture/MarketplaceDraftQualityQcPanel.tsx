@@ -1,3 +1,4 @@
+import { HookQuality } from "@/components/marketplace/HookQuality";
 import { useMemo, useState } from "react";
 import { CheckCircle2, CircleAlert, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -239,6 +240,7 @@ export function MarketplaceDraftQualityQcPanel(props: {
               )}
             </div>
           ) : null}
+          <HookQuality evidence={report.hookQualityEvidence} />
           {report.pass ? <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><CheckCircle2 className="h-4 w-4" />{isEnglish ? "QC passed. You can review the draft and approve it." : "QC ผ่านแล้ว คุณยังอ่าน Draft ได้ และสามารถกดยืนยันได้"}</div> : null}
         </>
       ) : null}

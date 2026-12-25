@@ -1,3 +1,4 @@
+import { openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { marketplaceAutoReviewRuns } from "../../drizzle/schema";
 import type { getDb } from "../db";
@@ -8,7 +9,7 @@ import type {
 
 export type UsedReviewConcept = Pick<
   StagedStoryConceptOption,
-  "title" | "angle" | "storySummary"
+  "title" | "angle" | "storySummary" | "openingHook"
 >;
 
 type ReviewConceptHistoryRow = {
@@ -29,7 +30,9 @@ function readConcept(value: unknown): UsedReviewConcept | null {
     typeof text === "string"
       ? text.trim().replace(/\s+/gu, " ").slice(0, maxLength)
       : "";
+  const hook = openingHookSchema.safeParse((value as Record<string, unknown>).openingHook);
   const concept = {
+    ...(hook.success ? { openingHook: hook.data } : {}),
     title: clean(title, 160),
     angle: clean(angle, 320),
     storySummary: clean(storySummary ?? rationale, 500),
@@ -122,11 +125,22 @@ export function rememberUsedReviewConcept(
 
 export async function loadReviewConceptHistory(
   db: Awaited<ReturnType<typeof getDb>>,
-  run: Pick<typeof marketplaceAutoReviewRuns.$inferSelect, "id" | "userId" | "tenantId" | "productId">
+  run: Pick<typeof marketplaceAutoReviewRuns.$inferSelect, "id" | "userId" | "tenantId" | "productId"> & { metadataJson?: unknown }
 ) {
   if (!run.tenantId) throw new Error("STAGED_STORY_PLAN_OWNER_CONTEXT_REQUIRED");
+  type PageScope = { pageId?: number };
+  const anchors = (run.metadataJson as { referenceAnchors?: {
+    sourceMetadata?: { auditMetadata?: { socialGrowth?: PageScope } };
+    socialGrowthContext?: PageScope;
+  } } | null)?.referenceAnchors;
+  const pageId = anchors?.sourceMetadata?.auditMetadata?.socialGrowth?.pageId ??
+    anchors?.socialGrowthContext?.pageId;
   const table = marketplaceAutoReviewRuns;
   const metadata = table.metadataJson;
+  const historyPage = sql`coalesce(
+    ${metadata} #>> '{referenceAnchors,sourceMetadata,auditMetadata,socialGrowth,pageId}',
+    ${metadata} #>> '{referenceAnchors,socialGrowthContext,pageId}'
+  )`;
   const plan = sql`(${metadata} #> '{stagedPipeline,plan}')`;
   const rows = await db
     .select({
@@ -159,7 +173,8 @@ export async function loadReviewConceptHistory(
       run.productId
         ? eq(table.productId, run.productId)
         : isNull(table.productId),
-      ne(table.id, run.id)
+      ne(table.id, run.id),
+      pageId == null ? sql`${historyPage} is null` : sql`${historyPage} = ${String(pageId)}`
     ))
     .orderBy(desc(table.createdAt));
   return {

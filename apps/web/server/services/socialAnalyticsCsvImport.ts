@@ -7,6 +7,8 @@ const MAX_CELL_LENGTH = 10_000;
 
 export type CsvMetric = {
   canonicalName:
+    | "eligible_starts"
+    | "starts_reached_3_seconds"
     | "views"
     | "impressions"
     | "reach"
@@ -249,6 +251,8 @@ const METRIC_ALIASES: Array<{
   metricName: CsvMetric["canonicalName"];
   headers: Set<string>;
 }> = [
+  { metricName: "eligible_starts", headers: new Set(["eligible_starts"]) },
+  { metricName: "starts_reached_3_seconds", headers: new Set(["starts_reached_3_seconds"]) },
   {
     metricName: "average_watch_time",
     headers: new Set([
@@ -394,6 +398,9 @@ function classifyColumn(header: string, index: number): CsvColumn | null {
       return { header, normalized, key: `${normalized}_${index}`, kind };
     }
   }
+  if (normalized === "eligible_starts" || normalized === "starts_reached_3_seconds") {
+    return { header, normalized, key: `${normalized}_${index}`, kind: "metric", metricName: normalized };
+  }
   const metricHeader = normalized
     .replace(/(^|_)(last|past)_\d+_days?(?=_|$)/gu, "_")
     .replace(/(^|_)(lifetime|all_time|total_lifetime)(?=_|$)/gu, "_")
@@ -475,6 +482,7 @@ function inferUnit(
   metricName: CsvMetric["canonicalName"],
   normalized: string
 ): string {
+  if (metricName === "eligible_starts" || metricName === "starts_reached_3_seconds") return "count";
   if (
     metricName === "revenue" ||
     metricName === "content_monetization_revenue"
@@ -934,7 +942,9 @@ export function parseSocialAnalyticsCsv(input: {
         value,
         unit: inferUnit(column.metricName, column.normalized),
         period:
-          inferPeriod(column.normalized) === "unspecified" && rowLevelPeriod
+          column.metricName === "eligible_starts" || column.metricName === "starts_reached_3_seconds"
+            ? "lifetime"
+            : inferPeriod(column.normalized) === "unspecified" && rowLevelPeriod
             ? rowLevelPeriod
             : inferPeriod(column.normalized),
         status,

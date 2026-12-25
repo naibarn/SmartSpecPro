@@ -1,3 +1,4 @@
+import { hookIntensitySchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { and, eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { getDb } from "../db";
@@ -1689,6 +1690,8 @@ export async function buildStagedPlanAndMetadataForInit(
     cast,
   });
   const plan = await generateStagedStoryArcPlanWithLLM({
+    hookConceptCount: record(base.referenceAnchors).hookConceptCount === 5 ? 5 as const : 3 as const,
+    hookIntensity: hookIntensitySchema.safeParse(record(base.referenceAnchors).hookIntensity).data,
     runId: run.id,
     userId: run.userId ?? undefined,
     tenantId: run.tenantId ?? undefined,
@@ -1874,6 +1877,8 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
   const resolvedShotDurationSeconds =
     shotDurationSeconds ?? current.shots[0]?.durationSeconds;
   const sharedPlanInput = {
+    hookConceptCount: record(base.referenceAnchors).hookConceptCount === 5 ? 5 as const : 3 as const,
+    hookIntensity: hookIntensitySchema.safeParse(record(base.referenceAnchors).hookIntensity).data,
     runId: params.run.id,
     product: current.product,
     ...(base.creativeDirection?.enabled === true ? { creativeDirection: base.creativeDirection } : {}),

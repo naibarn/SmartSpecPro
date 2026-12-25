@@ -1,3 +1,4 @@
+import { hookIntensitySchema } from "./visualHooks";
 import { z } from "zod";
 import { ProductionAgentsSdkCapabilityManifestSchema as AgentRuntimeProductionAgentsSdkCapabilityManifestSchema } from "../agentRuntime/types";
 import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "./productContext";
@@ -273,6 +274,8 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
       .optional(),
     // Additive creative metadata. Parsing is intentionally permissive here;
     // the enrichment layer normalizes/ignores malformed optional values.
+    hookIntensity: hookIntensitySchema.optional(),
+    hookConceptCount: z.union([z.literal(3), z.literal(5)]).optional(),
     emotionalDirection: z.unknown().optional(),
     storytellingStructure: z
       .enum([

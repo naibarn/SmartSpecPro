@@ -1,3 +1,4 @@
+import { openingStill } from "./marketplaceAutoReviewVisualHooks";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   buildStagedImagePrompt,
@@ -101,6 +102,7 @@ export function buildValidatedStagedImagePromptFallback(input: {
   }>;
 }): string {
   const maxChars = input.maxChars ?? resolveImageModelMaxPromptLength(input.modelId);
+  input = { ...input, shot: openingStill(input.plan, input.shot) };
   const original = buildStagedImagePrompt(input);
   if (isCompleteStagedImagePrompt(original, maxChars)) return original;
 

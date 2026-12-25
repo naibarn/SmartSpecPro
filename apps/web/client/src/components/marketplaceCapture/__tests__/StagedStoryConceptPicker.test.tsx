@@ -86,4 +86,19 @@ describe("StagedStoryConceptPicker", () => {
       true
     );
   });
+  it("shows and edits a structured opening without changing other fields", () => {
+    const onApply = vi.fn();
+    const openingHook = { version: 1 as const, resolvedIntensity: "attention" as const,
+      mechanism: "macro_reveal" as const, firstFrame: "A close-up of a bottle",
+      tension: "The camera pulls back", firstClue: "A spray nozzle appears",
+      payoff: "The bottle is revealed", subjectLink: "The bottle shape", reason: "Uses its design" };
+    render(<StagedStoryConceptPicker locale="en" planRevision={1} onApply={onApply} options={[
+      { conceptId: "one", title: "Bottle", angle: "Close up", storySummary: "A reveal", dialoguePreview: "A bottle", openingHook },
+    ]} />);
+    expect(screen.getByText(/The bottle is revealed/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Edit the first-frame description"), { target: { value: "A glint on the cap" } });
+    fireEvent.click(screen.getByRole("button", { name: "ยืนยันแนวคิดและทำต่ออัตโนมัติ" }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ openingHook: { ...openingHook, firstFrame: "A glint on the cap" } }), true);
+  });
+
 });

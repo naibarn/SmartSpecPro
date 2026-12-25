@@ -196,6 +196,10 @@ describe("social analytics metric helpers", () => {
       variant: "lifestyle",
       format: "product_faq",
       hook: "product_question",
+      conceptId: null,
+      planRevision: null,
+      openingHookMechanism: null,
+      openingHookIntensity: null,
       metrics: { views: 100, likes: 8, comments: null, shares: 2 },
       metricCoverage: {
         available: ["views", "likes", "shares"],
@@ -216,5 +220,56 @@ describe("social analytics metric helpers", () => {
         userEvidenceCount: 0,
       },
     });
+  });
+});
+
+describe("three-second observation", () => {
+  it("uses only matching valid starts and reached counts", async () => {
+    const { threeSecondRate } = await import("../socialAnalyticsService");
+    const metric = (canonicalName: string, value: number, period = "lifetime") => ({ canonicalName, value, period, status: "available" });
+    const counts = { a: metric("eligible_starts", 100), b: metric("starts_reached_3_seconds", 60) };
+    expect(threeSecondRate(counts)).toBe(60);
+    expect(threeSecondRate({ ...counts, b: metric("starts_reached_3_seconds", 101) })).toBeNull();
+    expect(threeSecondRate({ ...counts, a: metric("eligible_starts", 0) })).toBeNull();
+    expect(threeSecondRate({ ...counts, b: metric("starts_reached_3_seconds", -1) })).toBeNull();
+    expect(threeSecondRate({ ...counts, b: metric("starts_reached_3_seconds", 60, "day") })).toBeNull();
+    expect(threeSecondRate({ a: metric("views", 100), b: counts.b })).toBeNull();
+  });
+});
+
+
+describe("published opening hook attribution", () => {
+  it("uses only the selected concept in the persisted plan", async () => {
+    const { buildMarketplaceAutoReviewCreativeAttribution } = await import("../marketplaceAutoReviewCreativeAttribution");
+    const plan = { planRevision: 4, selectedConceptId: "chosen", conceptOptions: [
+      { conceptId: "old", openingHook: { mechanism: "old", resolvedIntensity: "low" } },
+      { conceptId: "chosen", openingHook: { mechanism: "reveal", resolvedIntensity: "high" } },
+    ] };
+    expect(buildMarketplaceAutoReviewCreativeAttribution({ stagedPipeline: { planView: plan } })).toMatchObject({ conceptId: "chosen", planRevision: 4, openingHookMechanism: "reveal", openingHookIntensity: "high" });
+    expect(buildMarketplaceAutoReviewCreativeAttribution({ stagedPipeline: { planView: { ...plan, selectedConceptId: "missing" } } })).not.toHaveProperty("openingHookMechanism");
+    expect(buildMarketplaceAutoReviewCreativeAttribution({ stagedPipeline: { planView: { planRevision: 5, openingHook: { mechanism: "direct", resolvedIntensity: "low" } } } })).toMatchObject({ planRevision: 5, openingHookMechanism: "direct", openingHookIntensity: "low" });
+  });
+});
+
+describe("comparable opening hook observations", () => {
+  it("weights counts, separates traffic and deduplicates cumulative snapshots", async () => {
+    const { aggregateHookObservations } = await import("../socialAnalyticsService");
+    const make = (id: string, starts: number, reached: number, traffic = "organic", hour = 24) => ({
+      provider_post_id: id,
+      metadata: { creativeAttribution: { openingHookMechanism: "reveal", openingHookIntensity: "high", format: "reel", durationSeconds: 20 } },
+      metrics: { a: { canonicalName: "eligible_starts", status: "available", period: "lifetime", value: starts }, b: { canonicalName: "starts_reached_3_seconds", status: "available", period: "lifetime", value: reached } },
+      raw_source_values: { metric_version_4: "1", observation_window_5: "24h", traffic_type_6: traffic, content_category_7: "beauty" },
+      captured_at: new Date(`2026-12-02T${String(hour).padStart(2, "0")}:00:00Z`.replace("T24:", "T00:")),
+      post_age_seconds: 86400,
+    });
+    const a = make("a", 100, 50);
+    const b = make("b", 900, 90);
+    const paid = make("c", 100, 80, "paid");
+    const groups = aggregateHookObservations([a, a, b, paid, { ...b, provider_post_id: "bad", post_age_seconds: 2 }]);
+    expect(groups).toHaveLength(2);
+    expect(groups.find(group => group.traffic === "organic")).toMatchObject({ posts: 2, starts: 1000 });
+    expect(groups.find(group => group.traffic === "organic")?.rate).toBeCloseTo(14);
+    expect(groups.find(group => group.traffic === "paid")).toMatchObject({ posts: 1, rate: 80 });
+    expect(aggregateHookObservations([{ ...a, raw_source_values: {} }])).toEqual([]);
   });
 });

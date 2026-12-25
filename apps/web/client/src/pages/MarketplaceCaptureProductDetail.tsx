@@ -1,3 +1,5 @@
+import { resolveAutoReviewHookIntensity } from "@/lib/marketplaceCaptureAutoReviewPreferences";
+import { hookIntensities, type HookIntensity } from "@shared/marketplaceAutoReview/visualHooks";
 import {
   useCallback,
   useEffect,
@@ -3152,6 +3154,17 @@ export default function MarketplaceCaptureProductDetail() {
   const { confirm } = useConfirm();
   const { t, locale } = useScopedTranslation(["common"]);
   const isThaiLocale = locale === "th";
+  const hookPreferences = trpc.users.getPreferences.useQuery();
+  const saveHookPreferences = trpc.users.updatePreferences.useMutation({
+    onSuccess: () => { void hookPreferences.refetch(); },
+    onError: () => toast.error(isThaiLocale
+      ? "ใช้ค่านี้กับงานปัจจุบัน แต่บันทึกค่าเริ่มต้นไม่สำเร็จ"
+      : "Applied to this job. Could not save the default."),
+  });
+  const [jobHookIntensity, setJobHookIntensity] = useState<HookIntensity | undefined>();
+  const [hookConceptCount, setHookConceptCount] = useState<3 | 5>(3);
+  const hookIntensity = resolveAutoReviewHookIntensity(jobHookIntensity, hookPreferences.data?.marketplaceAutoReviewHookIntensity);
+
   const visualEntertainmentCopy = VISUAL_ENTERTAINMENT_UI_COPY[
     isThaiLocale ? "th" : "en"
   ];
@@ -6780,6 +6793,9 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent,
         requiredRoles,
         contentMode: autoReviewContentMode,
+        ...(creationIntent === "auto_review_video" || creationIntent === "video"
+          ? { hookIntensity, ...(hookConceptCount === 5 ? { hookConceptCount: 5 as const } : {}) }
+          : {}),
         productDemoMode: autoReviewProductDemoMode,
         ...(autoReviewVisualStyle !== "auto"
           ? { visualStyle: autoReviewVisualStyle }
@@ -6989,6 +7005,8 @@ export default function MarketplaceCaptureProductDetail() {
       };
     },
     [
+      hookIntensity,
+      hookConceptCount,
       autoReviewCharacterBrief,
       autoReviewCharacterMode,
       creativePresetsForContentMode,
@@ -8933,6 +8951,36 @@ export default function MarketplaceCaptureProductDetail() {
             size="sm"
           />
         </div>
+        <Selector
+          label={isThaiLocale ? "ความดึงดูดช่วงเปิดเรื่อง" : "Opening hook intensity"}
+          value={hookIntensity}
+          options={hookIntensities.map((value, index) => ({
+            value,
+            label: (isThaiLocale
+              ? ["Auto · ให้ AI เลือก", "Natural · เป็นธรรมชาติ", "Attention · สะดุดตา", "WOW · เหนือความคาดหมาย", "Extreme Fantasy · แฟนตาซีเต็มรูปแบบ"]
+              : ["Auto · AI chooses", "Natural", "Attention", "WOW", "Extreme Fantasy"])[index],
+          }))}
+          description={isThaiLocale
+            ? ({ auto: "AI เลือกจากสินค้าและบริบท", natural: "เริ่มจากเหตุการณ์จริงที่คุ้นเคย", attention: "ใช้มุมแปลกหรือปริศนาใกล้ตัว", wow: "ใช้ภาพเปลี่ยนฉากหรือสัดส่วนที่น่าประหลาดใจ", extreme_fantasy: "ใช้โลกสมมติชัดเจนโดยคงตัวตนสินค้า" }[hookIntensity] + " · มีผลเมื่อสร้างไอเดียใหม่")
+            : ({ auto: "AI chooses for the product and context", natural: "Start with a familiar real-life moment", attention: "Use an unusual view or relatable puzzle", wow: "Surprise with a visual transition or scale", extreme_fantasy: "Use a clearly fictional world while retaining product identity" }[hookIntensity] + " · Applies to new ideas") }
+          onChange={value => {
+            const selected = value as HookIntensity;
+            setJobHookIntensity(selected);
+            saveHookPreferences.mutate({ marketplaceAutoReviewHookIntensity: selected });
+          }}
+          size="sm"
+        />
+        <Selector
+          label={isThaiLocale ? "จำนวนแนวคิด" : "Number of ideas"}
+          value={String(hookConceptCount)}
+          options={[{ value: "3", label: isThaiLocale ? "3 แนวคิด (ค่าเริ่มต้น)" : "3 ideas (default)" }, { value: "5", label: isThaiLocale ? "5 แนวคิด" : "5 ideas" }]}
+          onChange={value => setHookConceptCount(value === "5" ? 5 : 3)}
+          description={isThaiLocale ? "ใช้กับการสร้างแนวคิดครั้งถัดไป" : "Applies to the next idea generation"}
+          size="sm"
+        />
+        <Text type="supporting">{isThaiLocale
+          ? `ตัวอย่างสำหรับ ${firstCompactText(item.productName, item.title, item.name) || "หัวข้อนี้"}: ${{ auto: "เริ่มด้วยรายละเอียดที่ชวนสงสัยแล้วเฉลย", natural: "เปิดด้วยการหยิบมาใช้ในชีวิตประจำวัน", attention: "เปิดด้วยมุมใกล้ที่ทำให้สงสัยก่อนเผยภาพเต็ม", wow: "ให้เงาของสินค้าเปลี่ยนเป็นภาพฉากก่อนเผยสินค้า", extreme_fantasy: "สำรวจโลกจำลองรอบสินค้าก่อนกลับมาเห็นของจริง" }[hookIntensity]}`
+          : `Example for ${firstCompactText(item.productName, item.title, item.name) || "this topic"}: ${{ auto: "start with an intriguing detail and reveal it", natural: "begin with a familiar everyday moment", attention: "show a puzzling close-up before the full view", wow: "transform its silhouette into a scene before revealing it", extreme_fantasy: "explore a fictional world around it before returning to the real item" }[hookIntensity]}.`}</Text>
         <MarketplaceAutoReviewEmotionalDirectionControls
           locale={isThaiLocale ? "th" : "en"}
           primaryValue={

@@ -1,3 +1,5 @@
+import { openingStill } from "./marketplaceAutoReviewVisualHooks";
+import { editOpeningFrame, hookIntensitySchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { readMarketplacePrivateRenderDraft } from "./marketplaceAutoReviewPrivateRenderDraft";
 import { createHash } from "node:crypto";
@@ -7615,7 +7617,10 @@ export function buildStagedSingleShotRefreshInput(input: {
   const shot = staged.shots.find(item => item.shotId === input.shotId);
   const plan = (input.metadata as any).stagedPipeline?.plan as
     StagedStoryArcPlan | undefined;
-  const planShot = plan?.shots.find(item => item.shotId === input.shotId);
+  const sourceShot = plan?.shots.find(item => item.shotId === input.shotId);
+  const planShot = plan && sourceShot && input.stage === "image"
+    ? openingStill(plan, sourceShot)
+    : sourceShot;
   if (!shot || !plan || !planShot) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -9396,8 +9401,9 @@ export async function redraftStagedAutoReviewPlan(input: {
     });
   }
   const selectedConcept = input.selectedConcept
-    ? current.conceptOptions?.find(
-        option => option.conceptId === input.selectedConcept?.conceptId
+    ? editOpeningFrame(
+        current.conceptOptions?.find(option => option.conceptId === input.selectedConcept?.conceptId),
+        input.selectedConcept.openingHook
       )
     : undefined;
   if (input.selectedConcept && !selectedConcept) {
@@ -9626,6 +9632,8 @@ export async function redraftStagedAutoReviewPlan(input: {
     revision: metadata.planReview.planRevision + 1,
     reviewTone,
     storytellingStructure,
+    hookConceptCount: anchors.hookConceptCount === 5 ? 5 : 3,
+    hookIntensity: hookIntensitySchema.safeParse(anchors.hookIntensity).data,
     contentMode: current.contentMode ?? anchors.contentMode,
     tipsKnowledgeConfig: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
       current.tipsKnowledge ?? anchors.tipsKnowledge

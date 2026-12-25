@@ -44,6 +44,7 @@ const MARKETPLACE_DRAFT_QC_JUDGE_OUTPUT_CONTRACT = [
   "Return exactly one JSON object with required top-level keys criteria, criticalFails, strengths, weaknesses, and recommendations.",
   `criteria must be an array with exactly ${MARKETPLACE_DRAFT_QC_CRITERIA.length} entries, one for every rubric item below.`,
   "Each criteria entry must have criterionId (exact machine key), rawScore (number from 0 to 5), and evidence (specific text evidence or a concrete missing element).",
+  "Optionally return hookQualityEvidence with keys clarity, curiosity, relevance, payoff, feasibility; each has level none, partial, or complete, a specific reason, and a specific suggestion. Judge the opening plan on silent clarity, curiosity, subject relevance, timed clue and payoff, and novelty and media feasibility respectively. Omit dimensions without evidence; do not infer clip quality from a plan. This is advisory and must not alter the existing rubric weights.",
   "Use a top-level criteria array of criterion objects; do not return a prose-only rubric or an overall score in place of criteria.",
   "Do not omit criteria, replace it with a summary/overall score, or return the scorecard nested under another key.",
   "Use empty arrays only when there are no criticalFails, strengths, weaknesses, or recommendations.",

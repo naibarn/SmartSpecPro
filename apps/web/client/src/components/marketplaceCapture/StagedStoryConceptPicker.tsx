@@ -1,8 +1,22 @@
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import type { OpeningHook } from "@shared/marketplaceAutoReview/visualHooks";
 import { useEffect, useId, useState } from "react";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { MarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
+
+const hookMechanismLabels: Record<string, [string, string]> = {
+  impossible_world: ["โลกเหนือจริง", "Impossible world"], extreme_action: ["แอ็กชันสุดขั้ว", "Extreme action"],
+  luxury_fantasy: ["แฟนตาซีหรูหรา", "Luxury fantasy"], giant_product: ["สินค้าขนาดยักษ์", "Giant product"],
+  miniature_world: ["โลกจิ๋ว", "Miniature world"], gravity_break: ["ท้าทายแรงโน้มถ่วง", "Gravity break"],
+  time_freeze: ["หยุดเวลา", "Time freeze"], unexpected_pov: ["มุมมองคาดไม่ถึง", "Unexpected viewpoint"],
+  macro_reveal: ["เผยภาพระยะใกล้", "Macro reveal"], visual_transformation: ["ภาพเปลี่ยนรูป", "Visual transformation"],
+  comedy_chaos: ["ความวุ่นวายชวนขำ", "Comedy chaos"], emotional_surprise: ["อารมณ์เหนือคาด", "Emotional surprise"],
+  relatable_pain: ["ปัญหาใกล้ตัว", "Relatable problem"], curiosity_gap: ["ปริศนาชวนติดตาม", "Curiosity gap"],
+  satisfying_visual: ["ภาพชวนเพลิน", "Satisfying visual"],
+};
 
 export type StagedStoryConceptOption = {
   conceptId: string;
@@ -12,6 +26,7 @@ export type StagedStoryConceptOption = {
   dialoguePreview: string;
   storyDraft?: string;
   dialogueDraft?: string;
+  openingHook?: OpeningHook;
 };
 
 export function StagedStoryConceptPicker(props: {
@@ -22,6 +37,7 @@ export function StagedStoryConceptPicker(props: {
   generatedShotCount?: number;
   generationStatus?: "idle" | "generating" | "complete" | "failed";
   disabled?: boolean;
+  locale?: "th" | "en";
   contentMode?: MarketplaceAutoReviewContentMode;
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
@@ -33,16 +49,23 @@ export function StagedStoryConceptPicker(props: {
     ? props.selectedConceptId!
     : firstConceptId;
   const [chosenConceptId, setChosenConceptId] = useState(defaultConceptId);
+  const [firstFrameEdits, setFirstFrameEdits] = useState<Record<string, string>>({});
+  const thai = props.locale !== "en";
 
   useEffect(() => {
     setChosenConceptId(defaultConceptId);
+    setFirstFrameEdits({});
   }, [props.planRevision, props.selectedConceptId, firstConceptId]);
 
   const chosenConcept = props.options.find(
     option => option.conceptId === chosenConceptId
   );
+  const editedFirstFrame = firstFrameEdits[chosenConceptId];
   const currentConceptSelected =
-    Boolean(chosenConcept) && chosenConceptId === props.selectedConceptId;
+    Boolean(chosenConcept) && chosenConceptId === props.selectedConceptId && editedFirstFrame === undefined;
+  const selectedWithEdit = chosenConcept && editedFirstFrame !== undefined && chosenConcept.openingHook
+    ? { ...chosenConcept, openingHook: { ...chosenConcept.openingHook, firstFrame: editedFirstFrame.trim() } }
+    : chosenConcept;
   const expectedShotLabel =
     typeof props.expectedShotCount === "number"
       ? `${props.expectedShotCount} ช็อต`
@@ -139,6 +162,20 @@ export function StagedStoryConceptPicker(props: {
                     </span>
                   </span>
                 </span>
+                {option.openingHook ? (
+                  <Text as="span" type="supporting">
+                    <strong>{thai ? "ภาพเปิด" : "Opening hook"}: </strong>
+                    {option.openingHook.customName || hookMechanismLabels[option.openingHook.mechanism]?.[thai ? 0 : 1] || option.openingHook.mechanism} · {option.openingHook.resolvedIntensity}
+                    {([ [thai ? "เฟรมแรก" : "First frame", option.openingHook.firstFrame],
+                      [thai ? "เหตุการณ์" : "Tension", option.openingHook.tension],
+                      [thai ? "เบาะแส" : "First clue", option.openingHook.firstClue],
+                      [thai ? "จุดเฉลย" : "Payoff", option.openingHook.payoff],
+                      [thai ? "ความเชื่อมโยง" : "Subject link", option.openingHook.subjectLink],
+                      [thai ? "เหตุผล" : "Why it fits", option.openingHook.reason] ] as const).map(([label, value]) => (
+                      <Text as="span" type="supporting" key={label}><br /><strong>{label}: </strong>{value}</Text>
+                    ))}
+                  </Text>
+                ) : null}
                 <span className="mt-2 block text-xs leading-5 text-slate-700">
                   {option.storySummary}
                 </span>
@@ -166,6 +203,15 @@ export function StagedStoryConceptPicker(props: {
         </Grid>
       </RadioGroup>
 
+      {chosenConcept?.openingHook ? (
+        <TextArea
+          label={thai ? "แก้คำบรรยายเฟรมแรก" : "Edit the first-frame description"}
+          value={editedFirstFrame ?? chosenConcept.openingHook.firstFrame}
+          maxLength={300}
+          isDisabled={props.disabled || props.generationStatus === "generating"}
+          onChange={value => setFirstFrameEdits(previous => ({ ...previous, [chosenConceptId]: value }))}
+        />
+      ) : null}
       {props.generationStatus === "generating" ? (
         <p
           role="status"
@@ -200,8 +246,8 @@ export function StagedStoryConceptPicker(props: {
           <Button
             type="button"
             size="sm"
-            disabled={props.disabled || props.generationStatus === "generating"}
-            onClick={() => props.onApply(chosenConcept, true)}
+            disabled={props.disabled || props.generationStatus === "generating" || !selectedWithEdit?.openingHook?.firstFrame && editedFirstFrame !== undefined}
+            onClick={() => selectedWithEdit && props.onApply(selectedWithEdit, true)}
           >
             {props.generationStatus === "generating"
               ? "กำลังทำ Storyboard และ Prompt..."
@@ -211,8 +257,8 @@ export function StagedStoryConceptPicker(props: {
             type="button"
             size="sm"
             variant="outline"
-            disabled={props.disabled || props.generationStatus === "generating"}
-            onClick={() => props.onApply(chosenConcept, false)}
+            disabled={props.disabled || props.generationStatus === "generating" || !selectedWithEdit?.openingHook?.firstFrame && editedFirstFrame !== undefined}
+            onClick={() => selectedWithEdit && props.onApply(selectedWithEdit, false)}
           >
             ทำ Storyboard แล้วตรวจเอง
           </Button>

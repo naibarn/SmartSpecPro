@@ -1,3 +1,4 @@
+import { hookIntensities } from "../../shared/marketplaceAutoReview/visualHooks";
 /**
  * User Management tRPC Router
  * Admin-only routes for managing users
@@ -157,6 +158,7 @@ const updatePreferencesSchema = z.object({
   translationModel: z.string().max(100).optional(),
   displayLocale: z.enum(SUPPORTED_LANGUAGES).optional(),
   marketplaceAutoReviewSocialPostAspectRatio: z.enum(["1:1", "4:5", "9:16"]).optional(),
+  marketplaceAutoReviewHookIntensity: z.enum(hookIntensities).optional(),
   localAi: localAiPreferencesSchema.partial().optional(),
 });
 
@@ -195,6 +197,7 @@ const userPreferencesOutputSchema = z
     translationModel: z.string().max(100).optional(),
     displayLocale: z.enum(SUPPORTED_LANGUAGES).optional(),
     marketplaceAutoReviewSocialPostAspectRatio: z.enum(["1:1", "4:5", "9:16"]).optional(),
+    marketplaceAutoReviewHookIntensity: z.enum(hookIntensities).optional(),
     workerAccessKeys: z.array(workerAccessKeyRecordSchema).default([]),
     privateVault: z
       .object({
@@ -1179,6 +1182,9 @@ export const usersRouter = router({
       if (input.marketplaceAutoReviewSocialPostAspectRatio !== undefined) {
         updated.marketplaceAutoReviewSocialPostAspectRatio =
           input.marketplaceAutoReviewSocialPostAspectRatio;
+      }
+      if (input.marketplaceAutoReviewHookIntensity !== undefined) {
+        updated.marketplaceAutoReviewHookIntensity = input.marketplaceAutoReviewHookIntensity;
       }
       if (input.translationModel !== undefined) {
         updated.translationModel =

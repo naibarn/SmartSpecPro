@@ -1,3 +1,4 @@
+import { hookIntensitySchema, openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import crypto from "crypto";
 import { mkdtemp, open, rm, stat } from "fs/promises";
 import { createWriteStream } from "fs";
@@ -1574,6 +1575,8 @@ export const marketplaceCaptureRouter = router({
               .nullable(),
             // Creative-only and optional; malformed EDE metadata is ignored
             // during normalization and cannot reject the legacy start path.
+            hookIntensity: hookIntensitySchema.optional(),
+            hookConceptCount: z.union([z.literal(3), z.literal(5)]).optional(),
             emotionalDirection: z.unknown().optional(),
             storytellingStructure: z
               .enum([
@@ -3364,6 +3367,7 @@ export const marketplaceCaptureRouter = router({
             angle: z.string().trim().min(1).max(400),
             storySummary: z.string().trim().min(1).max(4000),
             dialoguePreview: z.string().trim().min(40).max(6000),
+            openingHook: openingHookSchema.optional(),
             storyDraft: z.string().trim().min(1).max(4000).optional(),
             dialogueDraft: z.string().trim().min(1).max(8000).optional(),
           })

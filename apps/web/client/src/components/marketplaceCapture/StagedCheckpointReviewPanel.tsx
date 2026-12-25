@@ -1,3 +1,4 @@
+import { HookQuality } from "@/components/marketplace/HookQuality";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
@@ -316,6 +317,7 @@ export type StagedReviewState = {
     storySummary?: string;
     contentMode?: "product_review" | "product_inspired" | "tips_knowledge_commerce" | "visual_entertainment" | "documentary_visual_explainer";
     source?: "llm_story_arc";
+    openingHook?: StagedStoryConceptOption["openingHook"];
     conceptOptions?: StagedStoryConceptOption[];
     selectedConceptId?: string | null;
     expectedShotCount?: number | "auto";
@@ -3521,6 +3523,7 @@ export function StagedCheckpointReviewPanel(props: {
             ) : null}
           </header>
           <StagedStoryConceptPicker
+            locale={props.state?.languagePlan?.summaryLanguage === "en" ? "en" : "th"}
             options={props.state?.storyPlan?.conceptOptions ?? []}
             selectedConceptId={
               props.state?.storyPlan?.selectedConceptId ?? null
@@ -3553,6 +3556,26 @@ export function StagedCheckpointReviewPanel(props: {
           ) : null}
         </section>
       ) : null}
+      {(() => {
+        const plan = props.state?.storyPlan;
+        const selected = plan?.conceptOptions?.find(option => option.conceptId === plan.selectedConceptId);
+        const hook = selected?.openingHook ?? plan?.openingHook;
+        if (!hook) return null;
+        const english = props.state?.languagePlan?.summaryLanguage === "en";
+        return (
+          <section aria-label={english ? "Selected opening hook" : "สรุปภาพเปิดที่เลือก"}>
+            <VStack gap={2}>
+              <Text type="body">{english ? "Selected opening hook" : "สรุปภาพเปิดที่เลือก"} · {selected?.title ?? plan?.title} · revision {plan?.planRevision}</Text>
+              <Text type="supporting">{english ? "First frame" : "เฟรมแรก"}: {hook.firstFrame}</Text>
+              <Text type="supporting">{english ? "Tension" : "เหตุการณ์"}: {hook.tension}</Text>
+              <Text type="supporting">{english ? "First clue" : "เบาะแส"}: {hook.firstClue}</Text>
+              <Text type="supporting">{english ? "Payoff" : "จุดเฉลย"}: {hook.payoff}</Text>
+              <Text type="supporting">{english ? "Subject link" : "ความเชื่อมโยง"}: {hook.subjectLink}</Text>
+              <Text type="supporting">{english ? "Why it fits" : "เหตุผล"}: {hook.reason}</Text>
+            </VStack>
+          </section>
+        );
+      })()}
       {props.loading ? (
         <p
           className="mt-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
@@ -4358,6 +4381,7 @@ export function StagedCheckpointReviewPanel(props: {
                         }
                       />
                     )}
+                    {!failedMediaUrls[finalVideoUrl] && <HookQuality inspectionOnly videoElementId={`staged-final-video-${props.runId}`} openingHook={props.state?.storyPlan?.openingHook ?? props.state?.storyPlan?.conceptOptions?.find(concept => concept.conceptId === props.state?.storyPlan?.selectedConceptId)?.openingHook} />}
                     <figcaption className="flex flex-wrap items-center gap-3 text-xs text-emerald-950">
                       <a
                         className="rounded bg-emerald-700 px-3 py-2 text-sm font-medium text-white"

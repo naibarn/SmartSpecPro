@@ -136,6 +136,18 @@ describe("Marketplace review concept history", () => {
     });
   });
 
+  it("scopes creative history to the current page within the tenant", async () => {
+    const where = vi.fn().mockReturnValue({ orderBy: async () => [] });
+    const db = { select: () => ({ from: () => ({ where }) }) };
+    await loadReviewConceptHistory(db as never, {
+      id: "run", tenantId: "shop", productId: "sku", userId: 42,
+      metadataJson: { referenceAnchors: { socialGrowthContext: { pageId: 9 } } },
+    });
+    const query = new PgDialect().sqlToQuery(where.mock.calls[0][0]);
+    expect(query.sql).toContain("referenceAnchors,socialGrowthContext,pageId");
+    expect(query.params).toEqual(["shop", 42, "sku", "run", "9"]);
+  });
+
   it("rejects renamed copies of a Thai premise with minor edits", () => {
     expect(isRepeatedReviewConcept(used, {
       title: "ชื่อใหม่",
@@ -151,15 +163,18 @@ describe("Marketplace review concept history", () => {
       expect(userMessage.usedReviewConcepts).toEqual([summary(used)]);
       expect(userMessage.priorConceptSuggestions).toEqual([summary(offeredOnly)]);
       expect(request.systemPrompt).toContain("prior ideas the user has already been shown");
+      // SPEC-329 FR-11: diversity is guidance in the same call, never a
+      // validation failure that would trigger another paid generation.
+      expect(request.systemPrompt).toContain("never a rejection list");
       const repeated = {
         ...used, conceptId: "different-id", title: "เปลี่ยนชื่อแต่เล่าเรื่องเดิม",
       };
       expect(request.zodSchema.safeParse({
         conceptOptions: [repeated, ...newOptions.slice(1)],
-      }).success).toBe(false);
+      }).success).toBe(true);
       expect(request.zodSchema.safeParse({
         conceptOptions: [newOptions[0], { ...newOptions[0], conceptId: "another-id" }, newOptions[2]],
-      }).success).toBe(false);
+      }).success).toBe(true);
       return {
         data: request.zodSchema.parse({ conceptOptions: newOptions }),
         modelId: "test-model",

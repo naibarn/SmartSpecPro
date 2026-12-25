@@ -1,3 +1,4 @@
+import { openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -21,6 +22,7 @@ const stagedSelectedConceptSchema = z
     angle: z.string().trim().min(1).max(400),
     storySummary: z.string().trim().min(1).max(4000),
     dialoguePreview: z.string().trim().min(40).max(6000),
+    openingHook: openingHookSchema.optional(),
     storyDraft: z.string().trim().min(1).max(4000).optional(),
     dialogueDraft: z.string().trim().min(1).max(8000).optional(),
   })

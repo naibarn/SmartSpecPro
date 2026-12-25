@@ -46,6 +46,11 @@ export function buildMarketplaceAutoReviewCreativeAttribution(
   const metadata = record(runMetadata);
   const pipeline = record(metadata.stagedPipeline);
   const plan = record(pipeline.planView);
+  const selectedConceptId = text(plan.selectedConceptId);
+  const selectedConcept = Array.isArray(plan.conceptOptions)
+    ? plan.conceptOptions.map(record).find(option => text(option.conceptId) === selectedConceptId && selectedConceptId)
+    : undefined;
+  const openingHook = record(selectedConcept?.openingHook ?? (!selectedConceptId ? plan.openingHook : undefined));
   const legacyStoryboard = record(metadata.stagedSequentialStoryboard);
   const legacyPlan = record(legacyStoryboard.storyPlan);
   const creative = record(plan.creativeMetadata ?? legacyPlan.creativeMetadata);
@@ -79,6 +84,10 @@ export function buildMarketplaceAutoReviewCreativeAttribution(
     text(creative.pageDnaSnapshotId);
 
   return {
+    ...(selectedConceptId && selectedConcept ? { conceptId: selectedConceptId } : {}),
+    ...((selectedConcept || (!selectedConceptId && Object.keys(openingHook).length > 0)) && number(plan.planRevision) !== undefined ? { planRevision: number(plan.planRevision) } : {}),
+    ...(text(openingHook.mechanism) ? { openingHookMechanism: text(openingHook.mechanism) } : {}),
+    ...(text(openingHook.resolvedIntensity) ? { openingHookIntensity: text(openingHook.resolvedIntensity) } : {}),
     ...(format ? { format, creativeFormat: format } : {}),
     ...(hook ? { hook, hookType: hook } : {}),
     ...(text(legacyDirection.mode) ? { mode: text(legacyDirection.mode) } : {}),

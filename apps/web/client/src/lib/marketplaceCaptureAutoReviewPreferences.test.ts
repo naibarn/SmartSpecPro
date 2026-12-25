@@ -1,3 +1,4 @@
+import { resolveAutoReviewHookIntensity } from "./marketplaceCaptureAutoReviewPreferences";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY,
@@ -60,5 +61,13 @@ describe("marketplace Auto Review preferences", () => {
     expect(
       window.localStorage.getItem(AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY)
     ).not.toBeNull();
+  });
+});
+
+describe("opening hook preference precedence", () => {
+  it("uses the job setting, then saved preference, then auto", () => {
+    expect(resolveAutoReviewHookIntensity("natural", "wow")).toBe("natural");
+    expect(resolveAutoReviewHookIntensity(undefined, "wow")).toBe("wow");
+    expect(resolveAutoReviewHookIntensity()).toBe("auto");
   });
 });

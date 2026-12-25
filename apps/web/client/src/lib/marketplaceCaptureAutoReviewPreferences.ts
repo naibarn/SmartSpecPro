@@ -1,3 +1,4 @@
+import type { HookIntensity } from "@shared/marketplaceAutoReview/visualHooks";
 import type { HyperframesAutoPlanOverrideInput } from "@shared/hyperframes/autoPlan";
 import { HyperframesAutoPlanOverrideInputSchema } from "@shared/hyperframes/autoPlan";
 import {
@@ -130,4 +131,11 @@ export function persistStoredAutoReviewVideoModel(model: string) {
     ...preferences,
     videoModel: model.trim() || undefined,
   });
+}
+
+export function resolveAutoReviewHookIntensity(
+  jobValue?: HookIntensity,
+  preference?: HookIntensity,
+): HookIntensity {
+  return jobValue ?? preference ?? "auto";
 }

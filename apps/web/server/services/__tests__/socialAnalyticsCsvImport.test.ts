@@ -591,3 +591,42 @@ describe("social analytics CSV Page binding", () => {
     expect(result.resolvedRows[0]?.status).toBe("matched");
   });
 });
+
+describe("three-second CSV counts", () => {
+  it("keeps 24h and 7d observations separate and excludes clips shorter than three seconds", async () => {
+    const { aggregateHookObservations } = await import("../socialAnalyticsService");
+    const parsed = parseSocialAnalyticsCsv({
+      originalTimezone: "UTC",
+      csvText: [
+        "Post ID,Report Date,eligible_starts,starts_reached_3_seconds,metric_version,observation_window,traffic_type,content_category",
+        "p-1,2026-12-02 12:00:00,400,240,1,24h,organic,beauty",
+        "p-2,2026-12-02 12:00:00,100,60,1,24h,organic,beauty",
+        "p-1,2026-12-08 12:00:00,900,450,1,7d,organic,beauty",
+        "p-3,2026-12-02 12:00:00,100,90,1,24h,organic,beauty",
+      ].join("\n"),
+    });
+    const groups = aggregateHookObservations(parsed.rows.map((row, index) => ({
+      provider_post_id: row.postId!,
+      metadata: { creativeAttribution: { format: "reel", durationSeconds: index === 3 ? 2 : 12,
+        openingHookMechanism: "macro_reveal", openingHookIntensity: "attention" } },
+      metrics: row.metrics, raw_source_values: row.rawValues, captured_at: row.observedAt!,
+      post_age_seconds: index === 2 ? 604800 : 86400,
+    })));
+    expect(groups).toHaveLength(2);
+    expect(groups.find(group => group.window === "24h")).toMatchObject({ starts: 500, reached: 300, rate: 60 });
+    expect(groups.find(group => group.window === "7d")).toMatchObject({ starts: 900, rate: 50 });
+  });
+
+  it("preserves explicit lifetime count definitions and the observation time", () => {
+    const result = parseSocialAnalyticsCsv({
+      originalTimezone: "UTC",
+      csvText: "Post ID,Report Date,eligible_starts,starts_reached_3_seconds\np-1,2026-12-02 12:00:00,100,60",
+    });
+    expect(result.rows[0]?.observedAt).toBe("2026-12-02T12:00:00.000Z");
+    const metrics = Object.values(result.rows[0]!.metrics);
+    expect(metrics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ canonicalName: "eligible_starts", value: 100, period: "lifetime", unit: "count" }),
+      expect.objectContaining({ canonicalName: "starts_reached_3_seconds", value: 60, period: "lifetime", unit: "count" }),
+    ]));
+  });
+});

@@ -75,7 +75,21 @@ export type MarketplaceDraftQcRepairPlan = z.infer<
   typeof marketplaceDraftQcRepairPlanSchema
 >;
 
+const hookEvidenceItemSchema = z.object({
+  level: z.enum(["none", "partial", "complete"]),
+  reason: z.string().trim().min(1).max(500),
+  suggestion: z.string().trim().min(1).max(500),
+});
+const hookQualityEvidenceSchema = z.object({
+  clarity: hookEvidenceItemSchema.optional(),
+  curiosity: hookEvidenceItemSchema.optional(),
+  relevance: hookEvidenceItemSchema.optional(),
+  payoff: hookEvidenceItemSchema.optional(),
+  feasibility: hookEvidenceItemSchema.optional(),
+}).optional().catch(undefined);
+
 export const marketplaceDraftQcJudgeOutputSchema = z.object({
+  hookQualityEvidence: hookQualityEvidenceSchema,
   criteria: z
     .array(
       z.object({
@@ -483,6 +497,7 @@ export type MarketplaceDraftQcStatus = z.infer<
 >;
 
 export const marketplaceDraftQcReportSchema = z.object({
+  hookQualityEvidence: hookQualityEvidenceSchema,
   contractVersion: z.literal(MARKETPLACE_DRAFT_QC_CONTRACT_VERSION),
   overallScore: z.number().min(0).max(10),
   uncappedScore: z.number().min(0).max(10),
@@ -833,6 +848,7 @@ export function computeMarketplaceDraftQcReport(
         : "needs_work";
   return marketplaceDraftQcReportSchema.parse({
     contractVersion: MARKETPLACE_DRAFT_QC_CONTRACT_VERSION,
+    hookQualityEvidence: judge.hookQualityEvidence,
     overallScore,
     uncappedScore,
     status,

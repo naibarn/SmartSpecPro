@@ -1,3 +1,4 @@
+import { hookIntensitySchema, type HookIntensity } from "../../shared/marketplaceAutoReview/visualHooks";
 import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
@@ -433,6 +434,8 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   productDemoMode?: "auto" | "required" | "none";
   visualStyle?: MarketplaceAutoReviewVisualStyle | null;
   targetAudience?: string | null;
+  hookIntensity?: HookIntensity;
+  hookConceptCount?: 3 | 5;
   emotionalDirection?: unknown;
   storytellingStructure?: string | null;
   creativePresets?: AutoReviewCreativePresetSelection[] | null;
@@ -494,6 +497,8 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
   reviewTone?: string | null;
   contentMode?: MarketplaceAutoReviewContentMode;
   visualStyle?: MarketplaceAutoReviewVisualStyle;
+  hookIntensity?: HookIntensity;
+  hookConceptCount?: 3 | 5;
   emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
   storytellingStructure?: string | null;
   creativePresets: AutoReviewCreativePresetSelection[];
@@ -6707,6 +6712,8 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     reviewTone,
     contentMode,
     ...(visualStyle ? { visualStyle } : {}),
+    ...(params.referenceAnchors?.hookConceptCount === 5 ? { hookConceptCount: 5 as const } : {}),
+    ...(params.referenceAnchors?.hookIntensity ? { hookIntensity: hookIntensitySchema.parse(params.referenceAnchors.hookIntensity) } : {}),
     ...(emotionalDirection ? { emotionalDirection } : {}),
     storytellingStructure,
     creativePresets,
@@ -7850,6 +7857,8 @@ function referenceAnchorsInputSnapshot(
       anchors.reviewFormat
     ),
     reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
+    ...(anchors.hookIntensity ? { hookIntensity: anchors.hookIntensity } : {}),
+    ...(anchors.hookConceptCount === 5 ? { hookConceptCount: 5 } : {}),
     ...(normalizedContentMode ? { contentMode: normalizedContentMode } : {}),
     ...(isMarketplaceAutoReviewVisualStyle(anchors.visualStyle)
       ? { visualStyle: anchors.visualStyle }
@@ -17490,6 +17499,8 @@ function buildFeature117ContractMetadata(input: {
       reviewFormat: anchors.reviewFormat ?? null,
       reviewTone: anchors.reviewTone ?? null,
       excludePromotionalContent: anchors.excludePromotionalContent,
+      ...(anchors.hookIntensity ? { hookIntensity: anchors.hookIntensity } : {}),
+      ...(anchors.hookConceptCount === 5 ? { hookConceptCount: 5 } : {}),
       ...(anchors.visualStyle ? { visualStyle: anchors.visualStyle } : {}),
       storytellingStructure: anchors.storytellingStructure ?? null,
       creativePresets: anchors.creativePresets,
@@ -19608,6 +19619,16 @@ function buildMarketplaceDraftQcCandidate(
   if (cleanText(plan.referenceManifestHash)) {
     immutableFields["plan.referenceManifestHash"] = plan.referenceManifestHash;
   }
+  // A general QC rewrite cannot silently replace a confirmed opening.
+  if (staged && plan.openingHook) {
+    for (const key of ["openingHook", "conceptOptions", "selectedConceptId"]) {
+      if (Object.hasOwn(plan, key)) immutableFields["plan." + key] = plan[key];
+    }
+    const first = asRecord(shots[0]);
+    for (const key of ["visualSummary", "movementDirection"]) {
+      if (Object.hasOwn(first, key)) immutableFields["plan.shots.0." + key] = first[key];
+    }
+  }
   return {
     draft,
     immutableConstraints: {
@@ -19696,6 +19717,7 @@ function applyMarketplaceDraftQcCandidate(
       storySummary: plan.storySummary,
       product: plan.product,
       shots: plan.shots,
+      ...(plan.openingHook ? { openingHook: plan.openingHook, selectedConceptId: plan.selectedConceptId } : {}),
       referenceManifestHash: plan.referenceManifestHash,
     }),
   };
