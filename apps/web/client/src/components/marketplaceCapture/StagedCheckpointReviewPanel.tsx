@@ -3632,21 +3632,23 @@ export function StagedCheckpointReviewPanel(props: {
                   onChange={instruction => updateAnimationInstruction(shot, instruction, animation.style)}
                 />
                 <Button
-                  label="สร้างตัวเลือก Animation และ Preview"
+                  label="สร้าง Preview Animation"
                   variant="primary"
                   size="sm"
                   isLoading={storyAnimationGeneratingShotId === shot.shotId}
                   isDisabled={
                     renderSettingsLocked ||
                     !props.onGenerateStoryAnimationOptions ||
-                    Boolean(presetIssue) || !(animation.instruction ?? "").trim() ||
+                    !(animation.instruction ?? "").trim() ||
                     suggestingShot !== null || storyAnimationGeneratingShotId !== null
                   }
                   onClick={() => void generateStoryAnimationOptions(shot.shotId)}
                 />
                 <Text type="supporting" color="secondary">
                   {preset
-                    ? presetIssue || "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
+                    ? presetIssue
+                      ? `${presetIssue} · กดสร้าง Preview ได้หลังปรับข้อความ`
+                      : "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
                     : "เรียก Skill เพื่อสร้างพรีวิว ซึ่งอาจใช้เครดิต AI ขั้นตอนนี้ยังไม่ส่งงานวิดีโอ"}
                 </Text>
                 {storyAnimationOptions[shot.shotId]?.length ? (

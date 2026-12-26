@@ -98,11 +98,11 @@ it("validates the selected preset, previews it and persists only the chosen plac
   );
   expect(preview).not.toHaveBeenCalled();
   const copy = screen.getByLabelText("ข้อความบนวิดีโอ");
-  const generate = screen.getByRole("button", { name: "สร้างตัวเลือก Animation และ Preview" });
+  const generate = screen.getByRole("button", { name: "สร้าง Preview Animation" });
   fireEvent.change(copy, { target: { value: "101%\nยอดขาย" } });
-  expect(generate).toHaveAttribute("aria-disabled", "true");
+  expect(generate).not.toHaveAttribute("aria-disabled", "true");
   fireEvent.click(generate);
-  expect(preview).not.toHaveBeenCalled();
+  await waitFor(() => expect(preview).toHaveBeenCalledWith({ shotId: 1, preset: "gauge", instruction: "101%\nยอดขาย" }));
   fireEvent.change(copy, { target: { value: "75%\nยอดขาย" } });
   fireEvent.click(generate);
   await waitFor(() =>
@@ -196,7 +196,7 @@ it("keeps a manual choice through suggestion, unrelated polling, collapse and pr
   fireEvent.click(screen.getByText("ขยาย Animation"));
   expect(screen.getByLabelText("ข้อความบนวิดีโอ")).toHaveValue("สีดำ");
   expect(screen.getByAltText("ตัวอย่าง โน้ตขีดเขียน")).toBeVisible();
-  fireEvent.click(screen.getByText("สร้างตัวเลือก Animation และ Preview"));
+  fireEvent.click(screen.getByText("สร้าง Preview Animation"));
   expect(await screen.findByText("Preview · โน้ตขีดเขียน")).toBeVisible();
   expect(preview).toHaveBeenCalledWith({shotId:1,preset:"doodle",instruction:"สีดำ"});
   fireEvent.click(screen.getByText("ย่อ Animation"));
