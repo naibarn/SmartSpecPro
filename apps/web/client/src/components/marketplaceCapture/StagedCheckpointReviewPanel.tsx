@@ -394,6 +394,7 @@ export type StagedReviewState = {
       subtitlePresetId: string;
       aiDisclosureEnabled?: boolean;
       silenceTrimEnabled?: boolean;
+      barcodeBlurEnabled?: boolean;
       overlayText: {
         content: string;
         position: OverlayAnchor;
@@ -1449,6 +1450,7 @@ export function StagedCheckpointReviewPanel(props: {
     subtitlePresetId?: string;
     aiDisclosureEnabled?: boolean;
     silenceTrimEnabled?: boolean;
+    barcodeBlurEnabled?: boolean;
     overlayText?: NonNullable<
       NonNullable<StagedReviewState["finalRender"]>["settings"]
     >["overlayText"];
@@ -1572,6 +1574,7 @@ export function StagedCheckpointReviewPanel(props: {
     null
   );
   const [silenceTrimDraft, setSilenceTrimDraft] = useState<boolean | null>(null);
+  const [barcodeBlurDraft, setBarcodeBlurDraft] = useState<boolean | null>(null);
   const [overlayUploadBusy, setOverlayUploadBusy] = useState(false);
   const [overlayUploadError, setOverlayUploadError] = useState<string | null>(
     null
@@ -1729,6 +1732,7 @@ export function StagedCheckpointReviewPanel(props: {
     if (seededRunIdRef.current === props.runId) return;
     seededRunIdRef.current = props.runId;
     setSilenceTrimDraft(null);
+    setBarcodeBlurDraft(null);
     const manifest = Array.isArray(props.state.referenceManifest) ? props.state.referenceManifest : [];
     const primaryIndex = manifest.findIndex(item => item.role === "product");
     const canonicalIndex = primaryIndex >= 0
@@ -2764,11 +2768,19 @@ export function StagedCheckpointReviewPanel(props: {
   const silenceTrimSettingsDirty =
     effectiveSilenceTrimEnabled !==
     (finalRenderSettings?.silenceTrimEnabled ?? true);
+  const effectiveBarcodeBlurEnabled =
+    barcodeBlurDraft ?? finalRenderSettings?.barcodeBlurEnabled ?? true;
+  const barcodeBlurSettingsDirty =
+    effectiveBarcodeBlurEnabled !==
+    (finalRenderSettings?.barcodeBlurEnabled ?? true);
   const storyAnimationSettingsDirty = (props.state?.shots ?? []).some(
     storyAnimationChanged
   );
   const finalRenderSettingsDirty =
-    subtitleSettingsDirty || silenceTrimSettingsDirty || storyAnimationSettingsDirty;
+    subtitleSettingsDirty ||
+    silenceTrimSettingsDirty ||
+    barcodeBlurSettingsDirty ||
+    storyAnimationSettingsDirty;
   const effectiveOverlayText =
     overlayTextDraft ?? finalRenderSettings?.overlayText?.content ?? "";
   const effectiveOverlayTextPosition =
@@ -4444,6 +4456,56 @@ export function StagedCheckpointReviewPanel(props: {
                       onClick={() =>
                         props.onSaveRenderSettings?.({
                           silenceTrimEnabled: effectiveSilenceTrimEnabled,
+                        })
+                      }
+                    />
+                  </HStack>
+                </VStack>
+
+                <VStack as="section" gap={2} padding={3}>
+                  <Text type="label" as="p" color="primary">
+                    ตรวจจับและเบลอ barcode / QR
+                  </Text>
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={effectiveBarcodeBlurEnabled}
+                      onChange={event =>
+                        setBarcodeBlurDraft(event.target.checked)
+                      }
+                      disabled={renderSettingsLocked}
+                    />
+                    <span>
+                      <span className="font-medium text-slate-900">
+                        เบลอ barcode หรือ QR ที่ตรวจพบในวิดีโอรวม
+                      </span>
+                      <span className="mt-1 block text-[11px] text-slate-600">
+                        เปิดไว้เป็นค่าเริ่มต้น ระบบจะสแกนเฟรมวิดีโอและเบลอเฉพาะตำแหน่ง barcode หรือ QR ที่ตรวจพบ
+                        โดยไม่จัดเก็บข้อมูลที่อ่านได้จาก barcode
+                      </span>
+                    </span>
+                  </label>
+                  <HStack gap={3} wrap="wrap" align="center">
+                    <Text type="supporting" as="p" role="status">
+                      {effectiveBarcodeBlurEnabled
+                        ? "เปิดใช้การเบลอ barcode ในวิดีโอรวม"
+                        : "วิดีโอรวมจะไม่เบลอ barcode"}{" "}
+                      {barcodeBlurSettingsDirty
+                        ? "ยังไม่ได้บันทึก ต้องบันทึกก่อนสั่งรวมใหม่"
+                        : "ตัวเลือกนี้บันทึกแล้ว"}
+                    </Text>
+                    <Button
+                      label="บันทึกตัวเลือกเบลอ barcode"
+                      variant="secondary"
+                      size="sm"
+                      isLoading={isThisActionRunning("save-render-settings")}
+                      isDisabled={
+                        renderSettingsLocked || !barcodeBlurSettingsDirty
+                      }
+                      onClick={() =>
+                        props.onSaveRenderSettings?.({
+                          barcodeBlurEnabled: effectiveBarcodeBlurEnabled,
                         })
                       }
                     />

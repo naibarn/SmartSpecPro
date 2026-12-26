@@ -64,6 +64,7 @@ import {
   buildSynchronizedSilenceTrimArgs,
   getSilenceTrimKeepRanges,
 } from "./silenceTrim";
+import { applyBarcodeBlurPass } from "./barcodeBlur";
 
 /**
  * Equal to `Root.tsx`'s `GENERIC_TEMPLATE_COMPOSITION_ID` (also re-declared,
@@ -498,6 +499,7 @@ async function runRenderAttempt(
     await emit("run_post_passes");
     let finalOutputPath = renderedOutputPath;
     let keptDurationSec: number | undefined;
+    let barcodeBlurDetectedRegions: number | undefined;
     if (payload.postPasses.length > 0) {
       emitAudit("post_pass", {
         tenantId: input.tenantId,
@@ -610,6 +612,35 @@ async function runRenderAttempt(
       }
     }
 
+    if (payload.barcodeBlurEnabled === true) {
+      try {
+        await emit("run_post_passes", {
+          message: "Scanning final video frames for visible retail barcodes",
+        });
+        const durationSec =
+          (await probeDurationSeconds(finalOutputPath)) ??
+          payload.durationInFrames / payload.renderProfile.fps;
+        const barcodeBlurResult = await applyBarcodeBlurPass({
+          ffmpeg,
+          inputPath: finalOutputPath,
+          outputPath: join(workspace, "barcode-blurred.mp4"),
+          workspaceDir: workspace,
+          width: payload.renderProfile.width,
+          height: payload.renderProfile.height,
+          durationSec,
+        });
+        barcodeBlurDetectedRegions = barcodeBlurResult.detectedRegions;
+        if (barcodeBlurResult.outputPath) {
+          finalOutputPath = barcodeBlurResult.outputPath;
+        }
+      } catch (error) {
+        throw new RemotionRenderVideoJobError(
+          "post_pass_failed",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
+
     await emit("verify_outputs");
     const durationSec = await probeOutputDuration(finalOutputPath);
     const sanity = verifyRemotionRenderMp4Sanity(finalOutputPath);
@@ -671,6 +702,10 @@ async function runRenderAttempt(
           fps: payload.renderProfile.fps,
           durationInFrames: payload.durationInFrames,
           postPasses: payload.postPasses,
+          barcodeBlur: {
+            enabled: payload.barcodeBlurEnabled === true,
+            detectedRegions: barcodeBlurDetectedRegions ?? 0,
+          },
           renderResult: renderResult.result ?? null,
         },
       },

@@ -37104,6 +37104,7 @@ function stagedRenderManifestHash(
   manifest: ReturnType<typeof stagedRemotionFinalRenderManifest>,
   productVideoOverlays: unknown = [],
   storyAnimations: unknown = [],
+  barcodeBlurEnabled?: boolean,
 ): string {
   return buildProductionStableHash({
     planRevision: manifest.planRevision,
@@ -37121,6 +37122,7 @@ function stagedRenderManifestHash(
     ...(Array.isArray(storyAnimations) && storyAnimations.length > 0
       ? { storyAnimations }
       : {}),
+    ...(typeof barcodeBlurEnabled === "boolean" ? { barcodeBlurEnabled } : {}),
   });
 }
 
@@ -37169,6 +37171,15 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
       : [];
     const currentStoryAnimations = readStagedFinalRenderSettings(metadata).storyAnimations ?? [];
     if (buildProductionStableHash(submittedStoryAnimations) !== buildProductionStableHash(currentStoryAnimations)) return false;
+    const submittedBarcodeBlurEnabled =
+      typeof metadata.stagedRenderBarcodeBlurEnabled === "boolean"
+        ? metadata.stagedRenderBarcodeBlurEnabled
+        : undefined;
+    const currentBarcodeBlurEnabled = readStagedFinalRenderSettings(metadata).barcodeBlurEnabled;
+    if (
+      submittedBarcodeBlurEnabled !== undefined &&
+      submittedBarcodeBlurEnabled !== currentBarcodeBlurEnabled
+    ) return false;
 
     const submittedManifestHash = cleanText(
       metadata.stagedRenderManifestHash
@@ -37178,7 +37189,8 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
       submittedManifestHash === stagedRenderManifestHash(
         current,
         submittedProductVideoOverlays,
-        submittedStoryAnimations
+        submittedStoryAnimations,
+        submittedBarcodeBlurEnabled
       )
     );
   } catch {
@@ -38386,7 +38398,8 @@ export async function submitStagedAutoReviewFinalRender(input: {
   const renderManifestHash = stagedRenderManifestHash(
     renderManifest,
     selectedProductVideoOverlays,
-    selectedStoryAnimations
+    selectedStoryAnimations,
+    settings.barcodeBlurEnabled,
   );
   const renderSubmissionMetadata: RunMetadata = {
     ...metadata,
@@ -38396,6 +38409,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     stagedRenderManifestHash: renderManifestHash,
     stagedRenderProductVideoOverlays: selectedProductVideoOverlays,
     stagedRenderStoryAnimations: selectedStoryAnimations,
+    stagedRenderBarcodeBlurEnabled: settings.barcodeBlurEnabled,
     videoClipUrls: renderManifest.videoClipUrls,
     videoUnitIds: renderManifest.videoUnitIds,
     renderEngine: "remotion_queue",
@@ -38479,6 +38493,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
       audioUrl: renderManifest.audioUrl,
       subtitlePresetId: settings.subtitlePresetId,
       silenceTrimEnabled: settings.silenceTrimEnabled,
+      barcodeBlurEnabled: settings.barcodeBlurEnabled,
       overlayText: automaticBasicVideo ? null : settings.overlayText,
       overlayImage: automaticBasicVideo ? null : settings.overlayImage,
       aiDisclosureText: burnDisclosure ? disclosureText : null,

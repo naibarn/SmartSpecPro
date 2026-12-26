@@ -3532,6 +3532,7 @@ export const marketplaceCaptureRouter = router({
             HyperframesFinalCompositeSubtitlePresetSchema.optional(),
           aiDisclosureEnabled: z.boolean().optional(),
           silenceTrimEnabled: z.boolean().optional(),
+          barcodeBlurEnabled: z.boolean().optional(),
           overlayText: z
             .object({
               content: z.string().max(2000),

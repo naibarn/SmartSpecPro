@@ -463,6 +463,9 @@ export const remotionRenderVideoWorkerInputSchema = z
     postPasses: z
       .array(z.enum(["loudnorm", "ass_burn", "segment_concat", "silence_trim"]))
       .default([]),
+    /** Opt-in at the generic worker boundary; staged Auto Review supplies its
+     * default-on preference explicitly, while other render callers stay off. */
+    barcodeBlurEnabled: z.boolean().optional(),
     silenceTrimOptions: z
       .object({
         thresholdDb: z.number().min(-60).max(-20),

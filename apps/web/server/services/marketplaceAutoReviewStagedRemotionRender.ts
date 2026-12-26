@@ -321,6 +321,8 @@ export interface StagedFinalRenderSettings {
   subtitlePresetId: string;
   /** Remove sustained silent intervals from synchronized audio and video. */
   silenceTrimEnabled: boolean;
+  /** Detect and blur visible linear product barcodes in the final video. */
+  barcodeBlurEnabled: boolean;
   /**
    * Burn the "this was made with AI" disclosure into the video.
    *
@@ -361,6 +363,7 @@ export type StagedStoryAnimationSetting = MarketplaceStoryAnimationSettingData;
 export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = {
   subtitlePresetId: "no_subtitle_style",
   silenceTrimEnabled: true,
+  barcodeBlurEnabled: true,
   aiDisclosureEnabled: false,
   overlayText: null,
   overlayImage: null,
@@ -434,6 +437,10 @@ function readStoredRenderSettings(metadata: unknown): StagedFinalRenderSettings 
       typeof stored.silenceTrimEnabled === "boolean"
         ? stored.silenceTrimEnabled
         : STAGED_FINAL_RENDER_SETTINGS_DEFAULTS.silenceTrimEnabled,
+    barcodeBlurEnabled:
+      typeof stored.barcodeBlurEnabled === "boolean"
+        ? stored.barcodeBlurEnabled
+        : STAGED_FINAL_RENDER_SETTINGS_DEFAULTS.barcodeBlurEnabled,
     aiDisclosureEnabled: stored.aiDisclosureEnabled === true,
     overlayText:
       stored.overlayText && typeof stored.overlayText.content === "string"
@@ -1019,6 +1026,7 @@ export interface SubmitStagedRemotionFinalRenderInput {
   audioUrl?: string | null;
   subtitlePresetId?: StagedSubtitlePresetId | string | null;
   silenceTrimEnabled?: boolean;
+  barcodeBlurEnabled?: boolean;
   /** User-configured burn-in overlays (see `buildStagedRemotionTemplate`). */
   overlayText?: StagedRemotionOverlayTextInput | null;
   overlayImage?: StagedRemotionOverlayImageInput | null;
@@ -1325,6 +1333,7 @@ export async function submitStagedRemotionFinalRender(
       ...(captionsEnabled ? (["ass_burn"] as const) : []),
       ...(input.silenceTrimEnabled ? (["silence_trim"] as const) : []),
     ],
+    barcodeBlurEnabled: input.barcodeBlurEnabled === true,
     ...(input.silenceTrimEnabled
       ? {
           silenceTrimOptions: {

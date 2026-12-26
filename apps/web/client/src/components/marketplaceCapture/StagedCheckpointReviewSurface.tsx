@@ -726,6 +726,7 @@ export function StagedCheckpointReviewSurface(props: {
     subtitlePresetId?: string;
     aiDisclosureEnabled?: boolean;
     silenceTrimEnabled?: boolean;
+    barcodeBlurEnabled?: boolean;
     overlayText?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayText"];
     overlayImage?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayImage"];
     productVideoOverlays?: NonNullable<StagedReviewState["finalRender"]>["settings"]["productVideoOverlays"];
