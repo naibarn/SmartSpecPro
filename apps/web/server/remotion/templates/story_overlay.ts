@@ -48,6 +48,143 @@ export function buildStoryOverlay(params: unknown, ctx: TemplateBuildContext): R
   const [first, second] = lines;
   let art = "";
   switch (preset) {
+    case "click": {
+      const click = `clamp(0, (${clock} - .12) * 4, 1)`;
+      const ripple = `clamp(0, (${clock} - .37) * 4, 1)`;
+      art =
+        panel(38, 54, 884, 250, 44) +
+        dot(88, 94, 10, accent) +
+        dot(120, 94, 10, light) +
+        dot(152, 94, 10, white) +
+        `<g style="opacity:clamp(0, (.43 - ${clock}) * 16, 1)">${reveal(0.04, panel(102, 135, 756, 116, 58, accent) + text(first, 466, 211, 598, 58, ink))}</g>` +
+        `<g style="opacity:clamp(0, (${clock} - .37) * 15, 1)">${panel(102, 135, 756, 116, 58, light)}${text(second, 466, 211, 598, 58, ink)}</g>
+          <g transform="translate(772 207)">
+            <circle r="90" fill="none" stroke="${white}" stroke-width="6" style="transform:scale(${ripple});opacity:calc(1 - ${ripple})"/>
+            <path d="M0 0 L12 83 32 60 53 95 71 85 50 50 79 47 Z" stroke="${ink}" stroke-linejoin="round" stroke-width="5" fill="${white}" style="transform:translate(calc(150px * (1 - ${click})), calc(140px * (1 - ${click}))) scale(calc(1 - .2 * sin(${ripple} * 180deg)))"/>
+          </g>`;
+      break;
+    }
+    case "terminal":
+      art =
+        panel(26, 34, 908, 292, 20) +
+        sequence(3, i => dot(72 + 34 * i, 78, 10, [accent, light, white][i])) +
+        trace("M48 111 H912", light, 0, 2) +
+        text("›", 84, 196, 52, 80, accent) +
+        `<g style="clip-path:inset(0 calc(100% - 100% * clamp(0, ${clock} * 2.8, 1)) 0 0)">${text(first, 136, 193, 732, 54, white, "start")}</g>` +
+        reveal(
+          0.4,
+          text("↳", 84, 276, 50, 46, light) + text(second, 136, 277, 696, 52, accent, "start"),
+          -22,
+          0
+        ) +
+        `<rect x="861" y="235" width="24" height="52" fill="${accent}" style="opacity:clamp(0, sin(${clock} * 26rad) * 4, 1)"/>`;
+      break;
+    case "exploded":
+      art =
+        panel(12, 8, 936, 344) +
+        `<path d="M245 24 V338" stroke="${light}" stroke-width="3" stroke-dasharray="6 8" opacity=".6"/>`;
+      for (let i = 2; i >= 0; i--) {
+        const color = [accent, light, white][i];
+        const y = 174 + (i - 1) * 97;
+        const at = 0.22 + i * 0.1;
+        art +=
+          `<g style="transform:translateY(calc(174px + ${i - 1}px * (24 + 73 * clamp(0, (${clock} - .05) * 3, 1))))">
+          <path d="M64 0 L245 52 426 0 V18 L245 70 64 18Z" fill="${color}" fill-opacity=".5" stroke="${ink}" stroke-width="4"/>
+          <path d="M64 0 L245 -52 426 0 245 52Z" fill="${color}" stroke="${ink}" stroke-width="4"/>
+          <path d="M110 0 L245 -38 380 0 245 38Z" fill="none" stroke="${ink}" opacity=".38" stroke-width="3"/>
+        </g>` +
+          trace(`M430 ${y} h78`, color, at, 4) +
+          reveal(at, dot(508, y, 7, color) + text(lines[i], 542, y + 16, 358, 46, color, "start"), 36, 0);
+      }
+      break;
+    case "flip": {
+      const turn = `clamp(0, (${clock} - .3) * 4, 1)`;
+      art =
+        panel(40, 46, 880, 268, 32) +
+        sequence(
+          2,
+          i => `<g style="transform-origin:center;transform:scaleY(max(0, ${i ? -1 : 1} * cos(${turn} * 180deg)))">
+          ${panel(70, 72, 820, 216, 20, i ? accent : light)}${text(lines[i], 480, 213, 744, 88, ink)}
+        </g>`
+        ) +
+        `<path d="M60 180 H900" stroke="${ink}" opacity=".34" stroke-width="5"/>` +
+        panel(58, 152, 32, 56, 9, ink) +
+        panel(870, 152, 32, 56, 9, ink);
+      break;
+    }
+    case "liquid":
+      art =
+        panel(20, 54, 920, 252, 122) +
+        sequence(14, i => {
+          const phase = (i * 0.32).toFixed(2);
+          return `<path d="M24 180 C200 ${-68 + i * 17} 307 ${392 - i * 16} 480 180 S740 ${-56 + i * 17} 936 180"
+            fill="none" stroke="${i < 7 ? accent : light}" stroke-width="5" stroke-opacity=".72"
+            style="transform-origin:center;transform:scaleY(calc(.64 + .34 * sin(${clock} * 10rad + ${phase}rad)))"/>`;
+        }) +
+        reveal(0.12, panel(156, 113, 648, 134, 67) + text(first, 480, 203, 574, 66, white));
+      break;
+    case "wire":
+      art =
+        panel(12, 46, 936, 268, 58) +
+        `<g transform="translate(210 180)"><g style="transform:rotate(calc(${clock} * 160deg))">${sequence(
+          32,
+          i => {
+            const a = (i * Math.PI) / 16;
+            const x = Math.round(99 * Math.cos(a));
+            const y = Math.round(66 * Math.sin(a));
+            const angle = Math.round((Math.atan2(Math.sin(a), 0.67 * Math.cos(a)) * 180) / Math.PI);
+            return `<ellipse cx="${x}" cy="${y}" rx="60" ry="${Math.round(8 + 33 * Math.abs(Math.sin(a)))}" transform="rotate(${angle} ${x} ${y})" stroke="${i % 4 === 0 ? white : accent}" stroke-width="3" fill="${ink}" fill-opacity=".14"/>`;
+          }
+        )}</g></g>` +
+        reveal(0.16, text(first, 645, 200, 496, 62, white), 42, 0) +
+        trace("M415 230 H880", accent, 0.24, 4);
+      break;
+    case "pixel": {
+      const rows = ["01100110", "11111111", "11111111", "01111110", "00111100", "00011000"];
+      art =
+        panel(16, 36, 928, 288, 4) +
+        `<g style="transform-origin:196px 180px;transform:scale(calc(1 + .055 * sin(${clock} * 28rad)))">${rows
+          .map((row, r) =>
+            sequence(row.length, c =>
+              row[c] === "1"
+                ? reveal(
+                    0.04 * (5 - r),
+                    `<rect x="${60 + c * 34}" y="${78 + r * 34}" width="32" height="32" fill="${r === 1 && c === 1 ? white : accent}"/>`,
+                    0,
+                    -44
+                  )
+                : ""
+            )
+          )
+          .join("")}</g>` +
+        reveal(0.21, text(first, 625, 196, 500, 62, white)) +
+        sequence(8, i => reveal(0.31 + i * 0.042, panel(406 + i * 56, 240, 48, 18, 0, accent), 0, 12));
+      break;
+    }
+    case "doodle":
+      art =
+        `<g transform="rotate(-4 480 180)">${panel(86, 54, 788, 252, 5, white)}
+        <path d="M127 64 H830 M127 305 H830" stroke="${ink}" stroke-dasharray="4 24" stroke-width="16"/>
+        ${trace("M166 207 Q380 193 789 189", accent, 0.06, 60)}
+        ${reveal(0.03, text(first, 480, 200, 628, 64, ink))}
+        ${trace("M219 250 Q424 219 735 246 Q374 236 290 271", ink, 0.27, 6)}
+        </g>` +
+        trace("M42 60 Q42 147 177 152 L124 108 M177 152 L120 185", accent, 0.32, 9) +
+        trace("M856 220 l20 40 43 2 -32 28 8 44 -40 -24 -42 19 11 -43 -30 -30 44 1Z", accent, 0.42, 7);
+      break;
+    case "comic": {
+      const burst = sequence(32, i => {
+        const a = (i * Math.PI) / 16;
+        const scale = i % 2 ? 0.7 : 1;
+        return `${Math.round(480 + 460 * scale * Math.cos(a))},${Math.round(180 + 170 * scale * Math.sin(a))} `;
+      });
+      art =
+        `<g style="transform-origin:center;transform:scale(calc(clamp(.1, ${clock} * 6, 1) + .14 * sin(clamp(0, ${clock} * 3, 1) * 180deg)))">
+        <polygon points="${burst}" stroke="${ink}" stroke-width="12" fill="${accent}"/>
+        <g transform="rotate(-6 480 180)">${text(first, 480, 211, 590, 90, ink)}</g>
+      </g>` + trace("M54 34 L164 90 M840 270 L933 335 M820 80 L916 26 M130 262 L26 318", white, 0.12, 10);
+      break;
+    }
     case "quiz":
       art =
         reveal(

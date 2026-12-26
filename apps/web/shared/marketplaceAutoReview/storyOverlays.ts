@@ -3,6 +3,39 @@ import { z } from "zod";
 // Line order is part of the template contract. Never guess a price, a
 // destination, a percentage or a calculation from unrelated dialogue.
 export const storyOverlays = {
+  click: {
+    label: "เคอร์เซอร์คลิกปุ่ม",
+    hint: "บรรทัดแรกใส่คำบนปุ่ม บรรทัดถัดไปใส่ข้อความหลังคลิก",
+    min: 2,
+    max: 2,
+    length: 18,
+  },
+  terminal: {
+    label: "หน้าจอเทอร์มินัล",
+    hint: "ใส่คำสั่งและผลลัพธ์คนละบรรทัด ข้อความเป็นภาพประกอบเท่านั้น",
+    min: 2,
+    max: 2,
+    length: 22,
+  },
+  exploded: {
+    label: "แยกชั้นไอโซเมตริก",
+    hint: "ระบุส่วนประกอบสามชั้นจากบนลงล่างทีละบรรทัด ใช้รูปทรงจำลอง",
+    min: 3,
+    max: 3,
+    length: 14,
+  },
+  flip: { label: "ป้ายพลิกเปลี่ยนคำ", hint: "ใส่คำก่อนและหลังพลิกคนละบรรทัด", min: 2, max: 2, length: 16 },
+  liquid: { label: "คลื่นเส้นแสง", hint: "วลีสั้นกลางคลื่นเคลื่อนไหว", min: 1, max: 1, length: 16 },
+  wire: { label: "วงแหวนตาข่ายหมุน", hint: "หัวข้อข้างวงแหวนลวดลายเรขาคณิต", min: 1, max: 1, length: 14 },
+  pixel: { label: "หัวใจพิกเซล", hint: "ข้อความสั้นคู่หัวใจและแถบพลังแบบเกม", min: 1, max: 1, length: 14 },
+  doodle: { label: "โน้ตขีดเขียน", hint: "วลีที่ต้องการขีดเน้นบนกระดาษโน้ต", min: 1, max: 1, length: 18 },
+  comic: {
+    label: "คำกระแทกแบบคอมิก",
+    hint: "คำอุทานหรือประโยคสั้นกลางกรอบการ์ตูน",
+    min: 1,
+    max: 1,
+    length: 12,
+  },
   quiz: {
     label: "ถามแล้วเฉลย",
     hint: "บรรทัดแรกใส่คำถาม บรรทัดที่สองใส่คำตอบที่จะเผยช่วงกลางช็อต",

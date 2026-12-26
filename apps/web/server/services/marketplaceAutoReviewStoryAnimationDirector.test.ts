@@ -139,6 +139,15 @@ it.each(editorialFinishIds)("renders the %s preview with identical final shot ti
 });
 
 const examples: Record<StoryOverlay, string[]> = {
+  click: ["เลือกสี", "สีมินต์"],
+  terminal: ["เปิดโหมดเดินทาง", "พร้อมออกเดินทาง"],
+  exploded: ["ผ้าด้านบน", "ชั้นรองรับ", "ฐานกันลื่น"],
+  flip: ["เช้าวันจันทร์", "พร้อมแล้ว!"],
+  liquid: ["จังหวะใหม่"],
+  wire: ["เส้นสาย"],
+  pixel: ["ถูกใจเลย"],
+  doodle: ["จำข้อนี้ไว้"],
+  comic: ["มาแล้ว!"],
   quiz: ["กว้างแค่ไหน?", "20 ซม."],
   countdown: ["เปิดกล่องกัน"],
   pointer: ["ด้ามไม้"],

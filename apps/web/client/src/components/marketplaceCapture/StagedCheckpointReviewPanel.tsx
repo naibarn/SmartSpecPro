@@ -1296,12 +1296,20 @@ const animationStyles = {
   "วงแสง": "ให้วงแสงเต้นเบา ๆ เน้นข้อความ",
 };
 
-const animationStyleOptions = [
-  {
+function overlaySection(title: string, presets: StoryOverlay[]) {
+  return {
     type: "section" as const,
-    title: "พรีวิวโดยไม่ใช้เครดิต AI",
-    options: Object.entries(storyOverlays).map(([value, style]) => ({ value, label: style.label })),
-  },
+    title: `${title} · ไม่ใช้เครดิต AI`,
+    options: presets.map(value => ({ value, label: storyOverlays[value].label })),
+  };
+}
+
+const animationStyleOptions = [
+  overlaySection("เปิดคลิป", ["quiz", "countdown", "comic", "flip", "stack", "doodle"]),
+  overlaySection("รีวิวสินค้า", ["pointer", "exploded", "ticket", "measure", "checklist"]),
+  overlaySection("หน้าจอและบทพูด", ["click", "terminal", "pixel", "sms", "speaker"]),
+  overlaySection("เล่าด้วยข้อมูล", ["timeline", "route", "equation", "gauge"]),
+  overlaySection("กราฟิกเคลื่อนไหว", ["liquid", "wire", "orbit", "bloom"]),
   {
     type: "section" as const,
     title: "เติมคำสั่งสำหรับ AI",
@@ -1318,7 +1326,7 @@ function presetCopy(shot: StagedReviewState["shots"][number], preset: StoryOverl
     const turns = lines.map(line => line.replace(/^[^:：]{1,80}[:：]\s*/, "").trim());
     if (turns.length <= max && turns.every(line => line.length <= length)) return turns.join("\n");
   }
-  if (["ticket", "bloom", "orbit", "stack", "pointer", "countdown"].includes(preset) && label.length <= length) return label;
+  if ((max === 1 || preset === "ticket" || preset === "stack") && label.length <= length) return label;
   return "";
 }
 

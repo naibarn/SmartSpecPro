@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { storyOverlays } from "@shared/marketplaceAutoReview/storyOverlays";
 import { StagedCheckpointReviewPanel } from "../StagedCheckpointReviewPanel";
 
 vi.mock("@/hooks/useTenantFeatureFlag", () => ({ useTenantFeatureFlag: () => false }));
@@ -76,7 +77,11 @@ it("validates the selected preset, previews it and persists only the chosen plac
     />
   );
   fireEvent.click(screen.getByText("เลือกเพื่อเติมคำสั่ง"));
-  fireEvent.click(await screen.findByText("วงแหวนเปอร์เซ็นต์"));
+  await screen.findByText("วงแหวนเปอร์เซ็นต์");
+  for (const { label } of Object.values(storyOverlays)) {
+    expect(screen.getAllByText(label)).toHaveLength(1);
+  }
+  fireEvent.click(screen.getByText("วงแหวนเปอร์เซ็นต์"));
   const copy = screen.getByLabelText("ข้อความบนวิดีโอ");
   const generate = screen.getByRole("button", { name: "สร้างตัวเลือก Animation และ Preview" });
   fireEvent.change(copy, { target: { value: "101%\nยอดขาย" } });
