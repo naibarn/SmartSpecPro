@@ -64,7 +64,10 @@ import {
   editorialFinishIds,
   titleDirection,
 } from "@shared/marketplaceAutoReview/editorialTitles";
-import type { RemotionTemplateConfig } from "@shared/remotion/layerTemplateSchemas";
+import type {
+  RemotionLayer,
+  RemotionTemplateConfig,
+} from "@shared/remotion/layerTemplateSchemas";
 import type {
   MarketplaceStoryAnimationCandidateData,
   MarketplaceStoryAnimationSettingData,
@@ -3590,6 +3593,37 @@ export function StagedCheckpointReviewPanel(props: {
       JSON.stringify(option.templateParams) === JSON.stringify(animation.templateParams)
     );
     const layoutPreviewConfig = animation.previewConfig ?? previewOption?.previewConfig;
+    const transformedPreviewConfig = layoutPreviewConfig
+      ? applyStoryAnimationLayout(
+          layoutPreviewConfig as RemotionTemplateConfig,
+          animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
+        )
+      : null;
+    const shotVideoPreviewLayer: RemotionLayer | null = shot.videoArtifactUrl ? {
+      id: `shot-video-preview-${shot.shotId}`,
+      type: "video",
+      startFrame: 0,
+      durationFrames: transformedPreviewConfig?.durationInFrames ?? 1,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotationDeg: 0,
+      opacity: 1,
+      zIndex: -10000,
+      src: shot.videoArtifactUrl,
+      trimStartSec: 0,
+      volume: 0,
+      muted: true,
+    } : null;
+    const livePreviewConfig = transformedPreviewConfig
+      ? {
+          ...transformedPreviewConfig,
+          layers: shotVideoPreviewLayer
+            ? [shotVideoPreviewLayer, ...transformedPreviewConfig.layers]
+            : transformedPreviewConfig.layers,
+        }
+      : null;
     return (
       <VStack
         as="section"
@@ -3684,12 +3718,9 @@ export function StagedCheckpointReviewPanel(props: {
                 <Grid columns={{ minWidth: 230, max: 2 }} gap={3} align="center">
                   <VStack gap={1}>
                     <Text type="label" color="primary">พรีวิวสด · เปลี่ยนตามสไลเดอร์</Text>
-                    {layoutPreviewConfig ? (
+                    {livePreviewConfig ? (
                       <RemotionProjectPreview
-                        config={applyStoryAnimationLayout(
-                          layoutPreviewConfig as RemotionTemplateConfig,
-                          animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
-                        )}
+                        config={livePreviewConfig}
                         compact
                         controls={false}
                         loop
@@ -3702,7 +3733,9 @@ export function StagedCheckpointReviewPanel(props: {
                       </Text>
                     )}
                     <Text type="supporting" color="secondary">
-                      ตัวอย่างนี้อัปเดตทันที และใช้ค่าชุดเดียวกับตอน render
+                      {shotVideoPreviewLayer
+                        ? "วิดีโอช็อตนี้อยู่ด้านหลัง Animation · ปิดเสียงในพรีวิว · ปรับแล้วเห็นผลทันที"
+                        : "ตัวอย่างนี้อัปเดตทันที และใช้ค่าชุดเดียวกับตอน render"}
                     </Text>
                   </VStack>
                   <VStack gap={2} aria-label={`ปรับตำแหน่งและขนาด Animation ช็อตที่ ${shot.shotId}`}>
