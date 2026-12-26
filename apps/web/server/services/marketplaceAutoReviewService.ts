@@ -19476,8 +19476,10 @@ async function updateRun(params: {
     if (params[key] !== undefined) set[key] = params[key];
   }
   const hasExplicitRenderReference =
-    params.renderJobId !== undefined ||
-    Boolean(cleanText(params.metadataJson?.renderJobId));
+    Boolean(cleanText(params.renderJobId)) ||
+    Boolean(cleanText(params.metadataJson?.renderJobId)) ||
+    params.status === "completed" ||
+    params.status === "failed";
   const writeGuard = params.metadataJson !== undefined && !hasExplicitRenderReference
     ? and(
         eq(marketplaceAutoReviewRuns.id, params.runId),
@@ -38916,6 +38918,53 @@ export async function advanceMarketplaceAutoReviewRun(
   }
   run = lease.run;
   try {
+    let recoveryMetadata = asRecord(run.metadataJson) as RunMetadata;
+    if (
+      run.outputMode === "full_video" &&
+      !cleanText(run.renderJobId) &&
+      !cleanText(recoveryMetadata.renderJobId) &&
+      cleanText(recoveryMetadata.renderEngine) !== "remotion_queue"
+    ) {
+      const [renderStage] = await db
+        .select()
+        .from(marketplaceAutoReviewStages)
+        .where(and(
+          eq(marketplaceAutoReviewStages.runId, run.id),
+          eq(marketplaceAutoReviewStages.stageKey, "render"),
+          eq(marketplaceAutoReviewStages.status, "waiting_provider"),
+        ))
+        .limit(1);
+      const orphanJobId = cleanText(asRecord(renderStage?.output).jobId);
+      if (orphanJobId) {
+        const [orphanJob] = await db
+          .select()
+          .from(workerJobs)
+          .where(and(
+            eq(workerJobs.id, orphanJobId),
+            eq(workerJobs.tenantId, tenantIdForRun(run, auth)),
+            eq(workerJobs.requestedByUserId, auth.userId),
+            eq(workerJobs.jobType, "remotion_render_video"),
+          ))
+          .limit(1);
+        if (orphanJob?.status === "completed" && cleanText(asRecord(orphanJob.outputJson).outputUrl)) {
+          recoveryMetadata = {
+            ...recoveryMetadata,
+            renderJobId: orphanJob.id,
+            renderEngine: "remotion_queue",
+            renderSubmittedAt: orphanJob.createdAt?.getTime() ?? Date.now(),
+          };
+          await updateRun({
+            db,
+            runId: run.id,
+            status: "waiting_provider",
+            currentStage: "render",
+            renderJobId: orphanJob.id,
+            metadataJson: recoveryMetadata,
+          });
+          run = await reloadRun(db, run.id, auth);
+        }
+      }
+    }
     const tenantId = tenantIdForRun(run, auth);
     const stages = stageKeysForMode(
       run.outputMode as MarketplaceAutoReviewOutputMode
