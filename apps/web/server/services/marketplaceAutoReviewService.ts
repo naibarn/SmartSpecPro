@@ -37163,12 +37163,12 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
       ? metadata.stagedRenderProductVideoOverlays
       : [];
     const currentProductVideoOverlays = readStagedFinalRenderSettings(metadata).productVideoOverlays ?? [];
-    if (JSON.stringify(submittedProductVideoOverlays) !== JSON.stringify(currentProductVideoOverlays)) return false;
+    if (buildProductionStableHash(submittedProductVideoOverlays) !== buildProductionStableHash(currentProductVideoOverlays)) return false;
     const submittedStoryAnimations = Array.isArray(metadata.stagedRenderStoryAnimations)
       ? metadata.stagedRenderStoryAnimations
       : [];
     const currentStoryAnimations = readStagedFinalRenderSettings(metadata).storyAnimations ?? [];
-    if (JSON.stringify(submittedStoryAnimations) !== JSON.stringify(currentStoryAnimations)) return false;
+    if (buildProductionStableHash(submittedStoryAnimations) !== buildProductionStableHash(currentStoryAnimations)) return false;
 
     const submittedManifestHash = cleanText(
       metadata.stagedRenderManifestHash
