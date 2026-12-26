@@ -220,11 +220,15 @@ async function assertRemotionSidecarContract(remotionSidecarDir) {
     /REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/,
   )?.[1];
   if (!objectPositionContract) throw new Error("Source object-position render contract is missing");
+  const bRollEffectContract = sourceText.match(
+    /REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/,
+  )?.[1];
+  if (!bRollEffectContract) throw new Error("Source B-roll effect render contract is missing");
   const installedSchema = await import(pathToFileURL(installedSchemaPath).href);
   return selectRemotionRuntimeContract({
     sourcePackageVersion: sourcePackage.version,
     installedPackageVersion: installedPackage.version,
-    requiredContracts: [sourceContractVersion, silenceTrimContract, objectPositionContract],
+    requiredContracts: [sourceContractVersion, silenceTrimContract, objectPositionContract, bRollEffectContract],
     installedContracts: installedSchema.REMOTION_RENDER_VIDEO_SUPPORTED_CONTRACT_VERSIONS,
   });
 }

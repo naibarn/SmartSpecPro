@@ -71,8 +71,9 @@ use crate::worker_control_plane::{
 };
 #[cfg(target_os = "windows")]
 use crate::worker_executor::{
-    REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+    REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
 };
 use crate::worker_loop::{start_worker_loop, WorkerLoopStatus};
@@ -6100,6 +6101,7 @@ exit $missing"#
                 REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
                 REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
                 REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+                REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
             ]
             .iter()
             .any(|version| {

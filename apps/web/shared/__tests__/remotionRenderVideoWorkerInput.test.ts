@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { RemotionTemplateConfigSchema } from "../remotion/layerTemplateSchemas";
 import {
   REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_FAILURE_CODES,
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_PROGRESS_STAGES,
@@ -245,5 +246,19 @@ describe("remotionRenderVideoWorkerInputSchema (Feature 133 section-03 golden fi
       const withBadPreset = { ...validFixture, captionPresetId: "not_a_real_preset" };
       expect(remotionRenderVideoWorkerInputSchema.safeParse(withBadPreset).success).toBe(false);
     });
+  });
+
+  it("requires the B-roll effect contract when an image or video layer uses bRollEffect", () => {
+    const payload = readFixture<Record<string, any>>("remotionRenderVideoWorkerInput-valid.json");
+    const layer = payload.remotionTemplate.layers.find(
+      (candidate: { type: string }) => candidate.type === "image" || candidate.type === "video",
+    );
+    expect(layer).toBeDefined();
+    layer.bRollEffect = "fade";
+    payload.platformContractVersion = REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION;
+    expect(remotionRenderVideoWorkerInputSchema.safeParse(payload).success).toBe(true);
+
+    payload.platformContractVersion = REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION;
+    expect(remotionRenderVideoWorkerInputSchema.safeParse(payload).success).toBe(false);
   });
 });

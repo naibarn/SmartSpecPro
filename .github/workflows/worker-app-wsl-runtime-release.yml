@@ -175,8 +175,8 @@ jobs:
             publicKey: process.env.SMARTAIHUB_RUNTIME_PACK_PUBLIC_KEY,
           });
           const schemaSource = readFileSync('../../packages/remotion-render/src/remotionRenderVideoSchema.ts', 'utf8');
-          const expectedContract = schemaSource.match(/REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
-          if (!expectedContract) throw new Error('Current object-position Remotion contract is missing from source');
+          const expectedContract = schemaSource.match(/REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+          if (!expectedContract) throw new Error('Current B-roll effect Remotion contract is missing from source');
           console.log(JSON.stringify({ valid: result.valid, expectedRemotionPlatformContractVersion: expectedContract, checks: result.checks }));
           if (!result.valid || result.manifest?.remotionPlatformContractVersion !== expectedContract) process.exit(1);
           JS

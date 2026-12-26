@@ -110,16 +110,18 @@ export const REMOTION_RENDER_VIDEO_QUEUED_TTL_MS = 60 * 60 * 1000;
 // Payloads that omit the new fields entirely (every pre-143 caller) are
 // unaffected — the fields are optional, not required.
 // Keep the existing contract as the default so currently installed workers
-// continue to claim ordinary renders. The silence-trim feature has its own
-// opt-in contract and claim capability; only workers with the updated
-// runtime may receive those jobs.
+// continue to claim ordinary renders. Silence trim, image object position,
+// and B-roll effects use versioned opt-in contracts so older workers cannot
+// claim payloads containing fields or behavior they do not support.
 export const REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION = "2026-08-04.2";
 export const REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION = "2026-11-15.1";
 export const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION = "2026-12-08.1";
+export const REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION = "2026-12-26.1";
 export const REMOTION_RENDER_VIDEO_SUPPORTED_CONTRACT_VERSIONS = [
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
 ] as const;
 export const REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION = "remotion-1";
 /**
@@ -133,6 +135,8 @@ export const REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY =
   `remotion-render-contract-${REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION}`;
 export const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY =
   `remotion-render-contract-${REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION}`;
+export const REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY =
+  `remotion-render-contract-${REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION}`;
 
 export function remotionRenderVideoClaimCapabilityForContract(
   contractVersion: string,
@@ -145,6 +149,9 @@ export function remotionRenderVideoClaimCapabilityForContract(
   }
   if (contractVersion === REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION) {
     return REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY;
+  }
+  if (contractVersion === REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION) {
+    return REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY;
   }
   return null;
 }
@@ -249,6 +256,7 @@ export const remotionExecutorCapabilityProfileSchema = z.object({
     REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+    REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY,
   ]),
   containers: z.array(z.literal("mp4")).length(1),
   codecs: z.array(z.literal("h264")).length(1),
@@ -521,6 +529,11 @@ export const remotionRenderVideoWorkerInputSchema = z
         (layer) => layer.type === "image" && layer.objectPosition !== undefined,
       ),
     );
+    const usesBRollEffect = [payload.remotionTemplate, ...(payload.segmentTemplates ?? [])].some((template) =>
+      template.layers.some((layer) =>
+        (layer.type === "image" || layer.type === "video") && layer.bRollEffect !== undefined,
+      ),
+    );
     if (silenceTrimEnabled && !payload.silenceTrimOptions) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -536,23 +549,34 @@ export const remotionRenderVideoWorkerInputSchema = z
       });
     }
     if (
-      silenceTrimEnabled !==
-      (payload.platformContractVersion === REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION)
+      silenceTrimEnabled && ![
+        REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+        REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
+      ].includes(payload.platformContractVersion)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["platformContractVersion"],
-        message: "Only the silence-trim contract may include silence_trim, and it must include silence_trim",
+        message: "A contract with silence-trim support is required when silence_trim is enabled",
       });
     }
     if (
-      usesImageObjectPosition !==
-      (payload.platformContractVersion === REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION)
+      usesImageObjectPosition && ![
+        REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+        REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
+      ].includes(payload.platformContractVersion)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["platformContractVersion"],
-        message: "The object-position contract must be used exactly when an image layer sets objectPosition",
+        message: "A contract with object-position support is required when an image layer sets objectPosition",
+      });
+    }
+    if (usesBRollEffect && payload.platformContractVersion !== REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["platformContractVersion"],
+        message: "The B-roll effect contract is required when a layer sets bRollEffect",
       });
     }
   });

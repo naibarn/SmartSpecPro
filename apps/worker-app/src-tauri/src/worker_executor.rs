@@ -93,7 +93,9 @@ pub const REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY: &str =
 pub const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION: &str = "2026-12-08.1";
 pub const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY: &str =
     "remotion-render-contract-2026-12-08.1";
-
+pub const REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION: &str = "2026-12-26.1";
+pub const REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY: &str =
+    "remotion-render-contract-2026-12-26.1";
 /// Frozen 1:1 with `REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES` in
 /// `packages/remotion-render/src/remotionRenderVideoSchema.ts` — the server's
 /// anti-mis-claim gate (`workerSchedulerService.ts#workerJobMatchesSelection`

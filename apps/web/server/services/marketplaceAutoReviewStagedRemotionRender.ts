@@ -46,6 +46,7 @@ import {
 import {
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
   type RemotionRenderVideoWorkerInput,
 } from "../../shared/workerRuntime";
@@ -1309,9 +1310,13 @@ export async function submitStagedRemotionFinalRender(
   const workerInput: RemotionRenderVideoWorkerInput = {
     kind: "remotion_render_video",
     schemaVersion: 1,
-    platformContractVersion: input.silenceTrimEnabled
-      ? REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION
-      : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    platformContractVersion: template.layers.some(
+      (layer) => (layer.type === "image" || layer.type === "video") && layer.bRollEffect !== undefined,
+    )
+      ? REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION
+      : input.silenceTrimEnabled
+        ? REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION
+        : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
     rendererPolicyVersion: REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
     videoProjectId,
     projectRevision: Math.max(1, input.planRevision),

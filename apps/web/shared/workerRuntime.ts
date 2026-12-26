@@ -10,6 +10,8 @@ import {
   remotionExecutorRuntimePackManifestSchema,
   REMOTION_EXECUTOR_RUNTIME_PACK_IDS,
   REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
@@ -2029,6 +2031,8 @@ export {
   REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
@@ -2061,8 +2065,8 @@ export {
  * A renderer that explicitly advertises a newer Remotion contract can still
  * accept the base payload shape. Older Worker App builds may advertise only
  * their active contract token instead of the full supported-contract list.
- * Keep feature-bearing payloads exact: silence-trim and object-position have
- * separate schema/runtime requirements and are not interchangeable.
+ * Keep feature-bearing payloads exact: silence-trim, object-position, and
+ * B-roll effects have separate schema/runtime requirements.
  */
 export function remotionRenderVideoCapabilityHintsSupportContract(
   contractVersion: string,
@@ -2080,7 +2084,8 @@ export function remotionRenderVideoCapabilityHintsSupportContract(
   }
   return (
     capabilityHints.includes(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY) ||
-    capabilityHints.includes(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY)
+    capabilityHints.includes(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY) ||
+    capabilityHints.includes(REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY)
   );
 }
 

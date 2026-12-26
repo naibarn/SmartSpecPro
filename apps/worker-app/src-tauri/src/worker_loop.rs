@@ -92,6 +92,8 @@ use crate::worker_executor::{
     EDITOR_VIDEO_RENDER_JOB_TYPE, HYPERFRAMES_FINAL_VIDEO_MIN_BYTES, HYPERFRAMES_JOB_TYPE,
     REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES, REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_JOB_TYPE, REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY,
+    REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
@@ -589,6 +591,7 @@ pub fn remotion_render_video_contract_ready(doctor: &DoctorSummary) -> bool {
     remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION)
         || remotion_render_video_silence_trim_ready(doctor)
         || remotion_render_video_object_position_ready(doctor)
+        || remotion_render_video_broll_effect_ready(doctor)
 }
 
 pub fn remotion_render_video_silence_trim_ready(doctor: &DoctorSummary) -> bool {
@@ -600,6 +603,10 @@ pub fn remotion_render_video_object_position_ready(doctor: &DoctorSummary) -> bo
         doctor,
         REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
     )
+}
+
+pub fn remotion_render_video_broll_effect_ready(doctor: &DoctorSummary) -> bool {
+    remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION)
 }
 
 fn append_remotion_feature_claim_capabilities(
@@ -615,6 +622,9 @@ fn append_remotion_feature_claim_capabilities(
     }
     if remotion_render_video_object_position_ready(doctor) {
         hints.push(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY.to_string());
+    }
+    if remotion_render_video_broll_effect_ready(doctor) {
+        hints.push(REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY.to_string());
     }
 }
 
@@ -10247,6 +10257,7 @@ mod tests {
         };
 
         assert!(remotion_render_video_object_position_ready(&current));
+        assert!(!remotion_render_video_broll_effect_ready(&current));
         assert!(!remotion_render_video_object_position_ready(&stale));
         assert!(remotion_render_video_contract_ready(&current));
         assert!(remotion_render_video_silence_trim_ready(&current));
@@ -10284,6 +10295,27 @@ mod tests {
         for family in REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES {
             assert!(hints.contains(&family.to_string()));
         }
+    }
+
+    #[test]
+    fn remotion_broll_contract_is_advertised_only_by_a_matching_runtime() {
+        let current = DoctorSummary {
+            status: "ready".into(),
+            checks: vec![crate::runtime_manifest::DoctorCheck {
+                id: "runtime_manifest".into(),
+                status: "ok".into(),
+                message: "ready".into(),
+                details_json: json!({
+                    "remotionPlatformContractVersion": REMOTION_RENDER_VIDEO_BROLL_EFFECT_CONTRACT_VERSION,
+                }),
+            }],
+            recommended_actions: vec![],
+            official_hyperframes_runtime: Some(true),
+            runtime_kind: Some("official_hyperframes".into()),
+        };
+        let mut hints = Vec::new();
+        append_remotion_feature_claim_capabilities(&mut hints, true, &current);
+        assert!(hints.contains(&REMOTION_RENDER_VIDEO_BROLL_EFFECT_CLAIM_CAPABILITY.to_string()));
     }
 
     #[test]
