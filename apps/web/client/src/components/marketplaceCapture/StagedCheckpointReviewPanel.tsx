@@ -1,3 +1,4 @@
+import { StoryAnimationStylePicker, renderAnimationOption } from "./StoryAnimationStylePicker";
 import {
   overlayError, overlayLines, storyOverlays, readOverlayPreset, type StoryOverlay,
 } from "@shared/marketplaceAutoReview/storyOverlays";
@@ -1279,43 +1280,6 @@ function StagedShotVideoPreview({
     />
   );
 }
-
-const animationStyles = {
-  "ไตเติลหรู · 8 ธีม": "ใช้ kinetic_typography เลือกวลีสั้นจากช็อตทีละวลีเพื่อเทียบไตเติล 8 ธีม",
-  "แชต iMessage": "แสดงบทสนทนาแบบ iMessage ทีละข้อความ มีจุดกำลังพิมพ์และสถานะอ่านแล้ว",
-  "แชต WhatsApp": "แสดงบทสนทนาแบบ WhatsApp ทีละข้อความพร้อมเด้งเบา ๆ",
-  "การ์ดจุดเด่น": "เลื่อนการ์ดจุดเด่นเข้ามาทีละใบ",
-  "ขั้นตอน": "เผยขั้นตอนตามลำดับ เน้นขั้นตอนปัจจุบัน",
-  "ก่อนและหลัง": "เลื่อนเปิดข้อมูลเปรียบเทียบก่อนและหลัง",
-  "คำสำคัญ": "เน้นคำสำคัญทีละคำตามจังหวะเสียงพูด",
-  "คำรีวิว": "เฟดประโยครีวิวพร้อมเน้นวลีสำคัญ",
-  "การ์ดปิดท้าย": "เผยข้อความปิดท้ายแบบเรียบหรู",
-  "แผนผัง": "ลากเส้นเชื่อมประเด็นตามลำดับ",
-  "กราฟ": "แสดงกราฟจากตัวเลขในบทพูดเท่านั้น",
-  "ประกายแสง": "ให้ประกายแสงลอยรอบข้อความ",
-  "วงแสง": "ให้วงแสงเต้นเบา ๆ เน้นข้อความ",
-};
-
-function overlaySection(title: string, presets: StoryOverlay[]) {
-  return {
-    type: "section" as const,
-    title: `${title} · ไม่ใช้เครดิต AI`,
-    options: presets.map(value => ({ value, label: storyOverlays[value].label })),
-  };
-}
-
-const animationStyleOptions = [
-  overlaySection("เปิดคลิป", ["quiz", "countdown", "comic", "flip", "stack", "doodle"]),
-  overlaySection("รีวิวสินค้า", ["pointer", "exploded", "ticket", "measure", "checklist"]),
-  overlaySection("หน้าจอและบทพูด", ["click", "terminal", "pixel", "sms", "speaker"]),
-  overlaySection("เล่าด้วยข้อมูล", ["timeline", "route", "equation", "gauge"]),
-  overlaySection("กราฟิกเคลื่อนไหว", ["liquid", "wire", "orbit", "bloom"]),
-  {
-    type: "section" as const,
-    title: "เติมคำสั่งสำหรับ AI",
-    options: Object.keys(animationStyles).map(value => ({ value, label: value })),
-  },
-];
 
 function presetCopy(shot: StagedReviewState["shots"][number], preset: StoryOverlay) {
   const { length, max } = storyOverlays[preset];
@@ -6415,21 +6379,16 @@ export function StagedCheckpointReviewPanel(props: {
                             </Text>
                             {storyAnimationValue(shot).enabled ? (
                               <VStack gap={2}>
-                                <Selector
-                                  label="รูปแบบ Animation"
-                                  placeholder="เลือกเพื่อเติมคำสั่ง"
-                                  hasSearch
-                                  value={animation.style ?? ""}
-                                  options={animationStyleOptions}
-                                  isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-                                  onChange={style => {
+                                <StoryAnimationStylePicker
+                                  value={animation.style}
+                                  disabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                                  onChange={(style, direction) => {
                                     const selected = readOverlayPreset(style);
                                     if (selected) {
                                       updateAnimationInstruction(shot, preset && animation.instruction ? animation.instruction : presetCopy(shot, selected), selected);
-                                      return;
+                                    } else if (direction) {
+                                      updateAnimationInstruction(shot, shotAnimationInstruction(shot, direction), style);
                                     }
-                                    const direction = animationStyles[style as keyof typeof animationStyles];
-                                    if (direction) updateAnimationInstruction(shot, shotAnimationInstruction(shot, direction), style);
                                   }}
                                 />
                                 <TextArea
@@ -6473,6 +6432,7 @@ export function StagedCheckpointReviewPanel(props: {
                                               {option.templateId === "kinetic_typography" && typeof option.templateParams.finish === "string" ? (
                                                 <Selector
                                                   label={`ธีมตัวอย่างที่ ${optionIndex + 1}`}
+                                                  renderOption={renderAnimationOption}
                                                   options={editorialFinishIds.map(value => ({ value, label: editorialFinishes[value].label }))}
                                                   value={option.templateParams.finish}
                                                   onChange={value => changeTitleFinish(shot.shotId, optionIndex, value)}

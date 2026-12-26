@@ -1,3 +1,4 @@
+import { examples } from "../../scripts/storyOverlayExamples";
 import { storyOverlays, type StoryOverlay } from "../../shared/marketplaceAutoReview/storyOverlays";
 import { RemotionTemplateConfigSchema } from "../../shared/remotion/layerTemplateSchemas";
 import { planHybridShots } from "./marketplaceAutoReviewHybridShotPlanner";
@@ -137,33 +138,6 @@ it.each(editorialFinishIds)("renders the %s preview with identical final shot ti
   expect(markup).not.toContain("<b>");
   expect(markup.replace(/<[^>]+>/g, "").replace(/\s/g, "")).toContain("แต่ยังเห็นเดรสข้างในชัดอยู่");
 });
-
-const examples: Record<StoryOverlay, string[]> = {
-  click: ["เลือกสี", "สีมินต์"],
-  terminal: ["เปิดโหมดเดินทาง", "พร้อมออกเดินทาง"],
-  exploded: ["ผ้าด้านบน", "ชั้นรองรับ", "ฐานกันลื่น"],
-  flip: ["เช้าวันจันทร์", "พร้อมแล้ว!"],
-  liquid: ["จังหวะใหม่"],
-  wire: ["เส้นสาย"],
-  pixel: ["ถูกใจเลย"],
-  doodle: ["จำข้อนี้ไว้"],
-  comic: ["มาแล้ว!"],
-  quiz: ["กว้างแค่ไหน?", "20 ซม."],
-  countdown: ["เปิดกล่องกัน"],
-  pointer: ["ด้ามไม้"],
-  speaker: ["มะลิ", "นักออกแบบ"],
-  timeline: ["ออกแบบ", "ทดลอง", "ส่งมอบ"],
-  orbit: ["แสงเหนือ"],
-  bloom: ["ฤดูผลิบาน"],
-  equation: ["3 × 4", "= 12"],
-  stack: ["เบา", "พกง่าย", "ไปด้วยกัน"],
-  route: ["เชียงใหม่", "ลำปาง", "น่าน"],
-  gauge: ["72.50%", "ความคืบหน้า"],
-  sms: ["ไปไหนกันดี", "ทะเลไหม"],
-  ticket: ["แก้วน้ำ", "฿1,200"],
-  checklist: ["ขนาด", "สี", "จำนวน"],
-  measure: ["20 ซม.", "12 ซม."],
-};
 
 it.each(Object.keys(storyOverlays) as StoryOverlay[])("previews and compiles %s without AI or rewrites", async preset => {
   const instruction = examples[preset].join("\n");

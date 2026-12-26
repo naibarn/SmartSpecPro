@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { editorialFinishIds } from "@shared/marketplaceAutoReview/editorialTitles";
 import { storyOverlays } from "@shared/marketplaceAutoReview/storyOverlays";
 import { StagedCheckpointReviewPanel } from "../StagedCheckpointReviewPanel";
 
@@ -76,12 +78,28 @@ it("validates the selected preset, previews it and persists only the chosen plac
       onRetry={vi.fn()}
     />
   );
-  fireEvent.click(screen.getByText("เลือกเพื่อเติมคำสั่ง"));
+  fireEvent.click(screen.getByText("ดูตัวอย่างและเลือกรูปแบบ"));
   await screen.findByText("วงแหวนเปอร์เซ็นต์");
   for (const { label } of Object.values(storyOverlays)) {
     expect(screen.getAllByText(label)).toHaveLength(1);
   }
+  const thumbnails = within(screen.getByRole("listbox"))
+    .getAllByRole("option")
+    .map(option => option.querySelector("img")?.getAttribute("src"));
+  expect(thumbnails).toHaveLength(37);
+  expect(new Set(thumbnails).size).toBe(37);
+  for (const src of thumbnails) expect(src).toMatch(/^\/images\/story-animations\/[a-z]+\.webp$/);
+  for (const src of [...thumbnails, ...editorialFinishIds.map(id => `/images/story-animations/${id}.webp`)]) {
+    expect(existsSync(`client/public${src}`), src).toBe(true);
+  }
+  expect(preview).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("วงแหวนเปอร์เซ็นต์"));
+  expect(screen.getByAltText("ตัวอย่าง วงแหวนเปอร์เซ็นต์")).toHaveAttribute(
+    "src",
+    "/images/story-animations/gauge.webp"
+  );
+  expect(preview).not.toHaveBeenCalled();
   const copy = screen.getByLabelText("ข้อความบนวิดีโอ");
   const generate = screen.getByRole("button", { name: "สร้างตัวเลือก Animation และ Preview" });
   fireEvent.change(copy, { target: { value: "101%\nยอดขาย" } });
