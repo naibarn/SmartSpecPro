@@ -19475,10 +19475,19 @@ async function updateRun(params: {
   ] as const) {
     if (params[key] !== undefined) set[key] = params[key];
   }
+  const hasExplicitRenderReference =
+    params.renderJobId !== undefined ||
+    Boolean(cleanText(params.metadataJson?.renderJobId));
+  const writeGuard = params.metadataJson !== undefined && !hasExplicitRenderReference
+    ? and(
+        eq(marketplaceAutoReviewRuns.id, params.runId),
+        isNull(marketplaceAutoReviewRuns.renderJobId),
+      )
+    : eq(marketplaceAutoReviewRuns.id, params.runId);
   const [run] = await params.db
     .update(marketplaceAutoReviewRuns)
     .set(set as any)
-    .where(eq(marketplaceAutoReviewRuns.id, params.runId))
+    .where(writeGuard)
     .returning();
   return run;
 }
