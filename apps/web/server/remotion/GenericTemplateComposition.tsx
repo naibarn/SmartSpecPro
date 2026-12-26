@@ -160,6 +160,7 @@ function layerWrapperStyle(layer: RemotionLayer, frame: number, fps: number): Re
     : undefined;
   return {
     position: "absolute",
+    zIndex: layer.zIndex,
     left: `${layer.x}%`,
     top: `${layer.y}%`,
     width: `${layer.width}%`,

@@ -3609,6 +3609,11 @@ export function StagedCheckpointReviewPanel(props: {
           animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
         )
       : null;
+    const previewAnimationLayers = transformedPreviewConfig
+      ? [...transformedPreviewConfig.layers]
+          .sort((left, right) => left.zIndex - right.zIndex)
+          .map((layer, index) => ({ ...layer, zIndex: index + 1 }))
+      : [];
     const shotVideoPreviewLayer: RemotionLayer | null = shot.videoArtifactUrl ? {
       id: `shot-video-preview-${shot.shotId}`,
       type: "video",
@@ -3620,7 +3625,7 @@ export function StagedCheckpointReviewPanel(props: {
       height: 100,
       rotationDeg: 0,
       opacity: 1,
-      zIndex: -10000,
+      zIndex: 0,
       src: shot.videoArtifactUrl,
       trimStartSec: 0,
       volume: 0,
@@ -3630,8 +3635,8 @@ export function StagedCheckpointReviewPanel(props: {
       ? {
           ...transformedPreviewConfig,
           layers: shotVideoPreviewLayer
-            ? [shotVideoPreviewLayer, ...transformedPreviewConfig.layers]
-            : transformedPreviewConfig.layers,
+            ? [shotVideoPreviewLayer, ...previewAnimationLayers]
+            : previewAnimationLayers,
         }
       : null;
     return (
