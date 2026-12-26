@@ -2594,6 +2594,14 @@ export function StagedCheckpointReviewPanel(props: {
       },
     });
   };
+  const clearStoryAnimationOptions = (shotId: number) => {
+    setStoryAnimationOptions(current => {
+      if (!current[shotId]) return current;
+      const next = { ...current };
+      delete next[shotId];
+      return next;
+    });
+  };
   const generateStoryAnimationOptions = async (shotId: number, shuffle = false) => {
     const shot = props.state?.shots.find(item => item.shotId === shotId);
     if (!shot) return;
@@ -2625,7 +2633,8 @@ export function StagedCheckpointReviewPanel(props: {
       }
       const options = shuffle || !value.style ? result.options
         : result.options.filter(option => savedAnimationStyle(option) === value.style);
-      setStoryAnimationOptions(current => ({ ...current, [shotId]: options }));
+      if (shuffle) clearStoryAnimationOptions(shotId);
+      else setStoryAnimationOptions(current => ({ ...current, [shotId]: options }));
       if (options.length === 0) toast.error("ยังไม่มีตัวอย่างที่ตรงกับแบบที่เลือก ลองปรับคำสั่งแล้วทำใหม่");
     } catch {
       if (version === suggestionVersion.current) toast.error(shuffle
@@ -2687,6 +2696,7 @@ export function StagedCheckpointReviewPanel(props: {
           : option.templateId === "story_overlay" ? "story-overlay" : "video-project-motion-director",
       },
     }));
+    clearStoryAnimationOptions(shotId);
   };
   const saveProductVideoOverlay = (shotId: number, layout: ProductVideoOverlayLayout | null) => {
     if (!props.onSaveRenderSettings) return;
@@ -3805,14 +3815,14 @@ export function StagedCheckpointReviewPanel(props: {
                   {preset
                     ? presetIssue
                       ? `${presetIssue} · กดสร้าง Preview ได้หลังปรับข้อความ`
-                      : "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
+                  : "พรีวิวสดด้านบนอัปเดตตามการปรับ โดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
                     : "เรียก Skill เพื่อสร้างพรีวิว ซึ่งอาจใช้เครดิต AI ขั้นตอนนี้ยังไม่ส่งงานวิดีโอ"}
                 </Text>
-                {(storyAnimationOptions[shot.shotId]?.length || animation.previewConfig) ? (
+                {storyAnimationOptions[shot.shotId]?.length ? (
                   <VStack gap={2}>
                     <Text type="label" color="primary">{label ? `Preview · ${label}` : "เลือกแบบที่ต้องการ"}</Text>
                     <Grid columns={{ minWidth: 210, max: 2 }} gap={2} align="start">
-                      {(storyAnimationOptions[shot.shotId] ?? (animation.previewConfig ? [{...animation, label: animation.text, rationale: "บันทึกไว้กับช็อตนี้", previewConfig: animation.previewConfig}] : [])).map((option, optionIndex) => {
+                      {storyAnimationOptions[shot.shotId]!.map((option, optionIndex) => {
                         const selected = storyAnimationValue(shot).templateId === option.templateId &&
                           JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
                         return (
