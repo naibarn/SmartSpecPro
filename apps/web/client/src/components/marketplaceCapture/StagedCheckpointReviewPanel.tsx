@@ -2499,6 +2499,7 @@ export function StagedCheckpointReviewPanel(props: {
       (draft.instruction ?? "") !== (saved.instruction ?? "") ||
       draft.templateId !== saved.templateId ||
       JSON.stringify(draft.templateParams ?? null) !== JSON.stringify(saved.templateParams ?? null) ||
+      JSON.stringify(draft.previewConfig ?? null) !== JSON.stringify(saved.previewConfig ?? null) ||
       JSON.stringify(draft.motion ?? null) !== JSON.stringify(saved.motion ?? null) ||
       draft.skillSlug !== saved.skillSlug;
   };
@@ -2542,6 +2543,7 @@ export function StagedCheckpointReviewPanel(props: {
         ...(value.instruction !== undefined ? { instruction: value.instruction.trim().slice(0, 1200) } : {}),
         ...(value.templateId ? { templateId: value.templateId } : {}),
         ...(value.templateParams ? { templateParams: value.templateParams } : {}),
+        ...(value.previewConfig ? { previewConfig: value.previewConfig } : {}),
         ...(value.motion ? { motion: value.motion } : {}),
         ...(value.skillSlug ? { skillSlug: value.skillSlug } : {}),
       },
@@ -2634,6 +2636,7 @@ export function StagedCheckpointReviewPanel(props: {
           : option.label).slice(0, 42),
         templateId: option.templateId,
         templateParams: option.templateParams,
+        previewConfig: option.previewConfig,
         motion: option.motion,
         skillSlug: suggestion ? "story-overlay-shuffle"
           : option.templateId === "story_overlay" ? "story-overlay" : "video-project-motion-director",
@@ -3651,11 +3654,11 @@ export function StagedCheckpointReviewPanel(props: {
                       : "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
                     : "เรียก Skill เพื่อสร้างพรีวิว ซึ่งอาจใช้เครดิต AI ขั้นตอนนี้ยังไม่ส่งงานวิดีโอ"}
                 </Text>
-                {storyAnimationOptions[shot.shotId]?.length ? (
+                {(storyAnimationOptions[shot.shotId]?.length || animation.previewConfig) ? (
                   <VStack gap={2}>
                     <Text type="label" color="primary">{label ? `Preview · ${label}` : "เลือกแบบที่ต้องการ"}</Text>
                     <Grid columns={{ minWidth: 210, max: 2 }} gap={2} align="start">
-                      {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
+                      {(storyAnimationOptions[shot.shotId] ?? (animation.previewConfig ? [{...animation, label: animation.text, rationale: "บันทึกไว้กับช็อตนี้", previewConfig: animation.previewConfig}] : [])).map((option, optionIndex) => {
                         const selected = storyAnimationValue(shot).templateId === option.templateId &&
                           JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
                         return (

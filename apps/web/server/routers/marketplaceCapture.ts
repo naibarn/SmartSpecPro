@@ -3566,6 +3566,7 @@ export const marketplaceCaptureRouter = router({
             instruction: z.string().max(1200).optional(),
             templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
             templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
+            previewConfig: z.record(z.string(), z.unknown()).optional(),
             motion: z.object({
               intensity: z.enum(["low", "medium", "high"]),
               camera: z.string().trim().min(1).max(80),
@@ -3591,6 +3592,7 @@ export const marketplaceCaptureRouter = router({
             instruction: z.string().max(1200).optional(),
             templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
             templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
+            previewConfig: z.record(z.string(), z.unknown()).optional(),
             motion: z.object({
               intensity: z.enum(["low", "medium", "high"]),
               camera: z.string().trim().min(1).max(80),
