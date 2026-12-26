@@ -51,7 +51,7 @@ import {
   googleFontsCss2Url,
   type VideoStudioFontFamily,
 } from "../../shared/remotion/fontAllowlist";
-import { bRollMotion } from "../../../../packages/remotion-render/src/bRoll";
+import { bRollMotion } from "@smartspec/remotion-render/b-roll";
 import { REMOTION_SCENE_REGISTRY } from "./scenes";
 import { MotionCompositionLayerContent } from "./MotionCompositionContent";
 import type { GenericTemplateInputProps } from "../services/remotionTemplateService";

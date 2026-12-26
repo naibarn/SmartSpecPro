@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./b-roll": {
+      "types": "./dist/bRoll.d.ts",
+      "default": "./dist/bRoll.js"
+    },
     "./render-video-job": {
       "types": "./dist/renderVideoJobEntry.d.ts",
       "default": "./dist/renderVideoJobEntry.js"

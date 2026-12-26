@@ -2,8 +2,8 @@ import { z } from "zod";
 import {
   bRollEffects,
   type BRollEffect,
-} from "../../../../packages/remotion-render/src/bRoll";
-export { bRollMotion } from "../../../../packages/remotion-render/src/bRoll";
+} from "@smartspec/remotion-render/b-roll";
+export { bRollMotion } from "@smartspec/remotion-render/b-roll";
 
 export const bRollEffectSchema = z.enum(["auto", ...bRollEffects]);
 export type BRollChoice = z.infer<typeof bRollEffectSchema>;

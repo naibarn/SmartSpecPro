@@ -50,7 +50,7 @@ function normalizeSourceModuloComments(source: string): string {
 function normalizeImportSpecifiers(source: string): string {
   return source
     .replace('from "@smartspec/remotion-render/render-video-schema"', 'from "./remotionRenderVideoSchema"')
-    .replace('from "../../../../packages/remotion-render/src/bRoll"', 'from "./bRoll"')
+    .replace('from "@smartspec/remotion-render/b-roll"', 'from "./bRoll"')
     .replace(/from "\.\.\/\.\.\/shared\/remotion\/layerTemplateSchemas"/g, 'from "IMPORT_LAYER_SCHEMAS"')
     .replace(/from "\.\/layerTemplateSchemas"/g, 'from "IMPORT_LAYER_SCHEMAS"')
     .replace(/from "\.\.\/\.\.\/shared\/remotion\/fontAllowlist"/g, 'from "IMPORT_FONT_ALLOWLIST"')
