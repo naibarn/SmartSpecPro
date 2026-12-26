@@ -1,3 +1,7 @@
+import {
+  animationStyleSchema, directedStyleSchema, savedAnimationStyle, styleLabel,
+  type AnimationStyle, type DirectedStyle,
+} from "@shared/marketplaceAutoReview/animationStyles";
 import { StoryAnimationStylePicker, renderAnimationOption } from "./StoryAnimationStylePicker";
 import {
   overlayError, overlayLines, storyOverlays, readOverlayPreset, type StoryOverlay,
@@ -1450,9 +1454,10 @@ export function StagedCheckpointReviewPanel(props: {
     };
     storyAnimationChange?: MarketplaceStoryAnimationSettingData;
   }) => Promise<void> | void;
-  onSuggestAnimationInstruction?: (shotId: number) => Promise<{ instruction: string }>;
+  onSuggestAnimationInstruction?: (shotId: number, styleId: AnimationStyle) => Promise<{ instruction: string }>;
   onGenerateStoryAnimationOptions?: (input: {
     preset?: StoryOverlay;
+    styleId?: DirectedStyle;
     shuffle?: boolean;
     hookTiming?: boolean;
     shotId: number;
@@ -1489,7 +1494,10 @@ export function StagedCheckpointReviewPanel(props: {
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const suggestionVersion = useRef(0);
+  const previousAnimationSources = useRef(new Map<number, string>());
   const [suggestingShot, setSuggestingShot] = useState<number | null>(null);
+  const [collapsedAnimations, setCollapsedAnimations] = useState<Record<number, boolean>>({});
+  useEffect(() => setCollapsedAnimations({}), [props.runId]);
   const [showGuide, setShowGuide] = useState(false);
   const [storyAnimationDrafts, setStoryAnimationDrafts] = useState<
     Record<number, Omit<MarketplaceStoryAnimationSettingData, "shotId"> & { style?: string }>
@@ -2278,11 +2286,29 @@ export function StagedCheckpointReviewPanel(props: {
 
   useEffect(() => {
     setDrafts({});
-    suggestionVersion.current++;
-    setSuggestingShot(null);
-    setStoryAnimationGeneratingShotId(null);
-    setStoryAnimationOptions({});
-    setStoryAnimationDrafts({});
+    // Polling and saving other shots can change the run digest without
+    // changing what the user is previewing in this shot.
+    const sources = new Map((props.state?.shots ?? []).map(shot => [
+      shot.shotId, JSON.stringify([props.runId, props.state?.planRevision, shot.dialogue,
+        shot.title, shot.storySummary, shot.approvedShotAction, shot.visualSummary,
+        shot.imageArtifactHash || shot.imageArtifactUrl?.split("?")[0], shot.storyAnimation]),
+    ] as const));
+    const previous = previousAnimationSources.current;
+    previousAnimationSources.current = sources;
+    const changed = (id: number) => !sources.has(id) || sources.get(id) !== previous.get(id);
+    if ((suggestingShot !== null && changed(suggestingShot)) ||
+        (storyAnimationGeneratingShotId !== null && changed(storyAnimationGeneratingShotId))) {
+      suggestionVersion.current++;
+      setSuggestingShot(null);
+      setStoryAnimationGeneratingShotId(null);
+    }
+    function retained<T>(entries: Record<number, T>) {
+      const next = {...entries};
+      for (const key of Object.keys(next)) if (changed(Number(key))) delete next[Number(key)];
+      return next;
+    }
+    setStoryAnimationOptions(retained);
+    setStoryAnimationDrafts(retained);
     setRedraftNotes("");
     setFinalOrderDraft("");
     setIncludeAudioDraft(null);
@@ -2454,9 +2480,7 @@ export function StagedCheckpointReviewPanel(props: {
     const text = shot.storyAnimation?.text ?? plan?.label ?? "";
     return {
       ...shot.storyAnimation,
-      style: shot.storyAnimation?.templateId === "story_overlay"
-        ? readOverlayPreset(shot.storyAnimation.templateParams?.preset)
-        : undefined,
+      style: savedAnimationStyle(shot.storyAnimation),
       enabled,
       text,
       instruction: shot.storyAnimation?.instruction?.trim() ||
@@ -2470,7 +2494,7 @@ export function StagedCheckpointReviewPanel(props: {
     const draft = storyAnimationDrafts[shot.shotId];
     if (!draft) return false;
     const saved = initialAnimation(shot);
-    return draft.enabled !== saved.enabled ||
+    return draft.enabled !== saved.enabled || draft.style !== saved.style ||
       draft.text.trim() !== saved.text ||
       (draft.instruction ?? "") !== (saved.instruction ?? "") ||
       draft.templateId !== saved.templateId ||
@@ -2490,14 +2514,16 @@ export function StagedCheckpointReviewPanel(props: {
     });
   };
   const suggestAnimation = async (shot: StagedReviewState["shots"][number]) => {
+    const style = animationStyleSchema.safeParse(storyAnimationValue(shot).style).data;
+    if (!style) return generateStoryAnimationOptions(shot.shotId, true);
     if (!props.onSuggestAnimationInstruction) return;
     const version = ++suggestionVersion.current;
     setSuggestingShot(shot.shotId);
     try {
-      const { instruction } = await props.onSuggestAnimationInstruction(shot.shotId);
-      if (version === suggestionVersion.current) updateAnimationInstruction(shot, instruction);
+      const { instruction } = await props.onSuggestAnimationInstruction(shot.shotId, style);
+      if (version === suggestionVersion.current) updateAnimationInstruction(shot, instruction, style);
     } catch {
-      toast.error("วิเคราะห์ช็อตไม่สำเร็จ กรุณาตรวจภาพและลองอีกครั้ง");
+      if (version === suggestionVersion.current) toast.error("ยังสร้างคำสั่งตามแบบที่เลือกไม่ได้ ตรวจเนื้อหาช็อตหรือแก้ข้อความเอง");
     } finally {
       if (version === suggestionVersion.current) setSuggestingShot(null);
     }
@@ -2531,11 +2557,14 @@ export function StagedCheckpointReviewPanel(props: {
     setStoryAnimationGeneratingShotId(shotId);
     try {
       const preset = readOverlayPreset(value.style);
+      const styleId = directedStyleSchema.safeParse(value.style).data;
       const result = await props.onGenerateStoryAnimationOptions({
         shotId, instruction: shuffle ? "" : instruction,
         ...(preset ? { preset } : {}),
+        ...(!shuffle && styleId ? { styleId } : {}),
         ...(shuffle ? { shuffle: true } : {}),
-        ...(value.templateParams?.timing === "hook" ? { hookTiming: true } : {}),
+        ...(value.templateParams?.timing === "hook" || shot.storyAnimation?.templateParams?.timing === "hook"
+          ? { hookTiming: true } : {}),
       });
       if (version !== suggestionVersion.current) return;
       if (shuffle) {
@@ -2547,8 +2576,10 @@ export function StagedCheckpointReviewPanel(props: {
         }
         selectStoryAnimationOption(shotId, first, { style, instruction: lines.join("\n") });
       }
-      setStoryAnimationOptions(current => ({ ...current, [shotId]: result.options }));
-      if (result.options.length === 0) toast.error("Skill ยังสร้างตัวเลือก Animation ที่ใช้ได้ไม่สำเร็จ");
+      const options = shuffle || !value.style ? result.options
+        : result.options.filter(option => savedAnimationStyle(option) === value.style);
+      setStoryAnimationOptions(current => ({ ...current, [shotId]: options }));
+      if (options.length === 0) toast.error("ยังไม่มีตัวอย่างที่ตรงกับแบบที่เลือก ลองปรับคำสั่งแล้วทำใหม่");
     } catch {
       if (version === suggestionVersion.current) toast.error(shuffle
         ? "AI ยังเลือกแบบใหม่ที่ตรงกับบทไม่ได้ ลองอีกครั้งหรือเลือกเอง"
@@ -2593,6 +2624,7 @@ export function StagedCheckpointReviewPanel(props: {
       ...values,
       [shotId]: {
         ...current,
+        style: savedAnimationStyle(option) ?? current.style,
         ...suggestion,
         enabled: true,
         text: (option.templateId === "story_overlay"
@@ -3482,7 +3514,7 @@ export function StagedCheckpointReviewPanel(props: {
         <DialogHeader>
           <DialogTitle>คู่มือสร้าง Animation ของช็อตนี้</DialogTitle>
           <DialogDescription>
-            เลือกรูปแบบหรือแก้คำสั่งจากแผนของช็อต ใส่ข้อความที่จะให้แสดงในเครื่องหมายคำพูด
+            เลือกรูปแบบแล้วให้ AI คิดคำสั่งตามแบบนั้น หรือกดสุ่มเพื่อเปลี่ยนแบบ แก้ข้อความตามคำแนะนำของแต่ละแบบ
             แล้วกดสร้างตัวเลือกเพื่อดู Preview แต่ละแบบ ไตเติลสั้นเปลี่ยนธีมในตัวอย่างได้ทันที ตรวจข้อความ เลือกแบบ และบันทึกก่อนรวมวิดีโอ
           </DialogDescription>
         </DialogHeader>
@@ -3503,6 +3535,9 @@ export function StagedCheckpointReviewPanel(props: {
   );
   const renderAnimation = (shot: StagedReviewState["shots"][number]) => {
     const animation = storyAnimationValue(shot);
+    const collapsed = collapsedAnimations[shot.shotId] ?? !animation.enabled;
+    const label = styleLabel(animation.style);
+    const dirty = storyAnimationChanged(shot);
     const preset = readOverlayPreset(animation.style);
     const presetIssue = preset && overlayError(preset, overlayLines(animation.instruction ?? ""));
     return (
@@ -3513,62 +3548,42 @@ export function StagedCheckpointReviewPanel(props: {
         style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }}
         aria-label={`แผนแอนิเมชันช่วยเล่าเรื่องช็อตที่ ${shot.shotId}`}
       >
-        <Text type="supporting" color="primary">
-          {animation.templateId
-            ? `${animation.skillSlug === "story-overlay-auto" ? "AI แนะนำ" : "แบบที่เลือก"} · ${animation.text}${animation.templateParams?.timing === "hook" ? " · Hook 3 วินาทีแรก" : ""}`
-            : animation.skillSlug === "story-overlay-auto"
-              ? "เว้นกราฟิกเพื่อให้เห็นภาพและบทพูดชัดเจน"
-              : shot.storyAnimationPlan?.description || "เลือกเปิด Animation เฉพาะช็อตนี้ได้"}
-        </Text>
-        <Text type="supporting" color="secondary">
-          ปรับแยกแต่ละช็อตได้ การบันทึกไม่สร้างวิดีโอ; ค่าจะใช้เมื่อผู้ใช้สั่งรวมวิดีโอเอง
-        </Text>
-        <Button label="วิธีใช้ Animation" size="sm" variant="secondary" onClick={() => setShowGuide(true)} />
-        <CheckboxInput
-          label="เพิ่มแอนิเมชันช่วยเล่าเรื่องในช็อตนี้"
-          description="เอาเครื่องหมายออกเพื่อไม่ใส่เลเยอร์นี้ในช็อต"
-          value={storyAnimationValue(shot).enabled}
-          isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-          onChange={enabled =>
-            setStoryAnimationDrafts(current => ({
-              ...current,
-              [shot.shotId]: {
-                ...storyAnimationValue(shot),
-                enabled,
-                instruction: storyAnimationValue(shot).instruction ||
-                  shotAnimationInstruction(shot),
-              },
-            }))
-          }
-        />
-        <Button
-          label="ให้ AI สุ่มแบบให้เข้ากับช็อตนี้"
-          variant="secondary"
-          size="sm"
-          isDisabled={renderSettingsLocked || !props.onGenerateStoryAnimationOptions ||
-            suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-          onClick={() => void generateStoryAnimationOptions(shot.shotId, true)}
-        />
-        <Text type="supporting" color="secondary">
-          ใช้บทและเนื้อหาที่บันทึกไว้ เลี่ยงแบบเดิมและพรีวิวให้ดูก่อนบันทึก อาจใช้เครดิต AI
-        </Text>
-        <Button
-          label="ให้ AI คิดคำสั่ง Animation"
-          variant="secondary"
-          size="sm"
-          isLoading={suggestingShot === shot.shotId}
-          isDisabled={renderSettingsLocked || !shot.imageArtifactUrl ||
-            !props.onSuggestAnimationInstruction || suggestingShot !== null ||
-            storyAnimationGeneratingShotId !== null}
-          onClick={() => void suggestAnimation(shot)}
-        />
-        <Text type="supporting" color="secondary">
-          {shot.imageArtifactUrl
-            ? "ใช้ภาพ การกระทำ เรื่องราว และบทพูดที่บันทึกไว้ เพื่อเติมคำสั่งใหม่และเปิด Animation อาจใช้เครดิต AI"
-            : "เพิ่มภาพช็อตก่อนให้ AI คิดคำสั่ง"}
-        </Text>
-        {storyAnimationValue(shot).enabled ? (
+        <HStack gap={2} align="center" justify="between" wrap="wrap">
+          <CheckboxInput
+            label="เพิ่มแอนิเมชันช่วยเล่าเรื่องในช็อตนี้"
+            value={animation.enabled}
+            isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+            onChange={enabled => {
+              if (enabled) setCollapsedAnimations(current => ({...current, [shot.shotId]:false}));
+              setStoryAnimationDrafts(current => ({
+                ...current,
+                [shot.shotId]: { ...animation, enabled },
+              }));
+            }}
+          />
+          <Button
+            label={collapsed ? "ขยาย Animation" : "ย่อ Animation"}
+            aria-expanded={!collapsed}
+            size="sm"
+            variant="secondary"
+            onClick={() => setCollapsedAnimations(current => ({...current, [shot.shotId]:!collapsed}))}
+          />
+        </HStack>
+        {collapsed ? (
+          <Text type="supporting" color="secondary">
+            {[animation.enabled ? "เปิด" : "ปิด", label || animation.text || "ยังไม่ได้เลือกแบบ",
+              dirty ? "ยังไม่ได้บันทึก" : null].filter(Boolean).join(" · ")}
+          </Text>
+        ) : (
           <VStack gap={2}>
+            <Text type="supporting" color="primary">
+              {animation.templateId
+                ? `${animation.skillSlug === "story-overlay-auto" ? "AI แนะนำ" : "แบบที่เลือก"} · ${animation.text}${animation.templateParams?.timing === "hook" ? " · Hook 3 วินาทีแรก" : ""}`
+                : animation.skillSlug === "story-overlay-auto"
+                  ? "เว้นกราฟิกเพื่อให้เห็นภาพและบทพูดชัดเจน"
+                  : label ? `รูปแบบที่เลือก · ${label}` : shot.storyAnimationPlan?.description || "เลือกเปิด Animation เฉพาะช็อตนี้ได้"}
+            </Text>
+            <Button label="วิธีใช้ Animation" size="sm" variant="secondary" onClick={() => setShowGuide(true)} />
             <StoryAnimationStylePicker
               value={animation.style}
               disabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
@@ -3581,106 +3596,135 @@ export function StagedCheckpointReviewPanel(props: {
                 }
               }}
             />
-            <TextArea
-              label={preset ? "ข้อความบนวิดีโอ" : "คำสั่งและข้อความที่ต้องการให้ Animation แสดง"}
-              description={preset ? storyOverlays[preset].hint : "แก้ข้อความในเครื่องหมายคำพูด เช่น แสดง “ด้ามไม้” แล้วค่อย ๆ จางออก"}
-              value={animation.instruction ?? ""}
-              rows={3}
-              maxLength={1200}
-              width="100%"
-              isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-              onChange={instruction => updateAnimationInstruction(shot, instruction, animation.style)}
-            />
-            <Button
-              label="สร้างตัวเลือก Animation และ Preview"
-              variant="primary"
-              size="sm"
-              isLoading={storyAnimationGeneratingShotId === shot.shotId}
-              isDisabled={
-                renderSettingsLocked ||
-                !props.onGenerateStoryAnimationOptions ||
-                Boolean(presetIssue) || !(animation.instruction ?? "").trim() ||
-                suggestingShot !== null || storyAnimationGeneratingShotId !== null
-              }
-              onClick={() => void generateStoryAnimationOptions(shot.shotId)}
-            />
+            <HStack gap={2} wrap="wrap">
+              <Button
+                label="ให้ AI คิดคำสั่ง Animation"
+                variant="primary"
+                size="sm"
+                isLoading={suggestingShot === shot.shotId}
+                isDisabled={renderSettingsLocked || (label ? !props.onSuggestAnimationInstruction : !props.onGenerateStoryAnimationOptions) ||
+                  suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                onClick={() => void suggestAnimation(shot)}
+              />
+              <Button
+                label="ให้ AI สุ่มแบบให้เข้ากับช็อตนี้"
+                variant="secondary"
+                size="sm"
+                isDisabled={renderSettingsLocked || !props.onGenerateStoryAnimationOptions ||
+                  suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                onClick={() => void generateStoryAnimationOptions(shot.shotId, true)}
+              />
+            </HStack>
             <Text type="supporting" color="secondary">
-              {preset
-                ? presetIssue || "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
-                : "เรียก Skill เพื่อสร้างพรีวิว ซึ่งอาจใช้เครดิต AI ขั้นตอนนี้ยังไม่ส่งงานวิดีโอ"}
+              {label ? `AI จะคิดคำสั่งตามแบบ “${label}” ที่เลือกไว้ กดสุ่มเพื่อเปลี่ยนแบบ`
+                : "หากยังไม่ได้เลือกแบบ AI จะสุ่มแบบที่เหมาะกับเนื้อหาช็อตให้"} · อาจใช้เครดิต AI
             </Text>
-            {storyAnimationOptions[shot.shotId]?.length ? (
-              <VStack gap={2}>
-                <Text type="label" color="primary">เลือกแบบที่ต้องการ</Text>
-                <Grid columns={{ minWidth: 210, max: 2 }} gap={2} align="start">
-                  {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
-                    const selected = storyAnimationValue(shot).templateId === option.templateId &&
-                      JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
-                    return (
-                      <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
-                        <VStack gap={2}>
-                          {option.templateId === "kinetic_typography" && typeof option.templateParams.finish === "string" ? (
-                            <Selector
-                              label={`ธีมตัวอย่างที่ ${optionIndex + 1}`}
-                              renderOption={renderAnimationOption}
-                              options={editorialFinishIds.map(value => ({ value, label: editorialFinishes[value].label }))}
-                              value={option.templateParams.finish}
-                              onChange={value => changeTitleFinish(shot.shotId, optionIndex, value)}
-                            />
-                          ) : (
-                            <Text type="label" color="primary">{option.label}</Text>
-                          )}
-                          {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
-                          <RemotionProjectPreview
-                            config={option.previewConfig}
-                            compact
-                            controls={false}
-                            loop
-                            autoPlay
-                            className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
-                          />
-                          <Button
-                            label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
-                            variant={selected ? "primary" : "secondary"}
-                            size="sm"
-                            onClick={() => selectStoryAnimationOption(shot.shotId, option)}
-                          />
-                        </VStack>
-                      </Card>
-                    );
-                  })}
-                </Grid>
-              </VStack>
-            ) : null}
+            {animation.enabled && (
+              <>
+                <TextArea
+                  label={preset ? "ข้อความบนวิดีโอ" : "คำสั่งและข้อความที่ต้องการให้ Animation แสดง"}
+                  description={preset ? storyOverlays[preset].hint : "แก้ข้อความในเครื่องหมายคำพูด เช่น แสดง “ด้ามไม้” แล้วค่อย ๆ จางออก"}
+                  value={animation.instruction ?? ""}
+                  rows={3}
+                  maxLength={1200}
+                  width="100%"
+                  isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                  onChange={instruction => updateAnimationInstruction(shot, instruction, animation.style)}
+                />
+                <Button
+                  label="สร้างตัวเลือก Animation และ Preview"
+                  variant="primary"
+                  size="sm"
+                  isLoading={storyAnimationGeneratingShotId === shot.shotId}
+                  isDisabled={
+                    renderSettingsLocked ||
+                    !props.onGenerateStoryAnimationOptions ||
+                    Boolean(presetIssue) || !(animation.instruction ?? "").trim() ||
+                    suggestingShot !== null || storyAnimationGeneratingShotId !== null
+                  }
+                  onClick={() => void generateStoryAnimationOptions(shot.shotId)}
+                />
+                <Text type="supporting" color="secondary">
+                  {preset
+                    ? presetIssue || "พรีวิวด้านบนและด้านล่างโดยไม่ใช้เครดิต AI เลือกแบบแล้วบันทึกเพื่อใช้ตอนรวมวิดีโอ"
+                    : "เรียก Skill เพื่อสร้างพรีวิว ซึ่งอาจใช้เครดิต AI ขั้นตอนนี้ยังไม่ส่งงานวิดีโอ"}
+                </Text>
+                {storyAnimationOptions[shot.shotId]?.length ? (
+                  <VStack gap={2}>
+                    <Text type="label" color="primary">{label ? `Preview · ${label}` : "เลือกแบบที่ต้องการ"}</Text>
+                    <Grid columns={{ minWidth: 210, max: 2 }} gap={2} align="start">
+                      {storyAnimationOptions[shot.shotId].map((option, optionIndex) => {
+                        const selected = storyAnimationValue(shot).templateId === option.templateId &&
+                          JSON.stringify(storyAnimationValue(shot).templateParams ?? null) === JSON.stringify(option.templateParams);
+                        return (
+                          <Card key={`${option.templateId}-${optionIndex}`} className={selected ? "border-2 border-violet-500" : "border border-slate-200"}>
+                            <VStack gap={2}>
+                              {option.templateId === "kinetic_typography" && typeof option.templateParams.finish === "string" ? (
+                                <Selector
+                                  label={`ธีมตัวอย่างที่ ${optionIndex + 1}`}
+                                  renderOption={renderAnimationOption}
+                                  options={editorialFinishIds.map(value => ({ value, label: editorialFinishes[value].label }))}
+                                  value={option.templateParams.finish}
+                                  onChange={value => changeTitleFinish(shot.shotId, optionIndex, value)}
+                                />
+                              ) : (
+                                <Text type="label" color="primary">{option.label}</Text>
+                              )}
+                              {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
+                              <RemotionProjectPreview
+                                config={option.previewConfig}
+                                compact
+                                controls={false}
+                                loop
+                                autoPlay
+                                className="mx-auto max-w-48 overflow-hidden rounded-lg border border-slate-200"
+                              />
+                              <Button
+                                label={selected ? "เลือกแบบนี้แล้ว" : "ใช้รูปแบบนี้ในช็อต"}
+                                variant={selected ? "primary" : "secondary"}
+                                size="sm"
+                                onClick={() => selectStoryAnimationOption(shot.shotId, option)}
+                              />
+                            </VStack>
+                          </Card>
+                        );
+                      })}
+                    </Grid>
+                  </VStack>
+                ) : null}
+              </>
+            )}
           </VStack>
-        ) : null}
-        {storyAnimationChanged(shot) ? (
+        )}
+        {!collapsed && dirty ? (
           <Text type="supporting" color="primary" role="status">
             มีการแก้ไข Animation ที่ยังไม่ได้บันทึก
           </Text>
         ) : null}
-        <HStack gap={2} wrap="wrap" align="center">
-          <Button
-            label="บันทึก Animation ของช็อตนี้"
-            variant="primary"
-            size="sm"
-            isLoading={isThisActionRunning("save-render-settings")}
-            isDisabled={
-              renderSettingsLocked ||
-              !props.onSaveRenderSettings ||
-              !storyAnimationChanged(shot) ||
-              storyAnimationGeneratingShotId !== null || suggestingShot !== null ||
-              (storyAnimationValue(shot).enabled && !storyAnimationValue(shot).templateId)
-            }
-            onClick={() => {
-              Promise.resolve(saveStoryAnimation(shot.shotId)).then(() => {
-                toast.success("บันทึก Animation ของช็อตนี้แล้ว");
-              }).catch(() => {
-                toast.error("บันทึก Animation ไม่สำเร็จ");
-              });
-            }}
-          />
-        </HStack>
+        {(!collapsed || (dirty && (!animation.enabled || animation.templateId))) && (
+          <HStack gap={2} wrap="wrap" align="center">
+            <Button
+              label="บันทึก Animation ของช็อตนี้"
+              variant="primary"
+              size="sm"
+              isLoading={isThisActionRunning("save-render-settings")}
+              isDisabled={
+                renderSettingsLocked ||
+                !props.onSaveRenderSettings ||
+                !storyAnimationChanged(shot) ||
+                storyAnimationGeneratingShotId !== null || suggestingShot !== null ||
+                (storyAnimationValue(shot).enabled && !storyAnimationValue(shot).templateId)
+              }
+              onClick={() => {
+                Promise.resolve(saveStoryAnimation(shot.shotId)).then(() => {
+                  toast.success("บันทึก Animation ของช็อตนี้แล้ว");
+                }).catch(() => {
+                  toast.error("บันทึก Animation ไม่สำเร็จ");
+                });
+              }}
+            />
+          </HStack>
+        )}
       </VStack>
     );
   };

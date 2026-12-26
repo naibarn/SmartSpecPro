@@ -44,6 +44,7 @@ import {
   storageStreamFile,
 } from "../storage";
 import { bRollEffectSchema, bRollIdSchema, bRollUploadSchema } from "../../shared/marketplaceAutoReview/bRoll";
+import { animationStyleSchema, directedStyleSchema } from "../../shared/marketplaceAutoReview/animationStyles";
 import { legacyMotionChange, legacyMotionState, saveLegacyMotion } from "../services/marketplaceLegacyMotion";
 import { beginBRoll, completeBRoll, resolveBRoll } from "../services/marketplaceBRoll";
 import { probeDurationSeconds } from "../services/verticalDramaEpisodeVideoAssembly";
@@ -3611,6 +3612,7 @@ export const marketplaceCaptureRouter = router({
     .input(z.object({
       runId: z.string().min(1).max(64),
       shotId: z.number().int().positive(),
+      styleId: animationStyleSchema.optional(),
     }).strict())
     .mutation(async ({ input, ctx }) =>
       suggestMarketplaceAnimationInstruction({
@@ -3627,6 +3629,7 @@ export const marketplaceCaptureRouter = router({
         shotId: z.number().int().positive(),
         instruction: z.string().trim().max(1200),
         preset: storyOverlaySchema.optional(),
+        styleId: directedStyleSchema.optional(),
         shuffle: z.boolean().optional(),
         hookTiming: z.boolean().optional(),
       }).strict()

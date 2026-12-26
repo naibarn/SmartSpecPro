@@ -1,3 +1,4 @@
+import { savedAnimationStyle } from "../../shared/marketplaceAutoReview/animationStyles";
 import { examples } from "../../scripts/storyOverlayExamples";
 import { storyOverlays, type StoryOverlay } from "../../shared/marketplaceAutoReview/storyOverlays";
 import { RemotionTemplateConfigSchema } from "../../shared/remotion/layerTemplateSchemas";
@@ -204,4 +205,46 @@ it("shuffles only new choices grounded in the saved shot without requiring an im
   expect(payload.catalog.join(" ")).not.toContain("comic:");
   vi.mocked(callLLMStructured).mockResolvedValueOnce({ data: { choices: [{ ...choice, lines: ["ลด 50%"] }] } } as never);
   await expect(generateMarketplaceStoryAnimationOptions(input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+it("locks the chosen preset and validates its verbatim display copy before preview", async () => {
+  const input = {...request, publicUrl:"https://smartaihub.app", styleId:"doodle" as const};
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({ data: {instruction:"สีดำ"} } as never);
+  const suggestion = await suggestMarketplaceAnimationInstruction(input);
+  const call = vi.mocked(callLLMStructured).mock.calls.at(-1)![0];
+  expect(JSON.parse((call.userMessage as any)[0].text)).toMatchObject({
+    styleId:"doodle", max:1, length:18, copySource:["สีดำ"], templates:["story_overlay"],
+  });
+  expect(call.zodSchema.safeParse({instruction:"แสดงสีดำแล้วจางออก"}).success).toBe(false);
+  expect(call.zodSchema.safeParse({instruction:"สีดำ\nสีดำ"}).success).toBe(false);
+  const result = await generateMarketplaceStoryAnimationOptions({...request, ...suggestion, preset:"doodle"});
+  expect(result.options.map(option=>option.templateParams.preset)).toEqual(["doodle","doodle"]);
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({data:{instruction:"ลดครึ่งราคา"}} as never);
+  await expect(suggestMarketplaceAnimationInstruction(input)).rejects.toMatchObject({code:"BAD_REQUEST"});
+});
+
+it("limits the director and output to the selected template and prevents unrelated title comparisons", async () => {
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({data:{instruction:'แสดง "สีดำ"'}} as never);
+  const suggested = await suggestMarketplaceAnimationInstruction({...request,publicUrl:"https://smartaihub.app",styleId:"steps"});
+  expect(suggested.instruction).toContain("เผยขั้นตอน");
+  const base={motion:{intensity:"low",camera:"static"},label:"ขั้นตอน",rationale:"ลำดับ"};
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({data:{scenes:[{sceneId:"2",candidates:[
+    {...base,templateId:"kinetic_typography",templateParams:{words:["ผิดแบบ"]}},
+    {...base,templateId:"how_to_steps",templateParams:{steps:["สีดำ"]}},
+  ]}]}} as never);
+  const result = await generateMarketplaceStoryAnimationOptions({...request, ...suggested,styleId:"steps"});
+  const call = vi.mocked(callLLMStructured).mock.calls.at(-1)![0];
+  expect(JSON.parse(String(call.userMessage)).availableTemplates.map((item:any)=>item.id)).toEqual(["how_to_steps"]);
+  expect(result.options.map(o=>o.templateId)).toEqual(["how_to_steps"]);
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({data:{scenes:[]}} as never);
+  await expect(generateMarketplaceStoryAnimationOptions({...request,styleId:"chart"})).rejects.toMatchObject({code:"BAD_GATEWAY"});
+});
+
+it("keeps the selected platform and title variant when falling back to quoted text", async () => {
+  for(const styleId of ["whatsapp","imessage","keywords","champagne"] as const){
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({data:{scenes:[]}} as never);
+    const {options}=await generateMarketplaceStoryAnimationOptions({...request,styleId});
+    expect(options.length).toBeGreaterThan(0);
+    for(const option of options) expect(savedAnimationStyle(option)).toBe(styleId);
+  }
 });

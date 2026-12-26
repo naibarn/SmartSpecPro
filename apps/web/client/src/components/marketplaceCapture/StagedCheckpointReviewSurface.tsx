@@ -753,6 +753,7 @@ export function StagedCheckpointReviewSurface(props: {
   };
   const onGenerateStoryAnimationOptions = async (input: {
     preset?: StoryOverlay;
+    styleId?: import("@shared/marketplaceAutoReview/animationStyles").DirectedStyle;
     shuffle?: boolean;
     hookTiming?: boolean;
     shotId: number;
@@ -1206,7 +1207,7 @@ export function StagedCheckpointReviewSurface(props: {
         onUpdateShotProductReferences={onUpdateShotProductReferences}
         onSaveRenderSettings={onSaveRenderSettings}
         onSuggestAnimationInstruction={animationInstructionMutation && runId
-          ? shotId => animationInstructionMutation.mutateAsync({ runId, shotId })
+          ? (shotId, styleId) => animationInstructionMutation.mutateAsync({ runId, shotId, styleId })
           : undefined}
         onGenerateStoryAnimationOptions={onGenerateStoryAnimationOptions}
         onSubmitFinalRender={onSubmitFinalRender}

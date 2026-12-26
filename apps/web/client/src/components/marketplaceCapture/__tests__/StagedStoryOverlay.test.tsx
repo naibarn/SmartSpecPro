@@ -134,11 +134,21 @@ it("validates the selected preset, previews it and persists only the chosen plac
 });
 
 it("offers the same layers on a legacy job without staged review actions", async () => {
-  const noop=vi.fn();
+  const noop = vi.fn();
+  const suggest = vi.fn().mockResolvedValue({ instruction: "เปิดตัว" });
+  const preview = vi.fn().mockResolvedValue({
+    skillSlug: "story-overlay-shuffle",
+    options: [{
+      templateId: "story_overlay",
+      templateParams: { preset: "doodle", lines: ["เปิดตัว"], placement: "lower" },
+      label: "โน้ต", motion: { intensity: "medium", camera: "static" }, rationale: "เปิดคลิป",
+    }],
+  });
   render(<StagedCheckpointReviewPanel layersOnly runId="original" state={{
     stateDigest:"v2", planRevision:1, planReview:{status:"approved"},checkpoints:[],
     shots:[{shotId:1,storySummary:"สินค้า",dialogue:"เปิดตัว"}],
-  }} onSaveRenderSettings={noop} onGenerateStoryAnimationOptions={noop}
+  }} onSaveRenderSettings={noop} onGenerateStoryAnimationOptions={preview}
+    onSuggestAnimationInstruction={suggest}
     onRefresh={noop} onApprove={noop} onReject={noop} onEdit={noop}
     onGeneratePrompt={noop} onGenerateAndDispatch={noop} onRetry={noop}/>);
   expect(screen.getByText(/เพิ่มหรือแก้ไข B-Roll/)).toBeVisible();
@@ -146,4 +156,50 @@ it("offers the same layers on a legacy job without staged review actions", async
   expect(screen.getByText("ดูตัวอย่างและเลือกรูปแบบ")).toBeVisible();
   expect(screen.getByText("ให้ AI สุ่มแบบให้เข้ากับช็อตนี้")).toBeVisible();
   expect(screen.queryByText("Prompt วิดีโอ")).toBeNull();
+  fireEvent.click(screen.getByText("ให้ AI คิดคำสั่ง Animation"));
+  expect(await screen.findByText("Preview · โน้ตขีดเขียน")).toBeVisible();
+  expect(preview).toHaveBeenCalledWith({ shotId: 1, instruction: "", shuffle: true });
+  expect(suggest).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("ให้ AI คิดคำสั่ง Animation"));
+  await waitFor(() => expect(suggest).toHaveBeenCalledWith(1, "doodle"));
+  expect(preview).toHaveBeenCalledTimes(1);
+  expect(screen.getByAltText("ตัวอย่าง โน้ตขีดเขียน")).toBeVisible();
+});
+
+it("keeps a manual choice through suggestion, unrelated polling, collapse and preview",async()=>{
+  const noop = vi.fn();
+  const suggest = vi.fn().mockResolvedValue({instruction:"สีดำ"});
+  const option = {templateId:"story_overlay", templateParams:{preset:"doodle",lines:["สีดำ"],placement:"upper"},
+    label:"โน้ต", motion:{intensity:"medium",camera:"static"}, rationale:"ด้านบน"};
+  const preview=vi.fn().mockResolvedValue({skillSlug:"story-overlay",options:[option]});
+  const editor=(stateDigest:string)=>(
+    <StagedCheckpointReviewPanel layersOnly runId="run-style" state={{
+      stateDigest,planRevision:1,planReview:{status:"approved"},checkpoints:[],
+      shots:[{shotId:1,storySummary:"สินค้า",dialogue:"Nida: สีดำ",imageArtifactUrl:"/uploads/shot.png"}],
+    }} onSaveRenderSettings={noop} onGenerateStoryAnimationOptions={preview}
+      onSuggestAnimationInstruction={suggest}
+      onRefresh={noop} onApprove={noop} onReject={noop} onEdit={noop}
+      onGeneratePrompt={noop} onGenerateAndDispatch={noop} onRetry={noop}/>);
+  const {rerender}=render(editor("v1"));
+  expect(screen.getByText("ขยาย Animation")).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox",{name:/เพิ่มแอนิเมชัน/}));
+  fireEvent.click(screen.getByText("ดูตัวอย่างและเลือกรูปแบบ"));
+  fireEvent.click(await screen.findByText("โน้ตขีดเขียน"));
+  fireEvent.click(screen.getByText("ให้ AI คิดคำสั่ง Animation"));
+  await waitFor(()=>expect(screen.getByLabelText("ข้อความบนวิดีโอ")).toHaveValue("สีดำ"));
+  expect(suggest).toHaveBeenCalledWith(1,"doodle");
+  expect(preview).not.toHaveBeenCalled();
+  rerender(editor("v2"));
+  fireEvent.click(screen.getByText("ย่อ Animation"));
+  expect(screen.getByText(/เปิด · โน้ตขีดเขียน · ยังไม่ได้บันทึก/)).toBeVisible();
+  expect(screen.queryByLabelText("ข้อความบนวิดีโอ")).toBeNull();
+  fireEvent.click(screen.getByText("ขยาย Animation"));
+  expect(screen.getByLabelText("ข้อความบนวิดีโอ")).toHaveValue("สีดำ");
+  expect(screen.getByAltText("ตัวอย่าง โน้ตขีดเขียน")).toBeVisible();
+  fireEvent.click(screen.getByText("สร้างตัวเลือก Animation และ Preview"));
+  expect(await screen.findByText("Preview · โน้ตขีดเขียน")).toBeVisible();
+  expect(preview).toHaveBeenCalledWith({shotId:1,preset:"doodle",instruction:"สีดำ"});
+  fireEvent.click(screen.getByText("ย่อ Animation"));
+  fireEvent.click(screen.getByText("ขยาย Animation"));
+  expect(screen.getByText("ใช้รูปแบบนี้ในช็อต")).toBeVisible();
 });

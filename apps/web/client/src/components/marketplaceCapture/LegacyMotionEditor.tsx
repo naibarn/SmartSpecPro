@@ -79,8 +79,8 @@ export default function LegacyMotionEditor({
         onGenerateStoryAnimationOptions={input =>
           generate.mutateAsync({ runId, ...input })
         }
-        onSuggestAnimationInstruction={shotId =>
-          suggest.mutateAsync({ runId, shotId })
+        onSuggestAnimationInstruction={(shotId, styleId) =>
+          suggest.mutateAsync({ runId, shotId, styleId })
         }
         onRefresh={() => void query.refetch()}
         onApprove={noop}
