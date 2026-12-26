@@ -93,8 +93,10 @@ const RemotionLayerBaseSchema = z.object({
   role: z.enum(["background", "overlay", "brand"]).optional(),
 });
 
+const BRollEffectSchema = z.enum(["none", "fade", "rise", "zoom", "wipe", "pop"]);
 const RemotionImageLayerSchema = RemotionLayerBaseSchema.extend({
   type: z.literal("image"),
+  bRollEffect: BRollEffectSchema.optional(),
   src: z.string().trim().url().max(4096),
   fit: z.enum(["cover", "contain", "fill"]).default("cover"),
   objectPosition: z.enum(["center center", "center bottom"]).optional(),
@@ -102,6 +104,7 @@ const RemotionImageLayerSchema = RemotionLayerBaseSchema.extend({
 
 const RemotionVideoLayerSchema = RemotionLayerBaseSchema.extend({
   type: z.literal("video"),
+  bRollEffect: BRollEffectSchema.optional(),
   src: z.string().trim().url().max(4096),
   trimStartSec: z.number().min(0).default(0),
   volume: z.number().min(0).max(1).default(1),

@@ -7525,15 +7525,16 @@ export function StagedCheckpointReviewPanel(props: {
                         </div>
                       </section>
                     </div>
-                    {props.productId && productPreviewVideosQuery.data?.length ? (
-                      <MarketplaceShotProductVideoOverlay
+                    <MarketplaceShotProductVideoOverlay
+                        key={`${props.runId}-broll-${shot.shotId}`}
+                        runId={props.runId}
+                        disabled={renderSettingsLocked || !props.onSaveRenderSettings}
                         shotId={shot.shotId}
                         backgroundUrl={shot.videoArtifactUrl}
-                        videos={productPreviewVideosQuery.data}
+                        videos={productPreviewVideosQuery.data ?? []}
                         value={productVideoOverlays.find(item => item.shotId === shot.shotId) ?? null}
                         onSave={layout => saveProductVideoOverlay(shot.shotId, layout)}
-                      />
-                    ) : null}
+                    />
                   </article>
                 );
                   })}

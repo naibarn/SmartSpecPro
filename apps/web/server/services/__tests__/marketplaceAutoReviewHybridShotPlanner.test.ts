@@ -39,6 +39,7 @@ async function render(
       ...overrides,
     },
     {
+      stageImage: async () => ({ sha256: "c".repeat(64) }),
       stageAudio: async () => ({ sha256: "b".repeat(64) }),
       stageClip: async () => ({ durationSec: 5, sha256: "a".repeat(64) }),
       queueJob,
@@ -432,4 +433,21 @@ it("renders a single explicitly enabled hook on a job created with animation off
     expect(layer.startFrame).toBeGreaterThanOrEqual(150);
     expect(layer.startFrame+layer.durationFrames).toBeLessThanOrEqual(240);
   }
+});
+
+it("uses per-shot B-Roll assets, original audio and overlaid captions on an opt-in job", async () => {
+  const box = {xPercent:4,yPercent:4,widthPercent:36,heightPercent:36};
+  const {worker, layers} = await render({
+    productVideoOverlays:[
+      {...box,shotId:1,url:"https://cdn.example.com/insert.png",image:true,effect:"auto"},
+      {...box,shotId:2,url:"https://cdn.example.com/insert.mp4",effect:"wipe"},
+    ],
+    storyAnimations:[{shotId:1,enabled:true,text:"เปิด", templateId:"story_overlay",
+      templateParams:{preset:"doodle",lines:["เปิด"],placement:"lower"}}],
+  });
+  expect(layers.slice(0,3)).toEqual((await render()).layers);
+  expect(layers[3]).toMatchObject({startFrame:150,durationFrames:150,type:"image",fit:"contain",bRollEffect:"pop"});
+  expect(layers[4]).toMatchObject({startFrame:300,durationFrames:150,type:"video",muted:true,volume:0,bRollEffect:"wipe"});
+  expect(layers[5].zIndex).toBeGreaterThan(layers[3].zIndex);
+  expect(worker.assetManifest.sources.slice(3).map(s => s.role)).toEqual(["image","video"]);
 });

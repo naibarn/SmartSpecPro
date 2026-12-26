@@ -10051,7 +10051,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
           }
           const productOverlayShotIds = new Set<number>();
           for (const item of productVideoOverlays) {
-            if (productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
+            if (!knownShotIds.has(item.shotId) || productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
               throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot product video overlay layout" });
             }
             productOverlayShotIds.add(item.shotId);

@@ -732,14 +732,7 @@ export function StagedCheckpointReviewSurface(props: {
     storyAnimations?: NonNullable<StagedReviewState["finalRender"]>["settings"]["storyAnimations"];
     productVideoOverlayChange?: {
       shotId: number;
-      layout: {
-        shotId: number;
-        videoId: string;
-        xPercent: number;
-        yPercent: number;
-        widthPercent: number;
-        heightPercent: number;
-      } | null;
+      layout: import("@shared/marketplaceAutoReview/bRoll").BRollLayout | null;
     };
     storyAnimationChange?: MarketplaceStoryAnimationSettingData;
   }) => {

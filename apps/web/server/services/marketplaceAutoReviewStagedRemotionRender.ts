@@ -23,6 +23,8 @@
  * calls an LLM and never rewrites/paraphrases anything (skill-first rule,
  * `memory/feedback_skill_first_authoring.md`: TS computes facts only).
  */
+import { bRollEffectSchema, resolveBRollEffect, type BRollLayout } from "../../shared/marketplaceAutoReview/bRoll";
+type RenderBRoll = Omit<BRollLayout, "videoId"> & { url: string; image?: boolean; durationSec?: number };
 import { effectiveStoryAnimations } from "./marketplaceStoryOverlayPlanning";
 import { planHybridShots } from "./marketplaceAutoReviewHybridShotPlanner";
 import { createHash } from "crypto";
@@ -348,7 +350,7 @@ export interface StagedFinalRenderSettings {
      *  `cover` fills the box and crops the overflow (right for badges/frames). */
     fit: "contain" | "cover";
   } | null;
-  productVideoOverlays?: Array<{ shotId: number; videoId: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
+  productVideoOverlays?: BRollLayout[];
   /** Per-shot story-animation layer choices. Empty entries keep the planner's
    *  existing automatic decision for that shot. */
   storyAnimations?: StagedStoryAnimationSetting[];
@@ -475,7 +477,8 @@ function readStoredRenderSettings(metadata: unknown): StagedFinalRenderSettings 
               ![xPercent, yPercent, widthPercent, heightPercent].every(Number.isFinite) ||
               xPercent < 0 || yPercent < 0 || widthPercent < 1 || heightPercent < 1 ||
               xPercent + widthPercent > 100 || yPercent + heightPercent > 100) return [];
-          return [{ shotId, videoId, xPercent, yPercent, widthPercent, heightPercent }];
+          const effect = bRollEffectSchema.safeParse(item.effect).data;
+          return [{ shotId, videoId, xPercent, yPercent, widthPercent, heightPercent, ...(effect ? { effect } : {}) }];
         })
       : [],
     storyAnimations: normalizeStagedStoryAnimations(stored.storyAnimations),
@@ -583,7 +586,7 @@ export function buildStagedRemotionTemplate(input: {
    *  for the whole timeline (the plan's `minDurationSeconds` floor is a
    *  minimum, and a persistent disclosure trivially satisfies it). */
   aiDisclosureText?: string | null;
-  productVideoOverlays?: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
+  productVideoOverlays?: RenderBRoll[];
 }): { template: RemotionTemplateConfig; durationInFrames: number } {
   const width = input.width ?? 1080;
   const height = input.height ?? 1920;
@@ -666,15 +669,21 @@ export function buildStagedRemotionTemplate(input: {
   for (const overlay of productVideoOverlays) {
     const clip = clipFrameRanges.get(overlay.shotId);
     if (!clip) continue;
-    layers.push({
-      id: `product-video-${overlay.shotId}`, type: "video",
+    const effect = resolveBRollEffect(overlay, !!overlay.image);
+    const common = {
+      id: `product-video-${overlay.shotId}`,
       startFrame: clip.startFrame,
-      durationFrames: Math.min(clip.durationFrames, Math.round(MAX_STAGED_PRODUCT_VIDEO_OVERLAY_SECONDS * fps)),
+      durationFrames: Math.min(clip.durationFrames, Math.max(1, Math.round(
+        Math.min(overlay.durationSec ?? Infinity, MAX_STAGED_PRODUCT_VIDEO_OVERLAY_SECONDS) * fps
+      ))),
       x: overlay.xPercent, y: overlay.yPercent,
       width: overlay.widthPercent, height: overlay.heightPercent,
-      rotationDeg: 0, opacity: 1, zIndex: 20, src: overlay.url,
-      trimStartSec: 0, volume: 0, muted: true,
-    });
+      rotationDeg: 0, opacity: 1, zIndex: overlay.effect ? 1 : 20, src: overlay.url,
+      ...(effect !== "none" ? { bRollEffect: effect } : {}),
+    };
+    layers.push(overlay.image
+      ? { ...common, type: "image", fit: "contain" }
+      : { ...common, type: "video", trimStartSec: 0, volume: 0, muted: true });
   }
 
   if (input.audio) {
@@ -991,7 +1000,7 @@ export interface SubmitStagedRemotionFinalRenderInput {
   /** Ordered 1:1 with `shots` (index `i` is shot `shots[i]`'s approved clip
    *  URL, or empty/undefined if missing). */
   videoClipUrls: (string | null | undefined)[];
-  productVideoOverlays?: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
+  productVideoOverlays?: RenderBRoll[];
   storyAnimations?: StagedStoryAnimationSetting[];
   /** Optional approved still image keyed by shot ID. Used only when that
    * shot's provider video is unavailable; it is rendered as an actual image
@@ -1092,7 +1101,9 @@ export async function submitStagedRemotionFinalRender(
       : stageImage(item.url, input.publicUrl)),
   );
   const productOverlayStaged = await Promise.all((input.productVideoOverlays ?? []).map(overlay =>
-    stageClip(resolveStagedFinalRenderAssetUrl(overlay.url, input.publicUrl), input.publicUrl),
+    overlay.image
+      ? stageImage(resolveStagedFinalRenderAssetUrl(overlay.url, input.publicUrl), input.publicUrl)
+      : stageClip(resolveStagedFinalRenderAssetUrl(overlay.url, input.publicUrl), input.publicUrl),
   ));
   const clipDurationsSec = orderedClips.map((item, index) => {
     if (item.role === "video") return (staged[index] as StagedClipProbeResult).durationSec;
@@ -1154,6 +1165,7 @@ export async function submitStagedRemotionFinalRender(
     })),
     productVideoOverlays: (input.productVideoOverlays ?? []).map((overlay, index) => ({
       ...overlay,
+      durationSec: (productOverlayStaged[index] as StagedClipProbeResult).durationSec,
       url: productVideoWorkerUrls[index],
     })),
     audio: audioIncluded ? { url: workerAudioUrl! } : null,
@@ -1191,7 +1203,10 @@ export async function submitStagedRemotionFinalRender(
         layerLimit: MAX_STAGED_REMOTION_LAYERS,
         occupied: new Set(input.overlayText || input.overlayImage
           ? input.shots.map(shot => shot.shotId)
-          : (input.productVideoOverlays ?? []).map(item => item.shotId)),
+          : (input.productVideoOverlays ?? [])
+              .filter(item => !item.effect || !input.storyAnimations?.some(setting =>
+                setting.shotId === item.shotId && setting.enabled && setting.templateId))
+              .map(item => item.shotId)),
         storyAnimations: input.storyAnimations,
       })
     : null;
@@ -1223,7 +1238,7 @@ export async function submitStagedRemotionFinalRender(
       sha256: staged[index].sha256,
     })),
     ...(input.productVideoOverlays ?? []).map((overlay, index) => ({
-      role: "video" as const,
+      role: overlay.image ? "image" as const : "video" as const,
       url: productVideoWorkerUrls[index],
       sha256: productOverlayStaged[index].sha256,
     })),

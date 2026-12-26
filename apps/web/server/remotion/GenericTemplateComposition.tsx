@@ -51,6 +51,7 @@ import {
   googleFontsCss2Url,
   type VideoStudioFontFamily,
 } from "../../shared/remotion/fontAllowlist";
+import { bRollMotion } from "../../../../packages/remotion-render/src/bRoll";
 import { REMOTION_SCENE_REGISTRY } from "./scenes";
 import { MotionCompositionLayerContent } from "./MotionCompositionContent";
 import type { GenericTemplateInputProps } from "../services/remotionTemplateService";
@@ -153,15 +154,19 @@ const DocumentFontLoaders: React.FC<{ layers: RemotionLayer[] }> = ({
  * composition canvas) is the positioning context, so plain CSS percentages
  * work directly without needing pixel math against `useVideoConfig()`.
  */
-function layerWrapperStyle(layer: RemotionLayer): React.CSSProperties {
+function layerWrapperStyle(layer: RemotionLayer, frame: number, fps: number): React.CSSProperties {
+  const motion = (layer.type === "video" || layer.type === "image") && layer.bRollEffect
+    ? bRollMotion(layer.bRollEffect, frame - layer.startFrame, layer.durationFrames, fps)
+    : undefined;
   return {
     position: "absolute",
     left: `${layer.x}%`,
     top: `${layer.y}%`,
     width: `${layer.width}%`,
     height: `${layer.height}%`,
-    opacity: layer.opacity,
-    transform: `rotate(${layer.rotationDeg}deg)`,
+    opacity: layer.opacity * (motion?.opacity ?? 1),
+    clipPath: motion?.clipPath,
+    transform: `rotate(${layer.rotationDeg}deg) ${motion?.transform ?? ""}`.trim(),
     transformOrigin: "center center",
   };
 }
@@ -526,6 +531,7 @@ export const GenericTemplateComposition: React.FC<
   GenericTemplateInputProps
 > = props => {
   const { fps } = useVideoConfig();
+  const frame = useCurrentFrame();
   const sortedLayers = [...props.layers].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
@@ -544,7 +550,7 @@ export const GenericTemplateComposition: React.FC<
           durationInFrames={layer.durationFrames}
           layout="none"
         >
-          <div style={layerWrapperStyle(layer)}>
+          <div style={layerWrapperStyle(layer, frame, fps)}>
             {layerContent(layer, fps, props.width, props.height)}
           </div>
         </Sequence>

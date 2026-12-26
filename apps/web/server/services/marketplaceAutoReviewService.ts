@@ -3,6 +3,7 @@ import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from "drizzle-or
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { getDb } from "../db";
+import { bRollIdSchema } from "../../shared/marketplaceAutoReview/bRoll";
 import { generateSignedUrl } from "./mediaAssetService";
 import {
   assertR2StorageActive,
@@ -38416,29 +38417,35 @@ export async function submitStagedAutoReviewFinalRender(input: {
     });
   }
   const tenantId = tenantIdForRun(run, input.auth);
-  const productVideoIds = [...new Set(selectedProductVideoOverlays.map(item => item.videoId))];
-  let productVideoOverlays: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent }> = [];
+  const productVideoIds = [...new Set(selectedProductVideoOverlays
+    .map(item => item.videoId).filter(id => !bRollIdSchema.safeParse(id).success))];
+  const videoById = new Map<string, string>();
   if (productVideoIds.length > 0) {
     if (!run.productId) throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlays require a product-linked Auto Review job" });
     const ownedVideos = await db.select().from(marketplaceProductVideos).where(and(
       eq(marketplaceProductVideos.productId, run.productId),
       eq(marketplaceProductVideos.userId, input.auth.userId),
+      eq(marketplaceProductVideos.tenantId, tenantId),
       inArray(marketplaceProductVideos.id, productVideoIds),
     ));
     if (ownedVideos.length !== productVideoIds.length) {
       throw new TRPCError({ code: "FORBIDDEN", message: "A selected product video is unavailable for this account" });
     }
-    const videoById = new Map(ownedVideos.map(video => [video.id, video]));
-    productVideoOverlays = await Promise.all(selectedProductVideoOverlays.map(async overlay => {
-      if (!renderManifest.shots.some(shot => shot.shotId === overlay.shotId)) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlay references an unknown shot" });
-      }
-      const video = videoById.get(overlay.videoId)!;
-      const url = await generateSignedUrl(video.storageKey, 3600);
-      if (!url) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Product video could not be prepared for rendering" });
-      return { ...overlay, url };
-    }));
+    for (const video of ownedVideos) videoById.set(video.id, video.storageKey);
   }
+  const productVideoOverlays = await Promise.all(selectedProductVideoOverlays.map(async overlay => {
+    if (!renderManifest.shots.some(shot => shot.shotId === overlay.shotId)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlay references an unknown shot" });
+    }
+    if (bRollIdSchema.safeParse(overlay.videoId).success) {
+      const { resolveBRoll } = await import("./marketplaceBRoll");
+      const asset = await resolveBRoll({ runId: run.id, tenantId, userId: input.auth.userId }, overlay.videoId);
+      return { ...overlay, ...asset };
+    }
+    const url = await generateSignedUrl(videoById.get(overlay.videoId)!, 3600);
+    if (!url) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Product video could not be prepared for rendering" });
+    return { ...overlay, url };
+  }));
   let submitted: Awaited<ReturnType<typeof submitStagedRemotionFinalRender>>;
   try {
     submitted = await submitStagedRemotionFinalRender({

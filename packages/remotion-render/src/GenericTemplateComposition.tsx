@@ -51,6 +51,7 @@ import {
   googleFontsCss2Url,
   type VideoStudioFontFamily,
 } from "./fontAllowlist";
+import { bRollMotion } from "./bRoll";
 import { REMOTION_SCENE_REGISTRY } from "./scenes";
 import { MotionCompositionLayerContent } from "./MotionCompositionContent";
 import type { GenericTemplateInputProps } from "./genericTemplateInputProps";
@@ -153,15 +154,19 @@ const DocumentFontLoaders: React.FC<{ layers: RemotionLayer[] }> = ({
  * composition canvas) is the positioning context, so plain CSS percentages
  * work directly without needing pixel math against `useVideoConfig()`.
  */
-function layerWrapperStyle(layer: RemotionLayer): React.CSSProperties {
+function layerWrapperStyle(layer: RemotionLayer, frame: number, fps: number): React.CSSProperties {
+  const motion = (layer.type === "video" || layer.type === "image") && layer.bRollEffect
+    ? bRollMotion(layer.bRollEffect, frame - layer.startFrame, layer.durationFrames, fps)
+    : undefined;
   return {
     position: "absolute",
     left: `${layer.x}%`,
     top: `${layer.y}%`,
     width: `${layer.width}%`,
     height: `${layer.height}%`,
-    opacity: layer.opacity,
-    transform: `rotate(${layer.rotationDeg}deg)`,
+    opacity: layer.opacity * (motion?.opacity ?? 1),
+    clipPath: motion?.clipPath,
+    transform: `rotate(${layer.rotationDeg}deg) ${motion?.transform ?? ""}`.trim(),
     transformOrigin: "center center",
   };
 }
@@ -269,9 +274,7 @@ const TextLayerContent: React.FC<{ layer: RemotionTextLayer }> = ({
   );
 };
 
-const SvgLayerContent: React.FC<{ layer: RemotionSvgLayer }> = ({
-  layer,
-}) => {
+const SvgLayerContent: React.FC<{ layer: RemotionSvgLayer }> = ({ layer }) => {
   const frame = useCurrentFrame();
   let transform = "none";
   let opacity = 1;
@@ -366,8 +369,20 @@ const MotionGraphicLayerContent: React.FC<{
           <stop offset="0.42" stopColor="#ffffff" stopOpacity="0.06" />
           <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
-        <filter id={`${svgId}-shadow`} x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#020617" floodOpacity="0.34" />
+        <filter
+          id={`${svgId}-shadow`}
+          x="-20%"
+          y="-20%"
+          width="140%"
+          height="150%"
+        >
+          <feDropShadow
+            dx="0"
+            dy="3"
+            stdDeviation="3"
+            floodColor="#020617"
+            floodOpacity="0.34"
+          />
         </filter>
       </defs>
       <g
@@ -516,6 +531,7 @@ export const GenericTemplateComposition: React.FC<
   GenericTemplateInputProps
 > = props => {
   const { fps } = useVideoConfig();
+  const frame = useCurrentFrame();
   const sortedLayers = [...props.layers].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
@@ -534,7 +550,7 @@ export const GenericTemplateComposition: React.FC<
           durationInFrames={layer.durationFrames}
           layout="none"
         >
-          <div style={layerWrapperStyle(layer)}>
+          <div style={layerWrapperStyle(layer, frame, fps)}>
             {layerContent(layer, fps, props.width, props.height)}
           </div>
         </Sequence>

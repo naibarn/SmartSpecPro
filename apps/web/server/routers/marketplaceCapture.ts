@@ -43,6 +43,8 @@ import {
   storageResolveUrl,
   storageStreamFile,
 } from "../storage";
+import { bRollEffectSchema, bRollIdSchema, bRollUploadSchema } from "../../shared/marketplaceAutoReview/bRoll";
+import { beginBRoll, completeBRoll, resolveBRoll } from "../services/marketplaceBRoll";
 import { probeDurationSeconds } from "../services/verticalDramaEpisodeVideoAssembly";
 import {
   assertMarketplaceProductVideoAccess,
@@ -284,6 +286,13 @@ function authFromCtx(ctx: any) {
     resolveTenantIdVarchar(ctx.tenantId, ctx.user?.currentTenantId) ??
     undefined;
   return { userId, tenantId };
+}
+
+async function bRollOwner(ctx: any, runId: string) {
+  const auth = authFromCtx(ctx);
+  if (!auth.tenantId) throw new TRPCError({ code: "FORBIDDEN" });
+  await getMarketplaceAutoReviewRun(runId, auth);
+  return { runId, tenantId: auth.tenantId, userId: auth.userId };
 }
 
 function requireComplianceTenantId(ctx: any): string {
@@ -1236,6 +1245,15 @@ export const marketplaceCaptureRouter = router({
     .query(async ({ input, ctx }) =>
       getMarketplaceProductWithAccess(input.productId, authFromCtx(ctx))
     ),
+
+  beginBRollUpload: protectedProcedure.input(bRollUploadSchema)
+    .mutation(async ({input,ctx}) => beginBRoll(await bRollOwner(ctx,input.runId),input.mime,input.bytes)),
+  completeBRollUpload: protectedProcedure
+    .input(z.object({runId:z.string().min(1).max(64), uploadId:z.string().uuid()}).strict())
+    .mutation(async ({input,ctx}) => completeBRoll(await bRollOwner(ctx,input.runId),input.uploadId)),
+  previewBRoll: protectedProcedure
+    .input(z.object({runId:z.string().min(1).max(64), id:bRollIdSchema}).strict())
+    .query(async ({input,ctx}) => resolveBRoll(await bRollOwner(ctx,input.runId),input.id)),
 
   listProductPreviewVideos: protectedProcedure
     .input(z.object({ productId: z.string().min(1).max(64) }).strict())
@@ -3520,6 +3538,7 @@ export const marketplaceCaptureRouter = router({
           productVideoOverlays: z.array(z.object({
             shotId: z.number().int().min(1),
             videoId: z.string().min(1).max(64),
+            effect: bRollEffectSchema.optional(),
             xPercent: z.number().min(0).max(99),
             yPercent: z.number().min(0).max(99),
             widthPercent: z.number().min(1).max(100),
@@ -3543,6 +3562,7 @@ export const marketplaceCaptureRouter = router({
             layout: z.object({
               shotId: z.number().int().min(1),
               videoId: z.string().min(1).max(64),
+              effect: bRollEffectSchema.optional(),
               xPercent: z.number().min(0).max(99),
               yPercent: z.number().min(0).max(99),
               widthPercent: z.number().min(1).max(100),
