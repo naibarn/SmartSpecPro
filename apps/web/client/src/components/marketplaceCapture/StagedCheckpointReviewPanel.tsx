@@ -3585,6 +3585,11 @@ export function StagedCheckpointReviewPanel(props: {
     const dirty = storyAnimationChanged(shot);
     const preset = readOverlayPreset(animation.style);
     const presetIssue = preset && overlayError(preset, overlayLines(animation.instruction ?? ""));
+    const previewOption = storyAnimationOptions[shot.shotId]?.find(option =>
+      option.templateId === animation.templateId &&
+      JSON.stringify(option.templateParams) === JSON.stringify(animation.templateParams)
+    );
+    const layoutPreviewConfig = animation.previewConfig ?? previewOption?.previewConfig;
     return (
       <VStack
         as="section"
@@ -3676,55 +3681,80 @@ export function StagedCheckpointReviewPanel(props: {
                   isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
                   onChange={instruction => updateAnimationInstruction(shot, instruction, animation.style)}
                 />
-                <VStack gap={2} aria-label={`ปรับตำแหน่งและขนาด Animation ช็อตที่ ${shot.shotId}`}>
-                  <Text type="label" color="primary">ขนาดและตำแหน่ง Animation</Text>
-                  <Slider
-                    label="ขนาด Animation"
-                    description="100% คือขนาดต้นฉบับของรูปแบบที่เลือก"
-                    min={50}
-                    max={200}
-                    step={5}
-                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).scalePercent}
-                    valueDisplay="text"
-                    formatValue={value => `${value}%`}
-                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-                    onChange={value => updateAnimationLayout(shot, "scalePercent", value)}
-                  />
-                  <Slider
-                    label="เลื่อนแนวนอน · ซ้าย / ขวา"
-                    description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
-                    min={-50}
-                    max={50}
-                    step={1}
-                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).xOffsetPercent}
-                    valueDisplay="text"
-                    formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
-                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-                    onChange={value => updateAnimationLayout(shot, "xOffsetPercent", value)}
-                  />
-                  <Slider
-                    label="เลื่อนแนวตั้ง · ขึ้น / ลง"
-                    description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
-                    min={-50}
-                    max={50}
-                    step={1}
-                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).yOffsetPercent}
-                    valueDisplay="text"
-                    formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
-                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-                    onChange={value => updateAnimationLayout(shot, "yOffsetPercent", value)}
-                  />
-                  <Button
-                    label="รีเซ็ตขนาดและตำแหน่ง"
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
-                    onClick={() => setStoryAnimationDrafts(values => ({
-                      ...values,
-                      [shot.shotId]: { ...(values[shot.shotId] ?? animation), layout: DEFAULT_STORY_ANIMATION_LAYOUT },
-                    }))}
-                  />
-                </VStack>
+                <Grid columns={{ minWidth: 230, max: 2 }} gap={3} align="center">
+                  <VStack gap={1}>
+                    <Text type="label" color="primary">พรีวิวสด · เปลี่ยนตามสไลเดอร์</Text>
+                    {layoutPreviewConfig ? (
+                      <RemotionProjectPreview
+                        config={applyStoryAnimationLayout(
+                          layoutPreviewConfig as RemotionTemplateConfig,
+                          animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
+                        )}
+                        compact
+                        controls={false}
+                        loop
+                        autoPlay
+                        className="mx-auto w-full max-w-64 overflow-hidden rounded-lg border border-slate-200"
+                      />
+                    ) : (
+                      <Text type="supporting" color="secondary">
+                        เลือก Preview แล้วกดใช้รูปแบบก่อน เพื่อดูตำแหน่งและขนาดจริง
+                      </Text>
+                    )}
+                    <Text type="supporting" color="secondary">
+                      ตัวอย่างนี้อัปเดตทันที และใช้ค่าชุดเดียวกับตอน render
+                    </Text>
+                  </VStack>
+                  <VStack gap={2} aria-label={`ปรับตำแหน่งและขนาด Animation ช็อตที่ ${shot.shotId}`}>
+                    <Text type="label" color="primary">ขนาดและตำแหน่ง Animation</Text>
+                    <Slider
+                      label="ขนาด Animation"
+                      description="100% คือขนาดต้นฉบับของรูปแบบที่เลือก"
+                      min={50}
+                      max={200}
+                      step={5}
+                      value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).scalePercent}
+                      valueDisplay="text"
+                      formatValue={value => `${value}%`}
+                      isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                      onChange={value => updateAnimationLayout(shot, "scalePercent", value)}
+                    />
+                    <Slider
+                      label="เลื่อนแนวนอน · ซ้าย / ขวา"
+                      description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
+                      min={-50}
+                      max={50}
+                      step={1}
+                      value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).xOffsetPercent}
+                      valueDisplay="text"
+                      formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
+                      isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                      onChange={value => updateAnimationLayout(shot, "xOffsetPercent", value)}
+                    />
+                    <Slider
+                      label="เลื่อนแนวตั้ง · ขึ้น / ลง"
+                      description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
+                      min={-50}
+                      max={50}
+                      step={1}
+                      value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).yOffsetPercent}
+                      valueDisplay="text"
+                      formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
+                      isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                      onChange={value => updateAnimationLayout(shot, "yOffsetPercent", value)}
+                    />
+                    <Button
+                      label="รีเซ็ตขนาดและตำแหน่ง"
+                      variant="secondary"
+                      size="sm"
+                      isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                      onClick={() => setStoryAnimationDrafts(values => ({
+                        ...values,
+                        [shot.shotId]: { ...(values[shot.shotId] ?? animation), layout: DEFAULT_STORY_ANIMATION_LAYOUT },
+                      }))}
+                    />
+                  </VStack>
+                </Grid>
                 <Button
                   label="สร้าง Preview Animation"
                   variant="primary"
