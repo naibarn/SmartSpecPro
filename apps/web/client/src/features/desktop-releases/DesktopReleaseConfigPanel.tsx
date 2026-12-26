@@ -255,6 +255,7 @@ export function DesktopReleaseConfigPanel(props: {
     "step2",
     "step3",
     "step4",
+    "step5",
   ] as const;
 
   const configBody = isLoading ? (
