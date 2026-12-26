@@ -38934,7 +38934,7 @@ export async function advanceMarketplaceAutoReviewRun(
           eq(marketplaceAutoReviewStages.status, "waiting_provider"),
         ))
         .limit(1);
-      const orphanJobId = cleanText(asRecord(renderStage?.output).jobId);
+      const orphanJobId = cleanText(asRecord(renderStage?.outputJson).jobId);
       if (orphanJobId) {
         const [orphanJob] = await db
           .select()
