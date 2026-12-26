@@ -446,21 +446,36 @@ export default function RenderJobsPage() {
   });
 
   const retryMutation = trpc.workerJobs.retry.useMutation({
-    onSuccess: async () => {
-      toast.success("สั่ง retry งานเดิมแล้ว");
+    onSuccess: async result => {
+      if (result.mode === "prompt_replacement") {
+        setSelectedJobId(result.jobId);
+        toast.success("ส่งงานสร้าง Prompt จากข้อมูลล่าสุดเข้าคิวแล้ว");
+      } else {
+        toast.success("สั่ง retry งานเดิมแล้ว");
+      }
       await Promise.all([
         utils.workerJobs.list.invalidate(),
         utils.workerJobs.detail.invalidate(),
       ]);
     },
-    onError: (error) => {
+    onError: (error, variables) => {
+      if (error.message === "PROMPT_RETRY_REFRESH_REQUIRED") {
+        setSelectedJobId(variables.jobId);
+        void utils.workerJobs.list.invalidate();
+        void utils.workerJobs.detail.invalidate();
+        toast.error("ข้อมูลเปลี่ยนแล้ว กรุณาตรวจรายละเอียดงานล่าสุดก่อนลองใหม่");
+        return;
+      }
       const projection = mapEditorError(error, "th");
       toast.error(projection.kind === "unknown" ? "สั่ง retry งานไม่สำเร็จ" : projection.message);
     },
   });
 
-  const requestRetry = (jobId: string) => {
-    if (!window.confirm("ยืนยัน retry งานเดิม? ระบบจะไม่สร้าง workflow ใหม่และจะไม่ทำขั้นตอนที่สำเร็จแล้วซ้ำ")) return;
+  const requestRetry = (jobId: string, reason?: string | null) => {
+    const confirmation = reason === "prompt_recovery"
+      ? "ลองสร้าง Prompt ของช็อตนี้จากข้อมูลล่าสุดอีกครั้งไหม? อาจใช้เครดิตสำหรับสร้าง Prompt โดยจะไม่สั่งสร้างภาพหรือวิดีโอ"
+      : "ยืนยัน retry งานเดิม? ระบบจะไม่สร้าง workflow ใหม่และจะไม่ทำขั้นตอนที่สำเร็จแล้วซ้ำ";
+    if (!window.confirm(confirmation)) return;
     const actionId = createWorkerRetryActionId();
     if (!actionId) {
       toast.error("เบราว์เซอร์นี้ไม่รองรับการสร้างรหัส retry");
@@ -668,11 +683,11 @@ export default function RenderJobsPage() {
                                   disabled={retryMutation.isPending}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    requestRetry(job.id);
+                                    requestRetry(job.id, job.retryReason);
                                   }}
                                 >
                                   {retryMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-                                  Retry งานเดิม
+                                  {job.retryReason === "prompt_recovery" ? "ลองสร้าง Prompt อีกครั้ง" : "Retry งานเดิม"}
                                 </Button>
                               ) : null}
                             </TableCell>
@@ -688,7 +703,7 @@ export default function RenderJobsPage() {
                               <div className="max-w-72 truncate text-sm">
                                 {formatEventMessage(job.latestEvent as RenderJobEvent | null | undefined)}
                               </div>
-                              <div className="max-w-72 truncate text-xs text-slate-500">
+                              <div className={cn("max-w-72 text-xs text-slate-500", job.status !== "failed" && "truncate")}>
                                 {projectExecutionStatus(job).reason}
                               </div>
                               {job.errorCode ? <p className="max-w-72 truncate font-mono text-[11px] text-rose-700">{job.errorCode}</p> : null}
@@ -732,7 +747,7 @@ export default function RenderJobsPage() {
                         <div className="mt-2 truncate text-sm">
                           {formatEventMessage(job.latestEvent as RenderJobEvent | null | undefined) || "ยังไม่มี progress event"}
                         </div>
-                        <div className="mt-1 line-clamp-2 text-xs text-slate-500">{projectExecutionStatus(job).reason}</div>
+                        <div className={cn("mt-1 text-xs text-slate-500", job.status !== "failed" && "line-clamp-2")}>{projectExecutionStatus(job).reason}</div>
                         {job.errorCode ? <p className="mt-1 font-mono text-[11px] text-rose-700">{job.errorCode}</p> : null}
                         <p className="mt-1 text-xs text-slate-500">{job.worker?.displayName ?? (job.runnerBound ? "SmartAIHub Runner" : "ยังไม่ assign")}{!job.worker && runnerStatusLabel(job) ? ` · ${runnerStatusLabel(job)}` : ""}</p>
                       </button>
@@ -850,10 +865,10 @@ export default function RenderJobsPage() {
                         size="sm"
                         data-testid="worker-job-retry"
                         disabled={retryMutation.isPending}
-                        onClick={() => requestRetry(detailQuery.data!.id)}
+                        onClick={() => requestRetry(detailQuery.data!.id, detailQuery.data!.retryReason)}
                       >
                         {retryMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                        Retry งานเดิม
+                        {detailQuery.data.retryReason === "prompt_recovery" ? "ลองสร้าง Prompt อีกครั้ง" : "Retry งานเดิม"}
                       </Button>
                     ) : null}
                     <Button

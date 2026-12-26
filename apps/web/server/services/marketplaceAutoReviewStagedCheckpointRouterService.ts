@@ -15,6 +15,11 @@ import {
 } from "./marketplaceAutoReviewStagedRemotionRender";
 
 import { getDb } from "../db";
+import { promptRetryBlock } from "./marketplaceAutoReviewPromptRetry";
+import {
+  MarketplaceAutoReviewStateWriteConflict,
+  isMarketplaceAutoReviewStateWriteConflict,
+} from "./marketplaceAutoReviewStagedConcurrency";
 import {
   marketplaceAutoReviewRuns,
   marketplaceProductAffiliateLinks,
@@ -4799,6 +4804,8 @@ async function mutateOwnedStagedMetadata(input: {
   allowTerminalStoryAnimationChange?: boolean;
   /** Reopen a completed run after a per-shot narrative/action edit invalidates downstream media. */
   allowTerminalShotReviewEdit?: boolean;
+  /** Revalidate the queued prompt even when the storyboard digest did not change. */
+  validatePromptSnapshot?: (metadata: ReturnType<typeof parseStagedMetadata>) => void;
   /** Merge queued shot prompts when only unrelated shot state changed. */
   allowStateDrift?: (
     metadata: ReturnType<typeof parseStagedMetadata>
@@ -4908,7 +4915,9 @@ async function mutateOwnedStagedMetadata(input: {
         status: existingJob.status,
       };
     }
-    if (
+    if (input.validatePromptSnapshot) {
+      input.validatePromptSnapshot(existingMetadata);
+    } else if (
       stagedMetadataStateDigest(existingMetadata) !==
         input.expectedStateDigest &&
       !input.allowStateDrift?.(existingMetadata)
@@ -5007,8 +5016,10 @@ async function mutateOwnedStagedMetadata(input: {
         )
       )
       .returning({ id: marketplaceAutoReviewRuns.id });
-    if (!updated)
+    if (!updated) {
+      if (input.validatePromptSnapshot) throw new MarketplaceAutoReviewStateWriteConflict();
       throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
     if (input.queueAdvance !== false) {
       await enqueueMarketplaceAutoReviewWorkerJobInTransaction({
         query: tx,
@@ -8824,6 +8835,40 @@ export async function detectStagedAutoReviewShotPeople(input: {
   });
 }
 
+class StagedPromptConflict extends TRPCError {
+  // Replaying the same worker input cannot repair a superseded snapshot.
+  readonly class = "permanent" as const;
+
+  constructor(
+    readonly diagnosticCode:
+      | "STAGED_PROMPT_SHOT_CHANGED"
+      | "STAGED_PROMPT_IMAGE_INVALIDATED"
+      | "STAGED_PROMPT_CONTEXT_CHANGED"
+      | "STAGED_PROMPT_SAVE_CONFLICT",
+    readonly diagnosticStage: "before_generation" | "save_prompt"
+  ) {
+    // Existing continuation recovery recognizes this stable message.
+    super({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+}
+
+async function saveGeneratedShotPrompt(
+  input: Parameters<typeof mutateOwnedStagedMetadata>[0]
+) {
+  // Only repeat the transaction. Generation and its provider charges stay outside.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await mutateOwnedStagedMetadata(input);
+    } catch (error) {
+      if (!isMarketplaceAutoReviewStateWriteConflict(error)) throw error;
+      if (attempt >= 3) {
+        throw new StagedPromptConflict("STAGED_PROMPT_SAVE_CONFLICT", "save_prompt");
+      }
+      await new Promise(resolve => setTimeout(resolve, 25 * attempt));
+    }
+  }
+}
+
 /**
  * Generates one shot prompt through the existing single-shot skill seam.
  * This operation never submits an image/video task or queues provider spend;
@@ -8841,6 +8886,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
   runtime?: StagedCheckpointRuntime;
   /** Set only by the canonical worker executor after durable admission. */
   workerExecution?: boolean;
+  retryFromQueue?: boolean;
   onProgress?: (progress: {
     progress: number;
     stage: string;
@@ -8882,6 +8928,20 @@ export async function generateStagedAutoReviewShotPrompt(input: {
   const shot = metadata.stagedSequentialStoryboard.shots.find(
     item => item.shotId === input.shotId
   );
+  if (input.retryFromQueue) {
+    const pipeline = record(record(metadata).stagedPipeline);
+    const block = promptRetryBlock({
+      status: run.status,
+      planStatus: metadata.planReview.status,
+      continuation: record(pipeline.autoContinuation).status,
+      shot: shot ?? null,
+      superseded: false,
+    }, input);
+    if (block) {
+      throw new TRPCError({ code: "CONFLICT", message: "PROMPT_RETRY_REFRESH_REQUIRED" });
+    }
+    assertStagedStoryPlanApproved(metadata);
+  }
   if (input.stage === "video" || STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))) {
     assertTerminalVideoPromptGenerationAllowed(run, metadata, [
       { shotId: input.shotId, stage: input.stage },
@@ -8893,29 +8953,50 @@ export async function generateStagedAutoReviewShotPrompt(input: {
     input.expectedShotRevision !== undefined &&
     typeof input.promptContextDigest === "string" &&
     input.promptContextDigest.length > 0;
-  const promptSnapshotMatches = Boolean(
-    input.workerExecution &&
-    hasPromptSnapshot &&
-    shot?.revision === input.expectedShotRevision &&
-    buildStagedShotPromptContextDigest({
+  function validatePromptSnapshot(
+    current: typeof metadata,
+    phase: "before_generation" | "save_prompt"
+  ) {
+    if (!hasPromptSnapshot && stagedMetadataStateDigest(current) !== input.expectedStateDigest) {
+      throw new StagedPromptConflict("STAGED_PROMPT_CONTEXT_CHANGED", phase);
+    }
+    const target = current.stagedSequentialStoryboard.shots.find(
+      item => item.shotId === input.shotId
+    );
+    if (input.stage === "video" && target) {
+      try {
+        assertStagedVideoPromptImageReady({
+          shotId: input.shotId,
+          shot: target,
+          checkpoints: current.stagedSequentialStoryboard.reviewCheckpoints,
+          allowAwaitingImageResult: true,
+          allowProductFidelityReview: true,
+        });
+      } catch (error) {
+        if (!(error instanceof TRPCError) || error.code !== "PRECONDITION_FAILED") throw error;
+        throw new StagedPromptConflict("STAGED_PROMPT_IMAGE_INVALIDATED", phase);
+      }
+      if (target.imageArtifactHash !== shot?.imageArtifactHash) {
+        throw new StagedPromptConflict("STAGED_PROMPT_CONTEXT_CHANGED", phase);
+      }
+    }
+    if (!target || (hasPromptSnapshot && target.revision !== input.expectedShotRevision)) {
+      throw new StagedPromptConflict("STAGED_PROMPT_SHOT_CHANGED", phase);
+    }
+    if (hasPromptSnapshot && buildStagedShotPromptContextDigest({
       run,
-      metadata,
+      metadata: current,
       shotId: input.shotId,
       stage: input.stage,
       publicUrl: input.runtime?.publicUrl,
       tenantId: input.auth.tenantId,
       instruction: input.instruction,
       model: input.model,
-    }) === input.promptContextDigest
-  );
-  if (
-    input.workerExecution &&
-    (hasPromptSnapshot
-      ? !promptSnapshotMatches
-      : stagedMetadataStateDigest(metadata) !== input.expectedStateDigest)
-  ) {
-    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }) !== input.promptContextDigest) {
+      throw new StagedPromptConflict("STAGED_PROMPT_CONTEXT_CHANGED", phase);
+    }
   }
+  if (input.workerExecution) validatePromptSnapshot(metadata, "before_generation");
   if (!shot) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -8946,7 +9027,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
       });
     }
   }
-  if (input.stage === "video") {
+  if (!input.workerExecution && input.stage === "video") {
     assertStagedVideoPromptImageReady({
       shotId: input.shotId,
       shot,
@@ -8975,7 +9056,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
         runId: run.id,
         shotId: input.shotId,
         stage: input.stage,
-        expectedStateDigest: input.expectedStateDigest,
+        expectedStateDigest: stagedMetadataStateDigest(metadata),
         expectedShotRevision: shot.revision,
         promptContextDigest,
         requestIdempotencyKey: input.idempotencyKey,
@@ -9006,7 +9087,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
     onProgress: input.onProgress,
   });
 
-  return mutateOwnedStagedMetadata({
+  return saveGeneratedShotPrompt({
     runId: input.runId,
     expectedStateDigest: input.expectedStateDigest,
     idempotencyKey: resultIdempotencyKey,
@@ -9019,28 +9100,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
           ],
         }
       : {}),
-    ...(hasPromptSnapshot
-      ? {
-          allowStateDrift(current) {
-            const currentShot = current.stagedSequentialStoryboard.shots.find(
-              item => item.shotId === input.shotId
-            );
-            return (
-              currentShot?.revision === input.expectedShotRevision &&
-              buildStagedShotPromptContextDigest({
-                run,
-                metadata: current,
-                shotId: input.shotId,
-                stage: input.stage,
-                publicUrl: input.runtime?.publicUrl,
-                tenantId: input.auth.tenantId,
-                instruction: input.instruction,
-                model: input.model,
-              }) === input.promptContextDigest
-            );
-          },
-        }
-      : {}),
+    validatePromptSnapshot: current => validatePromptSnapshot(current, "save_prompt"),
     mutate(current, operationId) {
       const currentShot = current.stagedSequentialStoryboard.shots.find(
         item => item.shotId === input.shotId

@@ -25,6 +25,11 @@ import {
   type WorkerJobMonitorRepository,
 } from "../workerJobMonitorService";
 
+const generatePrompt = vi.hoisted(() => vi.fn());
+vi.mock("../marketplaceAutoReviewStagedCheckpointRouterService", () => ({
+  generateStagedAutoReviewShotPrompt: generatePrompt,
+}));
+
 const createdAt = new Date("2026-01-01T10:00:00Z");
 const laterAt = new Date("2026-01-01T10:05:00Z");
 
@@ -170,6 +175,94 @@ describe("workerJobMonitorService", () => {
     expect(detail.latestEvent?.eventType).toBe("RUNNER_INPUT_MATERIALIZED");
     expect(detail.events.map(event => event.eventType)).toContain("RECONCILED");
     expect(detail.events).toHaveLength(3);
+  });
+
+  describe("failed Auto Review prompt recovery", () => {
+    const auth = { tenantId: "tenant-1", userId: 7 };
+    const input = { auth, jobId: "failed-prompt", actionId: "retry-1" };
+    const job = {
+      id: input.jobId, tenantId: auth.tenantId, requestedByUserId: auth.userId,
+      jobType: "marketplace.auto_review.execute", status: "failed",
+      inputJson: {
+        operation: "staged_prompt_generation", runId: "run-1", stage: "video",
+        shotId: 3, expectedShotRevision: 6, expectedStateDigest: "old",
+        promptContextDigest: "old-context", requestIdempotencyKey: "previous-key",
+      },
+      errorCode: "TRPCError", errorMessage: "staged_state_drift",
+      failureReason: "staged_state_drift", operatorReviewRequired: true,
+      operatorReviewReason: "staged_state_drift", createdAt, worker: null,
+    };
+    const ready = {
+      status: "running", planStatus: "approved", continuation: "paused_error",
+      shot: { revision: 7, imageArtifactHash: "new", imageArtifactUrl: "/private/frame.png" },
+      superseded: false,
+    };
+    function promptRepo(state = {}, patch = {}, errorClass = "unknown") {
+      const row = { ...job, ...patch };
+      return createRepo({
+        getUserJob: vi.fn().mockResolvedValue(row),
+        listUserJobs: vi.fn().mockResolvedValue([row]),
+        listEvents: vi.fn().mockResolvedValue([{
+          id: "failed", eventType: "FAILED", workerJobId: job.id,
+          payloadJson: { class: errorClass }, createdAt,
+        }]),
+        listArtifacts: vi.fn().mockResolvedValue([]),
+        loadPromptRetryStates: vi.fn().mockResolvedValue(new Map([[job.id, { ...ready, ...state }]])),
+      });
+    }
+
+    it("explains legacy drift and pending approval on both list and detail", async () => {
+      const repo = promptRepo({ planStatus: "awaiting" });
+      const list = await listUserWorkerJobs({ auth }, { repo });
+      const detail = await getUserWorkerJobDetail(input, { repo });
+      expect(detail.failureReason).toContain("ยืนยันเนื้อเรื่องล่าสุด");
+      expect(detail.failureReason).toContain("เวอร์ชัน 6 ปัจจุบันเป็นเวอร์ชัน 7");
+      expect(detail.failureReason).toBe(list.items[0].failureReason);
+      expect(detail.canRetry).toBe(false);
+      expect(JSON.stringify(detail)).not.toContain("/private/frame.png");
+      await expect(retryUserWorkerJob(input, { repo })).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it.each([
+      [{ superseded: true }, {}],
+      [{ continuation: "running" }, {}],
+      [{ status: "cancelled" }, {}],
+      [{ shot: { revision: 7 } }, {}],
+      [{ shot: { ...ready.shot, videoPromptHash: "ready" } }, {}],
+      [{}, { operatorReviewReason: "review_policy" }],
+      [{}, { errorCode: "POLICY_REJECTED", failureReason: "blocked", errorMessage: "blocked" }],
+    ])("blocks unavailable, replaced and review-gated work %j %j", async (state, patch) => {
+      const repo = promptRepo(state, patch);
+      expect((await getUserWorkerJobDetail(input, { repo })).canRetry).toBe(false);
+      await expect(retryUserWorkerJob(input, { repo })).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("keeps owner scope on retry", async () => {
+      const repo = promptRepo({}, { tenantId: "other" });
+      await expect(retryUserWorkerJob(input, { repo })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(repo.loadPromptRetryStates).not.toHaveBeenCalled();
+    });
+
+    it("uses one replacement key per failed job after automatic retries stop", async () => {
+      const repo = promptRepo({}, {
+        errorCode: "ETIMEDOUT", errorMessage: "timeout", failureReason: "timeout",
+        operatorReviewRequired: false, operatorReviewReason: null,
+      }, "retryable");
+      generatePrompt.mockResolvedValue({ workerJobId: "replacement" });
+      expect(await getUserWorkerJobDetail(input, { repo })).toMatchObject({
+        canRetry: true, retryReason: "prompt_recovery", failureReason: expect.stringContaining("ตอบกลับไม่ทันเวลา"),
+      });
+      for (const actionId of ["click-1", "click-2"]) {
+        await expect(retryUserWorkerJob({ ...input, actionId }, { repo })).resolves.toMatchObject({
+          retried: true, jobId: "replacement", mode: "prompt_replacement",
+        });
+        expect(generatePrompt).toHaveBeenLastCalledWith(expect.objectContaining({
+          auth, runId: "run-1", shotId: 3, stage: "video", retryFromQueue: true,
+          idempotencyKey: "worker-prompt-retry:failed-prompt",
+        }));
+      }
+      expect(generatePrompt.mock.calls[0][0]).not.toHaveProperty("promptContextDigest");
+    });
   });
 
   it("shows the exact skills and shot for Marketplace video prompt jobs", async () => {

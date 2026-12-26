@@ -5,6 +5,11 @@ const workerJobMocks = vi.hoisted(() => ({
   enqueueInTransaction: vi.fn(),
   findByIdempotencyKey: vi.fn(),
 }));
+const videoPrompt = vi.hoisted(() => vi.fn());
+vi.mock("../marketplaceAutoReviewVideoPromptSkillRunner", async importOriginal => ({
+  ...await importOriginal<typeof import("../marketplaceAutoReviewVideoPromptSkillRunner")>(),
+  generateMarketplaceAutoReviewVideoPrompt: videoPrompt,
+}));
 const databaseMocks = vi.hoisted(() => ({ getDb: vi.fn() }));
 const modelRegistryMocks = vi.hoisted(() => ({
   getModelById: vi.fn(() => ({ provider: "google", creditCost: 30 })),
@@ -31,6 +36,7 @@ vi.mock("../modelRegistry", async importOriginal => {
   return { ...actual, getModelById: modelRegistryMocks.getModelById };
 });
 
+import { currentStagedProductReferenceAssessment } from "../marketplaceAutoReviewStagedProductFidelity";
 import { buildStagedCheckpoint } from "../marketplaceAutoReviewStoryArcPlanner";
 import { stagedMetadataStateDigest } from "../marketplaceAutoReviewStagedCheckpointOperations";
 import {
@@ -283,9 +289,132 @@ describe("saved image prompt dispatch from terminal staged runs", () => {
     );
   });
 
+  async function prepareVideoPrompt() {
+    const { run, metadata } = terminalRun("completed", "Coffee machine on counter");
+    run.status = "running";
+    const storyboard = metadata.stagedSequentialStoryboard;
+    Object.assign(storyboard.shots[0], {
+      imageArtifactHash: "image-1",
+      imageArtifactUrl: "https://example.test/frame.png",
+      state: "image_result_approved",
+    });
+    storyboard.reviewCheckpoints.push({
+      ...storyboard.reviewCheckpoints[0],
+      kind: "image_result", shotId: 1, checkpointId: "image:1", scope: "shot",
+      contentHash: "image-1", approvedHash: "image-1",
+    });
+    const select = (row: unknown) => () => ({
+      from: () => ({ where: () => ({ limit: async () => [row] }) }),
+    });
+    const current = structuredClone(run);
+    const returning = vi.fn().mockResolvedValue([{ id: run.id }]);
+    const save = vi.fn(() => ({ where: () => ({ returning }) }));
+    const tx = { select: select(current), update: () => ({ set: save }) };
+    databaseMocks.getDb.mockResolvedValue({
+      select: select(run), transaction: (callback: (tx: unknown) => unknown) => callback(tx),
+    });
+    videoPrompt.mockResolvedValue({
+      prompt: "Pan across the coffee machine.", model: "test", provider: "test",
+      estimatedCredits: 1, skillRuns: [],
+    });
+    const request = {
+      runId: run.id, shotId: 1, stage: "video" as const,
+      expectedStateDigest: stagedMetadataStateDigest(metadata),
+      idempotencyKey: "video-prompt-worker", auth: { userId: 42, tenantId: "tenant-1" },
+    };
+    await generateStagedAutoReviewShotPrompt(request);
+    const operation = workerJobMocks.enqueue.mock.calls[0][0].operation;
+    const execute = () => generateStagedAutoReviewShotPrompt({
+      ...request, ...operation, workerExecution: true,
+    });
+    return { execute, current: current.metadataJson, save, returning, run, request, operation };
+  }
+
+  it("retries only a lost write and keeps concurrent edits without paying for generation twice", async () => {
+    const { execute, current, save, returning } = await prepareVideoPrompt();
+    returning.mockImplementationOnce(async () => {
+      current.planReview.lastOperationId = "other-edit";
+      current.stagedPipeline.tasks["image:2"] = { status: "submitted" };
+      return [];
+    });
+    await expect(execute()).resolves.toMatchObject({ status: "completed" });
+    expect(videoPrompt).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+      metadataJson: expect.objectContaining({
+        stagedPipeline: expect.objectContaining({ tasks: { "image:2": { status: "submitted" } } }),
+      }),
+    }));
+    expect(workerJobMocks.enqueueInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("stops after three lost writes and identifies the save phase", async () => {
+    const { execute, returning } = await prepareVideoPrompt();
+    returning.mockResolvedValue([]);
+    await expect(execute()).rejects.toMatchObject({
+      class: "permanent", diagnosticCode: "STAGED_PROMPT_SAVE_CONFLICT", diagnosticStage: "save_prompt",
+    });
+    expect(returning).toHaveBeenCalledTimes(3);
+    expect(videoPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an image invalidated by a story edit while generating", async () => {
+    const { execute, current, save } = await prepareVideoPrompt();
+    Object.assign(current.stagedSequentialStoryboard.shots[0], {
+      revision: 2, imageArtifactHash: null, imageArtifactUrl: null, state: "story_awaiting",
+    });
+    await expect(execute()).rejects.toMatchObject({
+      message: "staged_state_drift", diagnosticCode: "STAGED_PROMPT_IMAGE_INVALIDATED",
+      diagnosticStage: "save_prompt",
+    });
+    expect(videoPrompt).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the target on each save and never overwrites a newer shot", async () => {
+    const { execute, current, returning } = await prepareVideoPrompt();
+    returning.mockImplementationOnce(async () => {
+      current.stagedSequentialStoryboard.shots[0].revision++;
+      return [];
+    });
+    await expect(execute()).rejects.toMatchObject({ diagnosticCode: "STAGED_PROMPT_SHOT_CHANGED" });
+    expect(returning).toHaveBeenCalledTimes(1);
+    expect(videoPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a superseded queue snapshot before calling the provider", async () => {
+    const { execute, run } = await prepareVideoPrompt();
+    run.metadataJson.stagedSequentialStoryboard.shots[0].revision++;
+    await expect(execute()).rejects.toMatchObject({
+      diagnosticCode: "STAGED_PROMPT_SHOT_CHANGED", diagnosticStage: "before_generation",
+    });
+    expect(videoPrompt).not.toHaveBeenCalled();
+  });
+
+  it("queues a fresh snapshot for a manual retry only while the story is approved", async () => {
+    const { request, run, operation } = await prepareVideoPrompt();
+    const retry = { ...request, retryFromQueue: true, idempotencyKey: "worker-prompt-retry:failed" };
+    run.metadataJson.stagedSequentialStoryboard.shots[0].revision++;
+    await generateStagedAutoReviewShotPrompt(retry);
+    expect(workerJobMocks.enqueue.mock.calls[1][0].operation).toMatchObject({
+      expectedShotRevision: 2, promptContextDigest: expect.not.stringMatching(operation.promptContextDigest),
+      expectedStateDigest: stagedMetadataStateDigest(run.metadataJson),
+    });
+    run.metadataJson.planReview.status = "awaiting";
+    await expect(generateStagedAutoReviewShotPrompt(retry)).rejects.toMatchObject({
+      message: "PROMPT_RETRY_REFRESH_REQUIRED",
+    });
+    expect(workerJobMocks.enqueue).toHaveBeenCalledTimes(2);
+    expect(videoPrompt).not.toHaveBeenCalled();
+  });
+
   it("reopens the failed run and queues image work for that shot alone", async () => {
     const savedPrompt = "Create a product review image for shot one.";
     const { run, metadata } = terminalRun("failed", savedPrompt);
+    run.metadataJson.stagedPipeline.productReferenceAssessment = {
+      hash: currentStagedProductReferenceAssessment(run.metadataJson).hash,
+      status: "ready", crops: [],
+    };
     const writes: Array<Record<string, unknown>> = [];
     const tx = {
       select: () => ({

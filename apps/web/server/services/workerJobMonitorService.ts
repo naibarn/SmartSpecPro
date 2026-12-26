@@ -3,6 +3,11 @@ import { TRPCError } from "@trpc/server";
 
 import { db } from "../db";
 import {
+  loadPromptRetryStates,
+  promptJobFailure,
+  promptRetryBlock,
+} from "./marketplaceAutoReviewPromptRetry";
+import {
   libraryItems,
   workerArtifacts,
   workerJobEvents,
@@ -73,6 +78,7 @@ export type UserWorkerJobRetryMode =
   | "dispatch_recovery"
   | "review_recovery"
   | "artifact_publication_recovery"
+  | "prompt_replacement"
   | "replacement_job";
 
 export type UserWorkerJobRetryReason =
@@ -84,6 +90,7 @@ export type UserWorkerJobRetryReason =
   | "cloudflare_compile_rejected"
   | "cloudflare_bootstrap_receipt"
   | "artifact_qc_failure"
+  | "prompt_recovery"
   | "protection_provider_unavailable";
 
 export type UserWorkerJobRetryPolicy = {
@@ -312,6 +319,7 @@ export type WorkerJobMonitorRepository = {
     auth: WorkerJobMonitorAuth;
     jobId: string;
   }): Promise<(WorkerJobRow & { worker: WorkerSummaryRow | null }) | null>;
+  loadPromptRetryStates?: typeof loadPromptRetryStates;
   listEvents(jobIds: string[], limitPerJob?: number): Promise<EventRow[]>;
   listArtifacts(jobIds: string[]): Promise<ArtifactRow[]>;
   cancelQueuedJob(input: {
@@ -457,6 +465,7 @@ const MAX_TASK_GROUP_SOURCE_JOBS = 500;
 const MAX_DEPENDENCY_JOBS = 200;
 
 export const defaultWorkerJobMonitorRepo: WorkerJobMonitorRepository = {
+  loadPromptRetryStates,
   async listUserJobs(input) {
     const conditions = [
       eq(workerJobs.tenantId, input.auth.tenantId),
@@ -967,10 +976,42 @@ function projectWorkerJobPurpose(row: WorkerJobRow): string | null {
   return null;
 }
 
+async function promptRecoveryByJob(
+  repo: WorkerJobMonitorRepository,
+  jobs: WorkerJobRow[],
+  events: Map<string, EventRow[]>,
+) {
+  const failures = new Map<string, { reason: string; canRetry: boolean }>();
+  const candidates = jobs.filter(job => {
+    const failed = events.get(job.id)?.find(event => event.eventType === "FAILED");
+    const failure = promptJobFailure(job, failed?.payloadJson?.class === "retryable");
+    if (!failure?.reason) return false;
+    failures.set(job.id, { reason: failure.reason, canRetry: false });
+    return failure.canRecover;
+  });
+  if (!candidates.length || !repo.loadPromptRetryStates) return failures;
+  const states = await repo.loadPromptRetryStates(candidates.map(job => job.id));
+  for (const job of candidates) {
+    const state = states.get(job.id);
+    if (!state) continue;
+    const block = promptRetryBlock(state, job.inputJson);
+    const failure = failures.get(job.id)!;
+    failure.canRetry = !block;
+    const expected = safeInteger(job.inputJson.expectedShotRevision, 1, Number.MAX_SAFE_INTEGER);
+    const latest = safeInteger(state.shot?.revision, 1, Number.MAX_SAFE_INTEGER);
+    if (expected && latest && expected !== latest) {
+      failure.reason += ` งานนี้ใช้เวอร์ชัน ${expected} ปัจจุบันเป็นเวอร์ชัน ${latest}`;
+    }
+    if (block) failure.reason += ` ${block}`;
+  }
+  return failures;
+}
+
 function projectJob(
   row: WorkerJobRow & { worker: WorkerSummaryRow | null },
   eventsByJobId: Map<string, EventRow[]>,
   artifactsByJobId: Map<string, ArtifactRow[]>,
+  promptFailure?: { reason: string; canRetry: boolean },
 ): UserWorkerJobSummary {
   const events = (eventsByJobId.get(row.id) ?? [])
     .slice()
@@ -1062,12 +1103,15 @@ function projectJob(
       return code && /^[A-Z][A-Z0-9_]{1,159}$/.test(code) ? code : null;
     })(),
     operatorReviewRequired: row.operatorReviewRequired,
-    operatorReviewReason: row.operatorReviewReason,
+    operatorReviewReason: promptFailure?.reason && row.operatorReviewRequired
+      ? promptFailure.reason : row.operatorReviewReason,
     failureReason: isSuccessful
       ? null
-      : status === "failed" && !row.failureReason
-        ? "HyperFrames final video verification failed."
-        : row.failureReason,
+      : promptFailure?.reason ?? (status === "failed" && !row.failureReason
+        ? row.jobType === "hyperframes_final_composite"
+          ? "HyperFrames final video verification failed."
+          : "งานหยุดก่อนเสร็จ ระบบไม่ได้บันทึกสาเหตุเพิ่มเติม"
+        : row.failureReason),
     runtimeType: row.runtimeType,
     resourceProfile: row.resourceProfile,
     workflowRunId: row.workflowRunId,
@@ -1081,8 +1125,10 @@ function projectJob(
     worker: row.worker?.id ? row.worker : null,
     outputRefs,
     canCancel: ["pending", "queued", "leased", "running", "waiting_external", "retry_scheduled", "claimed", "preparing", "uploading", "publishing", "indexing"].includes(status),
-    canRetry: retryPolicy !== null,
-    retryReason: retryPolicy?.reason ?? null,
+    canRetry: promptFailure ? promptFailure.canRetry && outputRefs.length === 0 : retryPolicy !== null,
+    retryReason: promptFailure
+      ? promptFailure.canRetry && outputRefs.length === 0 ? "prompt_recovery" : null
+      : retryPolicy?.reason ?? null,
   };
 }
 
@@ -1240,7 +1286,8 @@ async function projectJobRows(
   ]);
   const eventsByJobId = groupByJobId(events);
   const artifactsByJobId = groupByJobId(artifacts);
-  return jobs.map(job => projectJob(job, eventsByJobId, artifactsByJobId));
+  const failures = await promptRecoveryByJob(repo, jobs, eventsByJobId);
+  return jobs.map(job => projectJob(job, eventsByJobId, artifactsByJobId, failures.get(job.id)));
 }
 
 function rowIsInScope(
@@ -1356,7 +1403,9 @@ export async function getUserWorkerJobDetail(
     repo.listEvents([job.id], 100),
     repo.listArtifacts([job.id]),
   ]);
-  const summary = projectJob(job, groupByJobId(events), groupByJobId(artifacts));
+  const eventsByJobId = groupByJobId(events);
+  const failures = await promptRecoveryByJob(repo, [job], eventsByJobId);
+  const summary = projectJob(job, eventsByJobId, groupByJobId(artifacts), failures.get(job.id));
   return {
     ...summary,
     events: events
@@ -1381,13 +1430,38 @@ export async function retryUserWorkerJob(
 ): Promise<{ retried: true; jobId: string; mode: UserWorkerJobRetryMode }> {
   const repo = deps.repo ?? defaultWorkerJobMonitorRepo;
   const current = await repo.getUserJob(input);
-  if (!current) {
+  if (!current || !rowIsInScope(current, input.auth)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Worker job not found" });
   }
 
   const artifacts = await repo.listArtifacts([current.id]);
   const hasVerifiedOutput =
     artifacts.some(isVerifiedArtifact) || projectOutputJson(current.outputJson).length > 0;
+  if (current.status === "failed" && current.jobType === "marketplace.auto_review.execute" &&
+      current.inputJson?.operation === "staged_prompt_generation") {
+    const events = await repo.listEvents([current.id], 1);
+    const recovery = (await promptRecoveryByJob(repo, [current], groupByJobId(events))).get(current.id);
+    if (hasVerifiedOutput || !recovery?.canRetry) {
+      throw new TRPCError({ code: "CONFLICT", message: "PROMPT_RETRY_REFRESH_REQUIRED" });
+    }
+    const { marketplaceAutoReviewWorkerInputSchema } = await import("./marketplaceAutoReviewWorkerJob");
+    const parsed = marketplaceAutoReviewWorkerInputSchema.safeParse(current.inputJson);
+    if (!parsed.success || parsed.data.operation !== "staged_prompt_generation") {
+      throw new TRPCError({ code: "CONFLICT", message: "PROMPT_RETRY_REFRESH_REQUIRED" });
+    }
+    const { generateStagedAutoReviewShotPrompt } = await import("./marketplaceAutoReviewStagedCheckpointRouterService");
+    const { runId, shotId, stage, model, instruction, expectedStateDigest, expectedShotRevision } = parsed.data;
+    const replacement = await generateStagedAutoReviewShotPrompt({
+      runId, shotId, stage, model, instruction, auth: input.auth,
+      expectedStateDigest, expectedShotRevision, retryFromQueue: true,
+      // Independent clicks on this same failed job must converge on one replacement.
+      idempotencyKey: `worker-prompt-retry:${current.id}`,
+    });
+    if (!("workerJobId" in replacement) || !replacement.workerJobId) {
+      throw new TRPCError({ code: "CONFLICT", message: "PROMPT_RETRY_REFRESH_REQUIRED" });
+    }
+    return { retried: true, jobId: replacement.workerJobId, mode: "prompt_replacement" };
+  }
   const hasUnpublishedRemotionArtifact =
     current.jobType === "remotion_render_video"
     && artifacts.some(isPublishableRemotionArtifact);

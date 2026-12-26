@@ -12,7 +12,7 @@
  */
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listQueryMock = vi.fn();
@@ -246,6 +246,31 @@ describe("RenderJobsPage — remotion_render_video jobType", () => {
     }));
   });
 
+  it("confirms a prompt-only retry from the row or detail and selects the replacement", async () => {
+    const job = {
+      ...REMOTION_JOB, jobType: "marketplace.auto_review.execute", status: "failed",
+      canRetry: true, retryReason: "prompt_recovery", failureReason: "ข้อมูลช็อตเปลี่ยนไป",
+      outputRefs: [], events: [],
+    };
+    listQueryMock.mockReturnValue({ data: { items: [job] } });
+    detailQueryMock.mockReturnValue({ data: job });
+    const mutate = vi.fn();
+    retryMutationMock.mockReturnValue({ mutate, isPending: false });
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    vi.stubGlobal("confirm", confirm);
+    render(<RenderJobsPage />);
+    expect(screen.getAllByText("ลองสร้าง Prompt อีกครั้ง")).toHaveLength(2);
+    fireEvent.click(screen.getByTestId(`worker-job-retry-${job.id}`));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("อาจใช้เครดิต"));
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("worker-job-retry"));
+    expect(mutate).toHaveBeenCalledWith({ jobId: job.id, actionId: expect.any(String) });
+    await act(async () => {
+      await retryMutationMock.mock.calls[0][0].onSuccess({ mode: "prompt_replacement", jobId: "replacement" });
+    });
+    expect(detailQueryMock).toHaveBeenLastCalledWith({ jobId: "replacement" }, expect.anything());
+  });
+
   it("shows retry directly in the worker-job list row", () => {
     const mutate = vi.fn();
     listQueryMock.mockReturnValue({
@@ -391,7 +416,7 @@ describe("RenderJobsPage — job-type filter (spec 143 §5 R1)", () => {
     render(<RenderJobsPage />);
     const select = screen.getByTestId("render-jobs-type-filter") as HTMLSelectElement;
     expect(within(select).getByRole("option", { name: "ทั้งหมด" })).toBeInTheDocument();
-    const lastCallArgs = listQueryMock.mock.calls.at(-1)?.[0];
+    const lastCallArgs = listQueryMock.mock.calls.findLast(([input]) => input.limit === 50)?.[0];
     expect(lastCallArgs.jobType).toBeUndefined();
   });
 
@@ -410,7 +435,7 @@ describe("RenderJobsPage — job-type filter (spec 143 §5 R1)", () => {
     render(<RenderJobsPage />);
     const select = screen.getByTestId("render-jobs-type-filter") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "remotion_render_video" } });
-    const lastCallArgs = listQueryMock.mock.calls.at(-1)?.[0];
+    const lastCallArgs = listQueryMock.mock.calls.findLast(([input]) => input.limit === 50)?.[0];
     expect(lastCallArgs.jobType).toBe("remotion_render_video");
     expect(lastCallArgs.offset).toBe(0);
   });
