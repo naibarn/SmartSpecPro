@@ -1,3 +1,4 @@
+import { legacyLayerShots } from "../../shared/marketplaceAutoReview/legacyLayerShots";
 import { randomInt } from "node:crypto";
 import { openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { groundedOverlay, overlayCatalog, overlayRules, overlaySource } from "./marketplaceStoryOverlayPlanning";
@@ -98,7 +99,7 @@ async function loadAnimationShot(input: ShotRequest) {
   const run = await getMarketplaceAutoReviewRun(input.runId, input.auth as any);
   const metadata = asRecord(run.metadataJson);
   const storyboard = asRecord(metadata.stagedSequentialStoryboard);
-  const shots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+  const shots = Array.isArray(storyboard.shots) ? storyboard.shots : legacyLayerShots(metadata);
   const records = shots.map(asRecord);
   const shot = records.find(item => Number(item.shotId) === input.shotId);
   if (!shot) {

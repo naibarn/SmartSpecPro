@@ -132,3 +132,18 @@ it("validates the selected preset, previews it and persists only the chosen plac
   expect(preview).toHaveBeenLastCalledWith({shotId:1, instruction:"", shuffle:true, preset:"gauge"});
   expect(save).toHaveBeenCalledTimes(1);
 });
+
+it("offers the same layers on a legacy job without staged review actions", async () => {
+  const noop=vi.fn();
+  render(<StagedCheckpointReviewPanel layersOnly runId="original" state={{
+    stateDigest:"v2", planRevision:1, planReview:{status:"approved"},checkpoints:[],
+    shots:[{shotId:1,storySummary:"สินค้า",dialogue:"เปิดตัว"}],
+  }} onSaveRenderSettings={noop} onGenerateStoryAnimationOptions={noop}
+    onRefresh={noop} onApprove={noop} onReject={noop} onEdit={noop}
+    onGeneratePrompt={noop} onGenerateAndDispatch={noop} onRetry={noop}/>);
+  expect(screen.getByText(/เพิ่มหรือแก้ไข B-Roll/)).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", {name: /เพิ่มแอนิเมชัน/}));
+  expect(screen.getByText("ดูตัวอย่างและเลือกรูปแบบ")).toBeVisible();
+  expect(screen.getByText("ให้ AI สุ่มแบบให้เข้ากับช็อตนี้")).toBeVisible();
+  expect(screen.queryByText("Prompt วิดีโอ")).toBeNull();
+});

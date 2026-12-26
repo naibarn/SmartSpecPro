@@ -451,3 +451,22 @@ it("uses per-shot B-Roll assets, original audio and overlaid captions on an opt-
   expect(layers[5].zIndex).toBeGreaterThan(layers[3].zIndex);
   expect(worker.assetManifest.sources.slice(3).map(s => s.role)).toEqual(["image","video"]);
 });
+
+it("keeps a completed master continuous and applies legacy shot windows to graphics and B-Roll", async () => {
+  const {worker,layers} = await render({
+    completedMaster:true, subtitlePresetId:"no_subtitle_style",
+    shots:[{shotId:1,durationSeconds:2,dialogue:"a"},{shotId:2,durationSeconds:3,dialogue:"b"}],
+    videoClipUrls:["https://cdn.example.com/master.mp4"],
+    productVideoOverlays:[{shotId:1,xPercent:4,yPercent:4,widthPercent:40,heightPercent:40,
+      image:true,effect:"auto",url:"https://cdn.example.com/insert.png"}],
+    storyAnimations:[{shotId:2,enabled:true,text:"b",templateId:"story_overlay",
+      templateParams:{preset:"doodle",lines:["b"],placement:"upper"}}],
+  });
+  expect(worker.assetManifest.sources).toHaveLength(2);
+  expect(layers).toHaveLength(3);
+  expect(layers[0]).toMatchObject({type:"video",muted:false,volume:1,durationFrames:150});
+  expect(layers[1]).toMatchObject({type:"image",startFrame:0,durationFrames:60});
+  expect(layers[2]).toMatchObject({type:"svg",startFrame:60,durationFrames:90});
+  await expect(render({completedMaster:true,subtitlePresetId:"no_subtitle_style",
+    shots:[{shotId:1,durationSeconds:3,dialogue:"a"}]})).rejects.toMatchObject({code:"master_timeline_mismatch"});
+});

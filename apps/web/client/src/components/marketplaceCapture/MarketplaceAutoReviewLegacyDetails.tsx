@@ -10,7 +10,9 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { legacyLayerShots } from "@shared/marketplaceAutoReview/legacyLayerShots";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
 import { SequentialShotReviewSection } from "./SequentialShotReviewSection";
@@ -18,6 +20,8 @@ import type {
   SequentialShotEditorCardSaveInput,
   SequentialShotEditorCardShotError,
 } from "./SequentialShotEditorCard";
+
+const LegacyMotionEditor = lazy(() => import("./LegacyMotionEditor"));
 
 type LegacyDetailsProps = {
   run: Record<string, any>;
@@ -328,6 +332,7 @@ export function MarketplaceAutoReviewLegacyDetails({
   const status = statusPresentation(run.status);
   const StatusIcon = status.Icon;
   const errorMessage = text(run.errorMessage, statusDetail.safeMessage);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [showLegacyHistory, setShowLegacyHistory] = useState(false);
   const [failedImageUrls, setFailedImageUrls] = useState<Record<string, boolean>>({});
 
@@ -394,6 +399,18 @@ export function MarketplaceAutoReviewLegacyDetails({
           </p>
         </div>
       </article>
+
+      {run.id && legacyLayerShots(metadata).length > 0 ? (
+        <>
+          <Button variant="secondary" label={motionOpen ? "ย่อแผง Animation" : "เปิด Animation และ B-Roll รายช็อต"}
+            onClick={() => setMotionOpen(!motionOpen)} />
+          {motionOpen && (
+            <Suspense fallback="กำลังโหลดตัวเลือก…">
+              <LegacyMotionEditor key={run.id} runId={run.id} productId={run.productId ?? undefined} />
+            </Suspense>
+          )}
+        </>
+      ) : null}
 
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"

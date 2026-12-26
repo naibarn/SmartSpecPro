@@ -44,6 +44,7 @@ import {
   storageStreamFile,
 } from "../storage";
 import { bRollEffectSchema, bRollIdSchema, bRollUploadSchema } from "../../shared/marketplaceAutoReview/bRoll";
+import { legacyMotionChange, legacyMotionState, saveLegacyMotion } from "../services/marketplaceLegacyMotion";
 import { beginBRoll, completeBRoll, resolveBRoll } from "../services/marketplaceBRoll";
 import { probeDurationSeconds } from "../services/verticalDramaEpisodeVideoAssembly";
 import {
@@ -1245,6 +1246,19 @@ export const marketplaceCaptureRouter = router({
     .query(async ({ input, ctx }) =>
       getMarketplaceProductWithAccess(input.productId, authFromCtx(ctx))
     ),
+
+  legacyMotion: protectedProcedure.input(z.object({ runId: z.string().min(1).max(64) }).strict())
+    .query(({ input, ctx }) => legacyMotionState(input.runId, authFromCtx(ctx))),
+  saveLegacyMotion: protectedProcedure.input(legacyMotionChange)
+    .mutation(({ input, ctx }) => saveLegacyMotion(input, authFromCtx(ctx))),
+  exportLegacyMotion: protectedProcedure
+    .input(z.object({ runId: z.string().min(1).max(64), digest: z.string().length(32) }).strict())
+    .mutation(async ({ input, ctx }) => {
+      await legacyMotionState(input.runId, authFromCtx(ctx), {
+        digest: input.digest, publicUrl: (await getAppRuntimeConfig()).publicUrl,
+      });
+      return { submitted: true };
+    }),
 
   beginBRollUpload: protectedProcedure.input(bRollUploadSchema)
     .mutation(async ({input,ctx}) => beginBRoll(await bRollOwner(ctx,input.runId),input.mime,input.bytes)),

@@ -90,7 +90,7 @@ describe("MarketplaceAutoReviewLegacyDetails", () => {
     expect(screen.getByAltText("ผลลัพธ์ภาพที่ 1")).toBeTruthy();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /เปิด Job Workbench ใหม่/ })
+      screen.getByRole("button", { name: /เริ่มงานใหม่แบบตรวจทีละช็อต/ })
     );
     expect(onCreateStaged).toHaveBeenCalledTimes(1);
   });
@@ -161,6 +161,7 @@ describe("MarketplaceAutoReviewLegacyDetails", () => {
       />
     );
 
+    expect(screen.getByRole("button", { name: "เปิด Animation และ B-Roll รายช็อต" })).toBeVisible();
     expect(screen.getByText("ภาพ Prompt และวิดีโอแยกตามช็อต")).toBeTruthy();
     expect(screen.getAllByTestId(/sequential-shot-card-/)).toHaveLength(9);
     expect(screen.getAllByDisplayValue(/ภาพ [1-9]/)).toHaveLength(9);

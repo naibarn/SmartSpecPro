@@ -986,6 +986,8 @@ export interface StagedRemotionRenderShotInput {
 }
 
 export interface SubmitStagedRemotionFinalRenderInput {
+  /** One completed master, with shot windows from the original editor timeline. */
+  completedMaster?: boolean;
   hybridShotPlanning?: boolean;
   hybridSilent?: boolean;
   runId: string;
@@ -1072,7 +1074,8 @@ export async function submitStagedRemotionFinalRender(
       "No approved video clip URLs available for the staged Remotion final render",
     );
   }
-  const orderedClips = input.shots.map((shot, index) => {
+  const sourceShots = input.completedMaster ? input.shots.slice(0, 1) : input.shots;
+  const orderedClips = sourceShots.map((shot, index) => {
     const assetUrl = (input.videoClipUrls[index] ?? "").toString().trim();
     if (assetUrl) {
       return {
@@ -1155,8 +1158,21 @@ export async function submitStagedRemotionFinalRender(
     ? workerAssetUrls[orderedClips.length + (input.productVideoOverlays ?? []).length]
     : null;
 
+  let masterWindows: Array<{ shotId: number; durationSec: number; url: string; type: "video" }> | undefined;
+  if (input.completedMaster) {
+    const total = input.shots.reduce((sum, shot) => sum + Number(shot.durationSeconds), 0);
+    if (!Number.isFinite(total) || Math.abs(total - clipDurationsSec[0]) > 0.25 ||
+        input.shots.some(shot => !(Number(shot.durationSeconds) > 0.25)) ||
+        input.includeAudio || captionsEnabled || orderedClips[0].role !== "video") {
+      throw new StagedRemotionRenderError("master_timeline_mismatch", "Original shot timing is unavailable");
+    }
+    masterWindows = input.shots.map((shot, index) => ({
+      shotId: shot.shotId, type: "video", url: workerClipUrls[0],
+      durationSec: Number(shot.durationSeconds) + (index === input.shots.length - 1 ? clipDurationsSec[0] - total : 0),
+    }));
+  }
   const { template, durationInFrames } = buildStagedRemotionTemplate({
-    clips: orderedClips.map((item, index) => ({
+    clips: masterWindows ?? orderedClips.map((item, index) => ({
       url: workerClipUrls[index],
       durationSec: clipDurationsSec[index],
       shotId: item.shot.shotId,
@@ -1199,7 +1215,7 @@ export async function submitStagedRemotionFinalRender(
         shots: input.shots,
         template,
         revision: input.planRevision,
-        hashes: staged.map(asset => asset.sha256),
+        hashes: masterWindows?.map(() => staged[0].sha256) ?? staged.map(asset => asset.sha256),
         layerLimit: MAX_STAGED_REMOTION_LAYERS,
         occupied: new Set(input.overlayText || input.overlayImage
           ? input.shots.map(shot => shot.shotId)
@@ -1210,6 +1226,15 @@ export async function submitStagedRemotionFinalRender(
         storyAnimations: input.storyAnimations,
       })
     : null;
+  if (masterWindows) {
+    if (input.storyAnimations?.some(item => item.enabled &&
+        !hybrid?.plan.shots.some(shot => shot.shotId === item.shotId && shot.renderMode === "animation_overlay"))) {
+      throw new StagedRemotionRenderError("invalid_layers", "Not all selected layers fit this video");
+    }
+    // Collapse the timing guides into one uninterrupted source. This retains
+    // the master audio mix, transitions, captions and original frame sequence.
+    template.layers.splice(0, masterWindows.length, { ...template.layers[0], durationFrames: durationInFrames });
+  }
   const hasMascot = Boolean(
     hybrid?.plan.shots.some(shot => "mascotPlan" in shot && shot.mascotPlan)
   );
