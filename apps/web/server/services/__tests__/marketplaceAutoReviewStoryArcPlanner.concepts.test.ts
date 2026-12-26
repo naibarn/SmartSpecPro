@@ -89,6 +89,22 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
+  it("asks for overlay decisions in the shot plan and rejects invented copy", async () => {
+    const overlay = { preset: "doodle", placement: "lower", lines: ["Line 1"] };
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: { ...planData, shots: planData.shots.map(shot => ({ ...shot, storyOverlay: overlay })) },
+      modelId: "planning-test-model", providerName: "test-provider",
+    } as never);
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-overlays", userId: 7, tenantId: "tenant-1", model: "planning-test-model",
+      referenceManifestHash: "refs", shotCount: 9, planStoryAnimations: true,
+      product: { productId: "p", productName: "Travel bottle", imageUrls: [] },
+    });
+    expect(mockCallLLMStructured.mock.calls[0][0].systemPrompt).toContain("storyOverlay");
+    expect(plan.shots[0].storyOverlay).toEqual(overlay);
+    expect(plan.shots[1].storyOverlay).toBe("none");
+  });
+
   it("returns three review concepts and includes the product brief and specs in the LLM input", async () => {
     const plan = await generateStagedStoryArcPlanWithLLM({
       runId: "run-ideas",

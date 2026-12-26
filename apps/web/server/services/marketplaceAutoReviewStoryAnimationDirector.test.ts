@@ -189,3 +189,19 @@ it("escapes display copy and rejects invalid structured facts without fallback",
   await expect(generateMarketplaceStoryAnimationOptions({ ...request, preset: "orbit", auth: { userId: 1 } }))
     .rejects.toMatchObject({ code: "FORBIDDEN" });
 });
+
+it("shuffles only new choices grounded in the saved shot without requiring an image", async () => {
+  const choice = { preset: "doodle", lines: ["สีดำ"], placement: "upper" };
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({ data: { choices: [
+    { ...choice, lines: ["ลด 50%"] }, { ...choice, preset: "comic" }, choice,
+  ] } } as never);
+  const input = { ...request, instruction: "", shuffle: true, preset: "comic" as const };
+  const result = await generateMarketplaceStoryAnimationOptions(input);
+  expect(result.options[0].templateParams).toEqual(choice);
+  expect(result.skillSlug).toBe("story-overlay-shuffle");
+  const payload = JSON.parse(String(vi.mocked(callLLMStructured).mock.calls.at(-1)![0].userMessage));
+  expect(payload.copySource).toEqual(["สีดำ"]);
+  expect(payload.catalog.join(" ")).not.toContain("comic:");
+  vi.mocked(callLLMStructured).mockResolvedValueOnce({ data: { choices: [{ ...choice, lines: ["ลด 50%"] }] } } as never);
+  await expect(generateMarketplaceStoryAnimationOptions(input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});

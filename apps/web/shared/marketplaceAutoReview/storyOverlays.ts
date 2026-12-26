@@ -176,6 +176,7 @@ export const storyOverlayParamsSchema = z
       .min(1)
       .max(3),
     placement: z.enum(["lower", "upper"]),
+    timing: z.literal("hook").optional(),
     side: z.enum(["left", "right"]).optional(),
   })
   .strict()

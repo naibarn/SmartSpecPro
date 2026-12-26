@@ -23,6 +23,7 @@
  * calls an LLM and never rewrites/paraphrases anything (skill-first rule,
  * `memory/feedback_skill_first_authoring.md`: TS computes facts only).
  */
+import { effectiveStoryAnimations } from "./marketplaceStoryOverlayPlanning";
 import { planHybridShots } from "./marketplaceAutoReviewHybridShotPlanner";
 import { createHash } from "crypto";
 import { mkdtempSync } from "fs";
@@ -392,8 +393,15 @@ function normalizeStagedStoryAnimations(value: unknown): StagedStoryAnimationSet
 }
 
 export function readStagedFinalRenderSettings(
-  metadata: unknown
+  metadata: unknown,
+  options?: { overridesOnly?: boolean; includeSuggestions?: boolean }
 ): StagedFinalRenderSettings {
+  const settings = readStoredRenderSettings(metadata);
+  if (options?.overridesOnly || (!options?.includeSuggestions && (metadata as { hybridShotPlanning?: boolean } | null)?.hybridShotPlanning !== true)) return settings;
+  return { ...settings, storyAnimations: effectiveStoryAnimations(metadata, settings.storyAnimations ?? []) };
+}
+
+function readStoredRenderSettings(metadata: unknown): StagedFinalRenderSettings {
   const stored = (metadata as any)?.stagedPipeline?.finalRenderSettings;
   if (!stored || typeof stored !== "object") {
     // Pre-existing runs (and runs that never opened the render panel) fall
@@ -1172,8 +1180,10 @@ export async function submitStagedRemotionFinalRender(
       layer.id = `explainer-insert-${shot.shotId}`;
     }
   }
-  const hybrid = input.hybridShotPlanning === true
+  const explicitAnimations = input.storyAnimations?.some(item => item.enabled && item.templateId);
+  const hybrid = input.hybridShotPlanning === true || explicitAnimations
     ? planHybridShots({
+        explicitOnly: input.hybridShotPlanning !== true,
         shots: input.shots,
         template,
         revision: input.planRevision,

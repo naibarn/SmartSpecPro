@@ -3591,8 +3591,10 @@ export const marketplaceCaptureRouter = router({
       z.object({
         runId: z.string().min(1).max(64),
         shotId: z.number().int().positive(),
-        instruction: z.string().trim().min(1).max(1200),
+        instruction: z.string().trim().max(1200),
         preset: storyOverlaySchema.optional(),
+        shuffle: z.boolean().optional(),
+        hookTiming: z.boolean().optional(),
       }).strict()
     )
     .output(z.any())

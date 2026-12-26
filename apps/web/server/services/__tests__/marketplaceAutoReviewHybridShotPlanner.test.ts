@@ -220,10 +220,10 @@ describe("SPEC-332 product comparison overlays", () => {
       "animation_overlay",
       "animation_overlay",
     ]);
-    expect(layers.filter(layer => layer.type === "text").map(layer => layer.content)).toEqual([
-      "สี: ดำ · เขียวเข้ม · เบจ",
-      "สี: เบจ · งาช้าง · ดำ",
-    ]);
+    // Labels are embedded in staggered SVG swatches, one per color.
+    const swatches = layers.flatMap(layer => layer.type === "svg" && layer.id.includes("-swatch-")
+      ? [layer.markup.match(/<text[^>]*>([^<]+)<\/text>/)?.[1]] : []);
+    expect(swatches).toEqual(["ดำ", "เขียวเข้ม", "เบจ", "เบจ", "งาช้าง", "ดำ"]);
     expect(layers.filter(layer => layer.type === "svg").every(layer => layer.animation === "fadeIn")).toBe(true);
   });
 
@@ -417,4 +417,19 @@ describe("SPEC-332 mixed Explainer inserts", () => {
       checkHybridOutput({ ...options, template: invalidTemplate })
     ).rejects.toThrow("hybrid_mascot_timing_invalid");
   });
+});
+
+it("renders a single explicitly enabled hook on a job created with animation off", async () => {
+  const {layers} = await render({
+    hybridShotPlanning:false,
+    storyAnimations:[{ shotId:1, enabled:true, text:"เปิด", templateId:"story_overlay",
+      templateParams:{preset:"doodle", lines:["เปิด"], placement:"lower", timing:"hook"},
+      motion:{camera:"static", intensity:"medium"} }],
+  });
+  expect(layers.slice(0,3)).toEqual((await render()).layers);
+  expect(layers.slice(3).length).toBeGreaterThan(0);
+  for (const layer of layers.slice(3)) {
+    expect(layer.startFrame).toBeGreaterThanOrEqual(150);
+    expect(layer.startFrame+layer.durationFrames).toBeLessThanOrEqual(240);
+  }
 });

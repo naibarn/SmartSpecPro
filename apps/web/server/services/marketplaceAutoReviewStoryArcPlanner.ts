@@ -1,3 +1,4 @@
+import { groundedOverlay, plannedOverlaySchema, planOverlayInstructions, type PlannedOverlay } from "./marketplaceStoryOverlayPlanning";
 import { openingStill, planOpeningHooks, readOpeningHook } from "./marketplaceAutoReviewVisualHooks";
 import { type HookIntensity, type OpeningHook, openingHookSchema } from "../../shared/marketplaceAutoReview/visualHooks";
 import { z } from "zod";
@@ -1090,6 +1091,7 @@ export function getMissingStagedDialogueSpeakerIds(
 }
 
 export type StagedStoryArcShot = {
+  storyOverlay?: PlannedOverlay;
   shotId: number;
   title: string;
   storySummary: string;
@@ -2882,6 +2884,7 @@ export function assessStagedPlanAdherence(
 }
 
 export async function generateStagedStoryArcPlanWithLLM(input: {
+  planStoryAnimations?: boolean;
   runId: string;
   userId?: number;
   tenantId?: string;
@@ -3473,6 +3476,9 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     skillInstructions,
     ...(documentarySkillInstructions ? [documentarySkillInstructions] : []),
     runtimeInstructions,
+    ...(input.planStoryAnimations && !input.conceptsOnly
+      ? [planOverlayInstructions()]
+      : []),
     ...(requestedConceptCount === 5 && !input.skipConceptSelection
       ? ["For this request use exactly FIVE distinct conceptOptions whenever options are returned. This overrides the default three-option count. Keep each draft concise."]
       : []),
@@ -3620,6 +3626,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     : z.array(z.string().trim().min(1).max(8)).max(3).optional();
 
   const shotObjectSchema = z.object({
+    storyOverlay: plannedOverlaySchema.optional().catch(undefined),
     // Shot ids are assigned from output order below; do not reject a plan
     // because the model omitted this redundant field.
     shotId: ZodShotIdSchema.optional(),
@@ -4291,6 +4298,15 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         );
       }
       {
+        const plannedShots = input.planStoryAnimations
+          ? qualityCheckedShots.map((shot, index) => {
+              const choice = generatedShots[index]?.storyOverlay;
+              return choice === undefined && !(index === 0 && opening) ? shot : {
+                ...shot,
+                storyOverlay: groundedOverlay(choice, shot, index === 0 ? opening : undefined),
+              };
+            })
+          : qualityCheckedShots;
         const storyPlanHash = buildProductionStableHash({
           runId: input.runId,
           planRevision,
@@ -4305,7 +4321,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
             ? { emotionalDirection: resolvedEmotionalDirection }
             : {}),
           storySummary,
-          shots: qualityCheckedShots,
+          shots: plannedShots,
         });
 
         const sceneDirections = assignSceneEmotionalDirectionsBestEffort({
@@ -4323,7 +4339,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         const directionsByShotId = new Map(
           sceneDirections.map(direction => [direction.shotId, direction] as const)
         );
-        const directedShots = qualityCheckedShots.map(shot => {
+        const directedShots = plannedShots.map(shot => {
           const emotionalDirection = directionsByShotId.get(shot.shotId);
           return emotionalDirection ? { ...shot, emotionalDirection } : shot;
         });

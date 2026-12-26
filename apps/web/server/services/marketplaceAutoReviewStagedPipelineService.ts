@@ -1690,6 +1690,7 @@ export async function buildStagedPlanAndMetadataForInit(
     cast,
   });
   const plan = await generateStagedStoryArcPlanWithLLM({
+    planStoryAnimations: true,
     hookConceptCount: record(base.referenceAnchors).hookConceptCount === 5 ? 5 as const : 3 as const,
     hookIntensity: hookIntensitySchema.safeParse(record(base.referenceAnchors).hookIntensity).data,
     runId: run.id,
@@ -1915,6 +1916,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
   // skill call or its output is invalid.
   const nextPlan = await generateStagedStoryArcPlanWithLLM({
     ...sharedPlanInput,
+    planStoryAnimations: true,
     userId: params.run.userId ?? undefined,
     tenantId: params.run.tenantId ?? undefined,
     shotCount,

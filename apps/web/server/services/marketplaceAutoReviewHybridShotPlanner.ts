@@ -188,6 +188,7 @@ export function planHybridShots(input: {
   layerLimit: number;
   occupied: Set<number>;
   storyAnimations?: StagedStoryAnimationSetting[];
+  explicitOnly?: boolean;
 }) {
   const { template, revision } = input;
   const layers: RemotionLayer[] = [];
@@ -202,7 +203,8 @@ export function planHybridShots(input: {
     const ref = `plan:${revision}/shot:${shot.shotId}`;
     const intent = shot.visualIntent ?? "";
     const concept = resolveHybridOverlayConcept(shot);
-    const animationOverride = input.storyAnimations?.find(item => item.shotId === shot.shotId);
+    const animationOverride = input.storyAnimations?.find(item => item.shotId === shot.shotId)
+      ?? (input.explicitOnly ? { shotId: shot.shotId, enabled: false, text: "" } as StagedStoryAnimationSetting : undefined);
     const customLabel = animationOverride?.text.trim() ?? "";
     const customPalette = animationOverride?.enabled ? extractPalette(customLabel) : [];
     const kind = animationOverride
@@ -285,7 +287,9 @@ export function planHybridShots(input: {
         selectedLayers = buildMarketplaceStoryAnimationLayers({
           templateId: animationOverride.templateId,
           templateParams: animationOverride.templateParams,
-          durationSeconds: shot.durationSeconds ?? clip.durationFrames / template.fps,
+          durationSeconds: animationOverride.templateId === "story_overlay"
+            ? clip.durationFrames / template.fps
+            : shot.durationSeconds ?? clip.durationFrames / template.fps,
           fps: template.fps,
           startFrame: clip.startFrame,
         }).map(layer => {

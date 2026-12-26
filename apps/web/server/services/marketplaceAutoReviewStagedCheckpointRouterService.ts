@@ -1820,7 +1820,7 @@ export async function getStagedAutoReviewCheckpointState(
   const persisted = true;
 
   const base = record(run.metadataJson);
-  const finalRenderSettings = readStagedFinalRenderSettings(metadata);
+  const finalRenderSettings = readStagedFinalRenderSettings(metadata, { includeSuggestions: true });
   const anchors = record(base.referenceAnchors);
   const emotionalDirection = record(anchors.emotionalDirection);
   const reviewTone =
@@ -9636,6 +9636,7 @@ export async function redraftStagedAutoReviewPlan(input: {
       ? anchors.storytellingStructure
       : undefined;
   const nextPlan = await generateStagedStoryArcPlanWithLLM({
+    planStoryAnimations: true,
     runId: input.runId,
     userId: input.auth.userId,
     tenantId,
@@ -9976,7 +9977,8 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
         allowTerminalProductVideoOverlayChange: hasProductVideoOverlayChange,
         allowTerminalStoryAnimationChange: hasStoryAnimationChange,
         mutate(metadata) {
-          const current = readStagedFinalRenderSettings(metadata);
+          // Never persist automatic projections as explicit user overrides.
+          const current = readStagedFinalRenderSettings(metadata, { overridesOnly: true });
           const overlayTextContent = input.settings.overlayText?.content?.trim();
           const overlayImageUrl = input.settings.overlayImage?.url?.trim();
           const overlayChange = input.settings.productVideoOverlayChange;

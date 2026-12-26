@@ -1,3 +1,4 @@
+import { openingWindow } from "../../../shared/marketplaceAutoReview/visualHooks";
 import { storyOverlayParamsSchema } from "../../../shared/marketplaceAutoReview/storyOverlays";
 import type { RemotionLayer } from "../../../shared/remotion/layerTemplateSchemas";
 import type { TemplateBuildContext } from "../../services/videoProjectCompiler";
@@ -35,7 +36,7 @@ function text(
 }
 
 export function buildStoryOverlay(params: unknown, ctx: TemplateBuildContext): RemotionLayer[] {
-  const { preset, lines, placement, side } = storyOverlayParamsSchema.parse(params);
+  const { preset, lines, placement, side, timing } = storyOverlayParamsSchema.parse(params);
   const lower = placement === "lower";
   const ink = lower ? "#0b172a" : "#24142f";
   const accent = lower ? "#60efda" : "#ffbb71";
@@ -373,13 +374,14 @@ export function buildStoryOverlay(params: unknown, ctx: TemplateBuildContext): R
       break;
   }
   const { fps, durationMs } = ctx.format;
+  const seconds = timing === "hook" ? openingWindow(durationMs / 1000)[3] : durationMs / 1000;
   return [
     {
       id: `story_overlay_${preset}`,
       type: "svg",
       animation: "fadeIn",
       startFrame: 0,
-      durationFrames: Math.max(1, Math.round((durationMs * fps) / 1000)),
+      durationFrames: Math.max(1, Math.round(seconds * fps)),
       x: 6,
       y: preset === "pointer" ? (lower ? 54 : 21) : lower ? 63 : 12,
       width: 88,

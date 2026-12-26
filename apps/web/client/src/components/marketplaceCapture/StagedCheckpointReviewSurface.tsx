@@ -760,6 +760,8 @@ export function StagedCheckpointReviewSurface(props: {
   };
   const onGenerateStoryAnimationOptions = async (input: {
     preset?: StoryOverlay;
+    shuffle?: boolean;
+    hookTiming?: boolean;
     shotId: number;
     instruction: string;
   }) => {

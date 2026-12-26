@@ -48,7 +48,7 @@ it("validates the selected preset, previews it and persists only the chosen plac
         planRevision: 1,
         planReview: { status: "awaiting", redraftCount: 0 },
         storyPlan: { title: "รีวิว", storySummary: "เรื่องย่อ" },
-        hybridShotPlanning: true,
+        hybridShotPlanning: false,
         checkpoints: [],
         shots: [
           {
@@ -57,13 +57,6 @@ it("validates the selected preset, previews it and persists only the chosen plac
             storySummary: "สินค้า",
             dialogue: "สวัสดี",
             imagePrompt: "ภาพสินค้า",
-            storyAnimationPlan: {
-              status: "planned",
-              kind: "callout",
-              label: "สินค้า",
-              motion: "fadeIn",
-              description: "แสดงสินค้า",
-            },
           },
         ],
       }}
@@ -78,6 +71,10 @@ it("validates the selected preset, previews it and persists only the chosen plac
       onRetry={vi.fn()}
     />
   );
+  const toggle = screen.getByRole("checkbox", {name: /เพิ่มแอนิเมชัน/});
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  expect(toggle).toBeChecked();
   fireEvent.click(screen.getByText("ดูตัวอย่างและเลือกรูปแบบ"));
   await screen.findByText("วงแหวนเปอร์เซ็นต์");
   for (const { label } of Object.values(storyOverlays)) {
@@ -126,4 +123,12 @@ it("validates the selected preset, previews it and persists only the chosen plac
   fireEvent.change(copy, { target: { value: "50%\nยอดขาย" } });
   expect(commit).toHaveAttribute("aria-disabled", "true");
   expect(screen.queryByText("เลือกแบบนี้แล้ว")).toBeNull();
+  preview.mockResolvedValueOnce({skillSlug:"story-overlay-shuffle", options:[{
+    templateId:"story_overlay", templateParams:{preset:"doodle", lines:["สวัสดี"], placement:"lower"},
+    label:"โน้ต", motion:{ intensity:"medium", camera:"static" }, rationale:"ทักทาย"
+  }]});
+  fireEvent.click(screen.getByText("ให้ AI สุ่มแบบให้เข้ากับช็อตนี้"));
+  await waitFor(() => expect(screen.getByLabelText("ข้อความบนวิดีโอ")).toHaveValue("สวัสดี"));
+  expect(preview).toHaveBeenLastCalledWith({shotId:1, instruction:"", shuffle:true, preset:"gauge"});
+  expect(save).toHaveBeenCalledTimes(1);
 });
