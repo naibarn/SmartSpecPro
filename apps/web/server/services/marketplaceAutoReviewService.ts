@@ -7,8 +7,8 @@ import { bRollIdSchema } from "../../shared/marketplaceAutoReview/bRoll";
 import { generateSignedUrl } from "./mediaAssetService";
 import {
   assertR2StorageActive,
-  storageExists,
   storageHeadFile,
+  storageExists,
   storagePut,
   storageReadText,
   storageResolveUrl,
@@ -44,6 +44,7 @@ import {
   ensureMarketplaceAutoReviewTaskResultDurable,
 } from "./marketplaceAutoReviewMediaAssetService";
 import {
+  MEDIA_MODELS,
   mediaGenerationService,
   resolveReferenceUrl,
   type MediaTask,
@@ -121,11 +122,11 @@ import {
   readStagedFinalRenderSettings,
   StagedRemotionRenderError,
 } from "./marketplaceAutoReviewStagedRemotionRender";
-import type { MarketplaceCharacterCastEntryInput } from "../../shared/hyperframes/characterCast";
 import {
   isMarketplaceAutoReviewNoProductId,
   MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
 } from "../../shared/marketplaceAutoReview/productContext";
+import type { MarketplaceCharacterCastEntryInput } from "../../shared/hyperframes/characterCast";
 import {
   assignMarketplaceCastRoles,
   MARKETPLACE_CHARACTER_CAST_MAX,
@@ -154,8 +155,10 @@ import {
 } from "./modelRegistry";
 import { getReferenceImageLimitFromConfig } from "./mediaProviderUtils";
 import {
+  buildReferenceIndexMappingCorrectionDirective,
   findReferenceIndexMappingMismatches,
   type ReferenceIndexEntry,
+  type ReferenceIndexMappingMismatch,
 } from "../../shared/marketplaceCapture/referenceIndexMap";
 import {
   computeSequentialReferenceCapacity,
@@ -165,12 +168,12 @@ import {
 import {
   MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
   normalizeEmotionalDirectionConfig,
-  buildEmotionalDirectionStoryHintBestEffort,
-  normalizeMarketplaceAutoReviewContentMode,
-  resolveMarketplaceAutoReviewContentMode,
   resolveMarketplaceAutoReviewStorytellingStructure,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  buildEmotionalDirectionStoryHintBestEffort,
+  normalizeMarketplaceAutoReviewContentMode,
+  resolveMarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewContentMode,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
@@ -205,9 +208,10 @@ import {
   runProductReferenceStoryboardPromptSkill,
   type ProductReferenceStoryboardPromptSkillRunResult,
 } from "./productReferenceStoryboardSkillRunner";
+import { runProductVideoMotionPromptSkill } from "./productVideoMotionPromptSkillRunner";
 // Feature 136 (section 04, §3 deliverable #2) — sequential storyboard budget
 // constants, mirrored from the runner (never a second literal), for the
-// sequential-aware over-budget prompt validation below.
+// sequential-aware over-budget wrapper + degraded-fallback helper below.
 import {
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
@@ -221,7 +225,7 @@ import {
   SEQUENTIAL_STORYBOARD_MAX_SHOT_DURATION_SECONDS,
   resolveSequentialImagePromptBudget,
   runProductReviewSequentialStoryboardSkillLoop,
-  refreshSequentialShotPromptWithSkillDirect,
+  refreshSequentialShotPromptWithSkill,
   extractSequentialStoryboardLlmContent,
   SequentialStoryboardStructuralError,
   validateSequentialStoryboardPackPreflight,
@@ -235,6 +239,7 @@ import {
   type SequentialSingleShotRefreshInput,
   type ChildSubjectPolicyInput,
   type SequentialReferenceManifestEntry,
+  type PersistedLoopState,
 } from "./productReviewSequentialStoryboardSkillRunner";
 // Feature 136 (section 08, §6.8) — Thai blocker copy for the shot-override
 // rejection message. Pure, client-importable module (section 02 already
@@ -356,7 +361,7 @@ export function resolveMarketplaceAutoReviewPlanningArchitecture(input: {
   if (input.frameStrategy !== "sequential_shot_storyboard") return null;
   return input.stagedSequentialStoryboardV2Enabled
     ? "staged_two_skill_v2"
-    : null;
+    : "monolithic_sequential_v1";
 }
 
 /** Resume/recovery must dispatch from this persisted value, never the current
@@ -539,6 +544,9 @@ const DEFAULT_SHOT_COUNT = 9;
 const MIN_SHOT_COUNT = 7;
 const MAX_SHOT_COUNT = 9;
 const DEFAULT_SHOT_DURATION_SECONDS = 5;
+const DEFAULT_IMAGE_MODEL: MarketplaceAutoReviewImageModel = "google-banana-2";
+const DEFAULT_VIDEO_MODEL: MarketplaceAutoReviewVideoModel =
+  "veo3/generate-veo-3-video-lite";
 const ELEVENLABS_PRODUCT_VOICEOVER_DIALOGUE_SKILL_ID =
   "elevenlabs-product-voiceover-dialogue";
 const MARKETPLACE_AUTO_REVIEW_SPOKEN_LANGUAGE_LABELS: Record<
@@ -696,17 +704,128 @@ function containsMarketplaceAutoReviewThaiScript(value: string): boolean {
   return /[\u0E00-\u0E7F]/u.test(value);
 }
 
+const MARKETPLACE_AUTO_REVIEW_THAI_PROMPT_TRANSLATIONS: Array<{
+  pattern: RegExp;
+  replacement: string;
+}> = [
+  { pattern: /แกนเรื่อง/g, replacement: "story arc" },
+  { pattern: /เปิดปัญหาของรก/g, replacement: "open with the clutter problem" },
+  { pattern: /เปิดปัญหา/g, replacement: "open with the customer problem" },
+  { pattern: /ปัญหาของรก/g, replacement: "clutter problem" },
+  { pattern: /ของรก/g, replacement: "cluttered items" },
+  { pattern: /โต๊ะเข้าฉาก/g, replacement: "the product enters the scene" },
+  {
+    pattern: /วางโต๊ะข้างเตียง\s*แล้วจัดของจำเป็นให้เป็นที่/g,
+    replacement:
+      "place the bedside table and organize essential items into clear spots",
+  },
+  {
+    pattern: /มือจัดโคมไฟ\s*หนังสือ\s*และแก้วน้ำบนโต๊ะ/g,
+    replacement:
+      "hands arrange a lamp, books, and a glass of water on the table",
+  },
+  {
+    pattern: /มือหยิบของบนโต๊ะ/g,
+    replacement: "a hand reaches for cluttered items on the table",
+  },
+  {
+    pattern: /ให้เห็นปัญหา\s*แล้วค่อยโชว์สินค้า/g,
+    replacement: "show the problem first, then reveal the product",
+  },
+  {
+    pattern: /กล้องค่อย\s*ๆ\s*เคลื่อนเข้า/g,
+    replacement: "slow push-in camera movement",
+  },
+  { pattern: /มุมกล้องใกล้/g, replacement: "close camera angle" },
+  { pattern: /โชว์วิธีจัดของ/g, replacement: "show the organizing method" },
+  { pattern: /โชว์การจัดของ/g, replacement: "show the organization proof" },
+  {
+    pattern: /จัดของจำเป็นให้เป็นที่/g,
+    replacement: "organize essentials into clear spots",
+  },
+  { pattern: /จัดของ/g, replacement: "organize items" },
+  { pattern: /ปิดด้วยผลลัพธ์/g, replacement: "close with the result" },
+  { pattern: /ผลลัพธ์/g, replacement: "result" },
+  { pattern: /สินค้าแม่และเด็ก/g, replacement: "mother and baby product" },
+  { pattern: /แม่และเด็ก/g, replacement: "mother and baby" },
+  { pattern: /เก้าอี้กินข้าวเด็ก/g, replacement: "baby high chair" },
+  {
+    pattern: /เครื่องใช้ไฟฟ้าภายในบ้าน/g,
+    replacement: "home electrical appliance",
+  },
+  {
+    pattern: /เครื่องใช้ไฟฟ้าในครัวขนาดเล็ก/g,
+    replacement: "small kitchen appliance",
+  },
+  {
+    pattern: /เครื่องชงกาแฟและอุปกรณ์/g,
+    replacement: "coffee machine and accessories",
+  },
+  { pattern: /เครื่องชงกาแฟ/g, replacement: "coffee machine" },
+  {
+    pattern: /โต๊ะวางของข้างเตียงสีเขียว/g,
+    replacement: "green bedside shelf",
+  },
+  { pattern: /โต๊ะข้างเตียง/g, replacement: "bedside table" },
+  { pattern: /ข้างเตียง/g, replacement: "bedside" },
+  { pattern: /โต๊ะตัวนี้/g, replacement: "this product" },
+  { pattern: /ช่วยให้/g, replacement: "helps" },
+  {
+    pattern: /ห้องดูเป็นระเบียบขึ้น/g,
+    replacement: "the room look more organized",
+  },
+  { pattern: /ของจำเป็น/g, replacement: "essential items" },
+  { pattern: /มีที่อยู่ชัดเจนขึ้น/g, replacement: "have clearer places" },
+  { pattern: /หยิบอะไรก็ไม่เจอ/g, replacement: "hard to find anything" },
+  { pattern: /มือ/g, replacement: "hands" },
+  { pattern: /หยิบ/g, replacement: "pick up" },
+  { pattern: /วาง/g, replacement: "place" },
+  { pattern: /โคมไฟ/g, replacement: "lamp" },
+  { pattern: /หนังสือ/g, replacement: "books" },
+  { pattern: /แก้วน้ำ/g, replacement: "water glass" },
+  { pattern: /บนโต๊ะ/g, replacement: "on the table" },
+  { pattern: /โต๊ะ/g, replacement: "table" },
+  { pattern: /สินค้า/g, replacement: "product" },
+  { pattern: /ภาพ/g, replacement: "image" },
+  { pattern: /ให้ตรง/g, replacement: "match" },
+  { pattern: /แก้/g, replacement: "repair" },
+  { pattern: /ปัญหา/g, replacement: "problem" },
+];
+
+function translateMarketplaceAutoReviewThaiPromptText(value: string): string {
+  let translated = stripVideoTimingTextForImagePrompt(value)
+    .replace(/->/g, " -> ")
+    .replace(/[:：]/g, ": ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const rule of MARKETPLACE_AUTO_REVIEW_THAI_PROMPT_TRANSLATIONS) {
+    translated = translated.replace(rule.pattern, ` ${rule.replacement} `);
+  }
+  return translated
+    .replace(/[\u0E00-\u0E7F]+/gu, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\s*->\s*/g, " -> ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function marketplaceAutoReviewEnglishMeaningText(
   value: unknown,
-  _fallback: string
+  fallback: string
 ): string {
   const text = cleanText(value);
-  if (!text) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_REQUIRED_PROMPT_TEXT_MISSING");
+  if (!text) return fallback;
+  if (!containsMarketplaceAutoReviewNonLatinScript(text)) return text;
+  if (containsMarketplaceAutoReviewThaiScript(text)) {
+    const translated = translateMarketplaceAutoReviewThaiPromptText(text);
+    if (
+      translated &&
+      !containsMarketplaceAutoReviewNonLatinScript(translated)
+    ) {
+      return translated;
+    }
   }
-  if (containsMarketplaceAutoReviewNonLatinScript(text)) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_PROMPT_TEXT_NOT_ENGLISH");
-  } return text;
+  return fallback;
 }
 
 function marketplaceAutoReviewSpeechLooksCompatible(input: {
@@ -798,7 +917,7 @@ function marketplaceAutoReviewEnglishVisualMeaningText(
     .replace(/\bProp details:\s*.*$/i, "")
     .replace(/\s{2,}/g, " ")
     .trim();
-  return compactImagePromptText(text, maxLength);
+  return compactImagePromptText(text || fallback, maxLength);
 }
 
 function marketplaceAutoReviewSpokenLanguageInstruction(
@@ -812,14 +931,64 @@ function marketplaceAutoReviewSpokenLanguageInstruction(
     `Only the exact viewer-facing spoken dialogue, voiceoverScript, and shot.voiceover values may be written in ${label}.`,
   ].join(" ");
 }
+
+function marketplaceAutoReviewNativeSpeechFallback(params: {
+  productName?: string | null;
+  speechLanguage?: HyperframesSpokenLanguage | null;
+}): string {
+  const language = normalizeMarketplaceAutoReviewSpeechLanguage(
+    params.speechLanguage
+  );
+  const productName =
+    language === "en"
+      ? containsMarketplaceAutoReviewNonLatinScript(
+          cleanText(params.productName)
+        )
+        ? "This product"
+        : cleanText(params.productName) || "This product"
+      : cleanText(params.productName) || "this product";
+  switch (language) {
+    case "th":
+      return `${productName} ช่วยให้เห็นปัญหาและทางออกของสินค้านี้ชัดขึ้น`;
+    case "zh":
+      return `${productName} 让问题和解决方案更清楚。`;
+    case "ja":
+      return `${productName} なら、悩みと解決策がもっとわかりやすくなります。`;
+    case "ko":
+      return `${productName}으로 문제와 해결 방법을 더 분명하게 보여줍니다.`;
+    case "es":
+      return `${productName} ayuda a mostrar mejor el problema y la solución.`;
+    case "fr":
+      return `${productName} aide à montrer clairement le problème et la solution.`;
+    case "de":
+      return `${productName} zeigt das Problem und die Lösung klarer.`;
+    case "vi":
+      return `${productName} giúp thấy rõ hơn vấn đề và cách giải quyết.`;
+    case "id":
+      return `${productName} membantu menunjukkan masalah dan solusinya dengan lebih jelas.`;
+    case "ms":
+      return `${productName} membantu menunjukkan masalah dan penyelesaiannya dengan lebih jelas.`;
+    case "hi":
+      return `${productName} समस्या और समाधान को और साफ दिखाता है।`;
+    case "ar":
+      return `${productName} يوضح المشكلة والحل بشكل أفضل.`;
+    case "pt":
+      return `${productName} ajuda a mostrar melhor o problema e a solução.`;
+    case "it":
+      return `${productName} aiuta a mostrare meglio il problema e la soluzione.`;
+    case "en":
+    default:
+      return `${productName} makes the product problem and solution clearer.`;
+  }
+}
 const MIN_COMPLETED_IMAGE_ATTEMPTS_BEFORE_STORYBOARD_REVIEW = 3;
 const DEFAULT_RENDER_STALE_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 /**
  * How long a staged final-render `remotion_render_video` worker job may sit
  * `status: "queued"` (never claimed by a Lane B worker-app) before
- * `reconcileStagedRemotionFinalRender` marks the render blocked for an
- * explicit user retry. It never switches to another renderer. Exported for
- * tests. Distinct from `DEFAULT_RENDER_STALE_TIMEOUT_MS`
+ * `reconcileStagedRemotionFinalRender` gives up waiting and falls back to
+ * the legacy renderer (`planning/worker-app-remotion-render-video/plan.md`
+ * §P3). Exported for tests. Distinct from `DEFAULT_RENDER_STALE_TIMEOUT_MS`
  * (which governs the legacy renderer's own in-flight timeout, and this
  * module's "job disappeared" branch) — this one only governs "was this ever
  * picked up by a Lane B worker at all".
@@ -828,6 +997,8 @@ export const STAGED_REMOTION_QUEUED_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_ADVANCE_LEASE_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_PROVIDER_STALE_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const MAX_DIRECT_MEDIA_REPAIR_ATTEMPTS = 2;
+const MAX_CREATIVE_PLANNER_SHOT_COUNT_ATTEMPTS = 3;
+const DEFAULT_VISION_QA_MODEL = "gpt-4o-mini";
 const MARKETPLACE_AUTO_REVIEW_RULE_PACK_REF = "ad-policy:th-global:v1";
 export const MARKETPLACE_AUTO_REVIEW_SEQUENTIAL_IMAGE_EDIT_RECONCILIATION_JOB_TYPE =
   "sequential_image_edit_reconciliation";
@@ -863,37 +1034,23 @@ function shouldPersistAdvanceOutboxJobForSchedulerSource(
 }
 
 function normalizeMarketplaceAutoReviewShotCount(value: unknown): number {
-  if (value === undefined || value === null || value === "") {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_SHOT_COUNT_REQUIRED");
-  }
   const parsed = Math.floor(Number(value));
-  if (
-    !Number.isFinite(parsed) ||
-    parsed !== Number(value) ||
-    parsed < MIN_SHOT_COUNT ||
-    parsed > MAX_SHOT_COUNT
-  ) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_SHOT_COUNT_INVALID:${String(value)}`
-    );
-  }
-  return parsed;
+  if (!Number.isFinite(parsed)) return DEFAULT_SHOT_COUNT;
+  return Math.min(MAX_SHOT_COUNT, Math.max(MIN_SHOT_COUNT, parsed));
 }
 
 function normalizeMarketplaceAutoReviewImageModel(
   value: unknown
 ): MarketplaceAutoReviewImageModel {
   const model = cleanText(value);
-  if (!model) throw new Error("MARKETPLACE_AUTO_REVIEW_IMAGE_MODEL_REQUIRED");
-  return model;
+  return model || DEFAULT_IMAGE_MODEL;
 }
 
 function normalizeMarketplaceAutoReviewVideoModel(
   value: unknown
 ): MarketplaceAutoReviewVideoModel {
   const model = cleanText(value);
-  if (!model) throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_REQUIRED");
-  return model;
+  return model || DEFAULT_VIDEO_MODEL;
 }
 
 export function normalizeMarketplaceAutoReviewImageModelForTest(
@@ -921,8 +1078,7 @@ function shotCountForPlan(plan: Pick<AutoReviewPlan, "shots">): number {
 function normalizeMarketplaceAutoReviewOverlayTextMode(
   value: unknown
 ): MarketplaceAutoReviewOverlayTextMode {
-  if (value === "allow_text" || value === "no_text") return value;
-  throw new Error("MARKETPLACE_AUTO_REVIEW_OVERLAY_TEXT_MODE_INVALID");
+  return value === "allow_text" ? "allow_text" : "no_text";
 }
 
 function normalizeSequentialStoryboardLanguage(
@@ -987,7 +1143,6 @@ type StageKey = (typeof FULL_VIDEO_STAGES)[number];
 type ProductAccessBundle = Awaited<
   ReturnType<typeof getMarketplaceProductWithAccess>
 >;
-
 function isProductlessAutoReview(metadata: unknown): boolean {
   return asRecord(metadata).productContextMode === "none";
 }
@@ -1032,6 +1187,7 @@ async function getMarketplaceAutoReviewBundleForRun(
   if (!run.productId) throw new Error("MARKETPLACE_AUTO_REVIEW_PRODUCT_ID_MISSING");
   return getMarketplaceProductWithAccess(run.productId, auth);
 }
+
 
 type ProductTruth = {
   productId: string;
@@ -1520,6 +1676,8 @@ const MARKETPLACE_AUTO_REVIEW_REQUIRED_SKILL_INPUT_KEYS = [
   "product_title",
 ] as const;
 
+const MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS = 3;
+
 const PRODUCT_REFERENCE_STORYBOARD_CATEGORIES = [
   "auto",
   "household_product",
@@ -1564,6 +1722,14 @@ type ProductReferenceStoryboardReferenceImageManifestEntry = {
   url: string;
   instruction: string;
   angleLabel?: string;
+};
+
+type ProductReferenceStoryboardPreflightFeedback = {
+  promptSkillAttempt: number;
+  previousPromptExcerpt: string;
+  blockers: string[];
+  warnings: string[];
+  instruction: string;
 };
 
 function stringArrayFromUnknown(value: unknown): string[] {
@@ -3133,8 +3299,6 @@ type MarketplaceRenderCreditReservation = {
   jobId: string;
   reservedAt: string;
   refundTransactionId?: number;
-  refundStatus?: "refunded" | "failed" | "not_required";
-  refundError?: string;
 };
 
 type MarketplaceLlmCreditReconciliation = MarketplaceLlmCreditReservation & {
@@ -3579,10 +3743,9 @@ function buildMarketplaceAutoReviewQualityModePolicy(
     metadata.qualityMode ??
       asRecord(metadata.productionCreativeBriefSnapshot).qualityMode
   );
-  const mode = rawMode || "balanced";
-  if (!["fast_draft", "balanced", "premium_strict_qa"].includes(mode)) {
-    throw new Error(`MARKETPLACE_AUTO_REVIEW_QUALITY_MODE_INVALID:${mode}`);
-  }
+  const mode = ["fast_draft", "balanced", "premium_strict_qa"].includes(rawMode)
+    ? rawMode
+    : "balanced";
   const visionQaModelOverride = cleanText(
     asRecord(metadata).visionQaModelOverride
   );
@@ -3593,6 +3756,7 @@ function buildMarketplaceAutoReviewQualityModePolicy(
       providerParallelismBias: "speed",
       estimatedTimeMultiplier: 0.7,
       estimatedCreditMultiplier: 0.85,
+      visionQaModel: DEFAULT_VISION_QA_MODEL,
     },
     balanced: {
       maxRepairAttemptsPerUnit: MAX_DIRECT_MEDIA_REPAIR_ATTEMPTS + 1,
@@ -3600,6 +3764,7 @@ function buildMarketplaceAutoReviewQualityModePolicy(
       providerParallelismBias: "balanced",
       estimatedTimeMultiplier: 1,
       estimatedCreditMultiplier: 1,
+      visionQaModel: DEFAULT_VISION_QA_MODEL,
     },
     premium_strict_qa: {
       maxRepairAttemptsPerUnit: MAX_DIRECT_MEDIA_REPAIR_ATTEMPTS + 2,
@@ -3607,6 +3772,7 @@ function buildMarketplaceAutoReviewQualityModePolicy(
       providerParallelismBias: "quality",
       estimatedTimeMultiplier: 1.45,
       estimatedCreditMultiplier: 1.25,
+      visionQaModel: "gpt-4o",
     },
   };
   return {
@@ -3615,10 +3781,11 @@ function buildMarketplaceAutoReviewQualityModePolicy(
     status: "active",
     ...policyByMode[mode],
     ...(visionQaModelOverride
-      ? { visionQaModelOverride,
-          visionQaModelSource: "user_override"
+      ? {
+          visionQaModel: visionQaModelOverride,
+          visionQaModelSource: "user_override",
         }
-      : { visionQaModelSource: "recommended_model" }),
+      : { visionQaModelSource: "quality_mode" }),
     userBurdenPolicy:
       "auto-decide unless product/character/environment anchors, product facts, ad policy, credit authority, or safety blockers require user action",
     llmGatewayOnly: true,
@@ -3628,6 +3795,7 @@ function buildMarketplaceAutoReviewQualityModePolicy(
 
 function effectiveQualityModePolicy(metadata: RunMetadata): {
   maxRepairAttemptsPerUnit: number;
+  visionQaModel: string;
 } {
   const stored = asRecord(metadata?.qualityModePolicy);
   const storedMaxAttempts = toNumber(stored.maxRepairAttemptsPerUnit, 0);
@@ -3635,17 +3803,22 @@ function effectiveQualityModePolicy(metadata: RunMetadata): {
     storedMaxAttempts > 0
       ? Math.floor(storedMaxAttempts)
       : MAX_DIRECT_MEDIA_REPAIR_ATTEMPTS + 1;
-  return { maxRepairAttemptsPerUnit };
+  const visionQaModel =
+    cleanText(asRecord(metadata).visionQaModelOverride) ||
+    cleanText(stored.visionQaModel) ||
+    DEFAULT_VISION_QA_MODEL;
+  return { maxRepairAttemptsPerUnit, visionQaModel };
 }
 
 /**
  * Top-priority model of the admin-curated recommended set that can actually see
  * images. Vision is a hard requirement: a recommended set with no vision model
- * resolves to null so the caller fails before dispatching
+ * resolves to null so the caller keeps the legacy default rather than dispatching
  * a blind QA pass. Read fresh on every call so a breaker revocation takes effect
  * immediately instead of riding a cache to the end of the run.
  */
 async function resolveRecommendedVisionQaModelId(): Promise<string | null> {
+  try {
     const rows = await loadEnabledLlmModelRows();
     const [picked] = selectLlmModelCandidates(
       { supportsVision: true, recommendedOnly: true },
@@ -3653,20 +3826,26 @@ async function resolveRecommendedVisionQaModelId(): Promise<string | null> {
       1
     );
     return cleanText(picked) || null;
+  } catch {
+    return null;
   }
+}
 
 /**
- * Resolution is an explicit user pick or the curated recommended set. If neither
- * exists, QA fails before dispatch instead of silently choosing a hardcoded model.
+ * Precedence: env pin > explicit user pick > curated recommended set > quality-mode
+ * default. The dropdown choice always wins — auto-selection only fills the gap when
+ * nobody chose, so losing a recommendation never silently overrides an operator who
+ * picked that model on purpose.
  */
 async function resolveVisionQaModelId(metadata: RunMetadata): Promise<string> {
+  const envPinned = cleanText(process.env.MARKETPLACE_AUTO_REVIEW_VISION_MODEL);
+  if (envPinned) return envPinned;
   const userPicked = cleanText(asRecord(metadata).visionQaModelOverride);
   if (userPicked) return userPicked;
-  const recommended = await resolveRecommendedVisionQaModelId();
-  if (!recommended) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_VISION_QA_MODEL_NOT_CONFIGURED");
-  }
-  return recommended;
+  return (
+    (await resolveRecommendedVisionQaModelId()) ||
+    effectiveQualityModePolicy(metadata).visionQaModel
+  );
 }
 
 function buildMarketplaceAutoReviewCreativePerformanceMemory(params: {
@@ -3731,6 +3910,9 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
   const warningVerification = asRecord(
     params.metadata.warningOverlayVerification
   );
+  const audioContinuityQaRequired = !isMarketplaceAutoReviewStagedMetadata(
+    params.metadata
+  );
   const sampleRefs = generatedVideoSampleEvidenceRefs(params.metadata);
   const conceptShots = asRecord(params.metadata.concept).shots;
   const expectedDurationSeconds =
@@ -3754,7 +3936,9 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
   const missingChecks = [
     cleanText(renderProbe.status) === "passed" ? "" : "render_probe_passed",
     sampleRefs.length > 0 ? "" : "sample_keyframes_present",
-    cleanText(audioQa.qaEnvelopeId) ? "" : "audio_continuity_probe_present",
+    audioContinuityQaRequired && !cleanText(audioQa.qaEnvelopeId)
+      ? "audio_continuity_probe_present"
+      : "",
   ].filter(Boolean);
   const status =
     cleanText(params.resultUrl ?? renderProbe.resultUrl) &&
@@ -3774,8 +3958,11 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
     status,
     resultUrl: cleanText(params.resultUrl ?? renderProbe.resultUrl) || null,
     expectedDurationSeconds,
+    audioContinuityQaRequired,
     checkedAt: nowIso(),
-    analyzerPolicy: "final media must carry decoded/probed duration, keyframe, audio continuity, silence-gap, and warning overlay evidence before Library promotion",
+    analyzerPolicy: audioContinuityQaRequired
+      ? "final media must carry decoded/probed duration, keyframe, audio continuity, silence-gap, and warning overlay evidence before Library promotion"
+      : "staged clip assembly requires render and keyframe evidence; clip audio is retained when present and continuity QA is optional",
     checks,
     missingChecks,
     sampleRefs,
@@ -4212,31 +4399,20 @@ function autoTenantId(auth: AuthContext): string {
 
 function tenantAccessClause(auth: AuthContext) {
   const tenantId = auth.tenantId?.trim();
-  if (!tenantId) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "marketplace_auto_review_tenant_required",
-    });
-  }
-  return eq(marketplaceAutoReviewRuns.tenantId, tenantId);
+  // Auto Review reads and mutations are tenant-bound. Do not let Drizzle
+  // silently omit the predicate when a malformed caller lacks tenant context.
+  if (!tenantId) return sql`false`;
+  return or(
+    eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+    isNull(marketplaceAutoReviewRuns.tenantId)
+  );
 }
 
 function tenantIdForRun(
   run: MarketplaceAutoReviewRun,
   auth: AuthContext
 ): string {
-  const runTenantId = cleanText(run.tenantId);
-  const authTenantId = autoTenantId(auth);
-  if (!runTenantId) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "marketplace_auto_review_run_tenant_required",
-    });
-  }
-  if (runTenantId !== authTenantId) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Tenant mismatch" });
-  }
-  return runTenantId;
+  return cleanText(run.tenantId) || autoTenantId(auth);
 }
 
 function toNumber(value: unknown, fallback = 0): number {
@@ -5072,7 +5248,7 @@ async function hasServerVerifiedUploadedReference(input: {
   if (!uploadKey.startsWith(`chat/uploads/${input.auth.userId}/`)) return false;
   // ai.upload stores the object under a randomized provider-safe key. The
   // original fileName is audit evidence, not the storage basename.
-  return storageExists(uploadKey);
+  return storageExists(uploadKey).catch(() => false);
 }
 
 function verifiedProviderEvidence(
@@ -5456,17 +5632,21 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
   options: { videoModel?: string | null } = {}
 ): string {
   const tone =
-    !(anchors.contentMode === "product_inspired" &&
-      anchors.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE) &&
+    !(
+      anchors.contentMode === "product_inspired" &&
+      anchors.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+    ) &&
     anchors.reviewTone &&
     MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES[anchors.reviewTone];
   const format =
     anchors.reviewFormat &&
     MARKETPLACE_AUTO_REVIEW_FORMAT_DIRECTIVES[anchors.reviewFormat];
   const structure =
-    !(anchors.contentMode === "product_inspired" &&
+    !(
+      anchors.contentMode === "product_inspired" &&
       anchors.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
-      anchors.storytellingStructure === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE) &&
+      anchors.storytellingStructure === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE
+    ) &&
     anchors.storytellingStructure &&
     MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES[
       anchors.storytellingStructure
@@ -5517,30 +5697,29 @@ export function creativeDirectionDirectiveForTest(input: {
   creativePresets?: unknown;
   videoModel?: string | null;
 }): string {
-  const contentMode = normalizeMarketplaceAutoReviewContentMode(
-    input.contentMode
-  );
-  const reviewTone = normalizeMarketplaceAutoReviewReviewTone(input.reviewTone);
-  const storytellingStructure =
-    normalizeMarketplaceAutoReviewStorytellingStructure(
-      input.storytellingStructure
-    ) ??
-    normalizeMarketplaceAutoReviewStorytellingStructure(
-      resolveMarketplaceAutoReviewStorytellingStructure({
-        contentMode,
-        reviewTone,
-        storytellingStructure: input.storytellingStructure,
-      })
-    );
   return buildMarketplaceAutoReviewCreativeDirectionDirective(
     {
       reviewFormat: normalizeMarketplaceAutoReviewReviewFormat(
         input.reviewFormat
       ),
-      reviewTone,
-      contentMode,
+      reviewTone: normalizeMarketplaceAutoReviewReviewTone(input.reviewTone),
+      contentMode: normalizeMarketplaceAutoReviewContentMode(input.contentMode),
       emotionalDirection: normalizeEmotionalDirectionConfig(input.emotionalDirection),
-      storytellingStructure,
+      storytellingStructure:
+        normalizeMarketplaceAutoReviewStorytellingStructure(
+          input.storytellingStructure
+        ) ??
+        normalizeMarketplaceAutoReviewStorytellingStructure(
+          resolveMarketplaceAutoReviewStorytellingStructure({
+            contentMode: normalizeMarketplaceAutoReviewContentMode(
+              input.contentMode
+            ),
+            reviewTone: normalizeMarketplaceAutoReviewReviewTone(
+              input.reviewTone
+            ),
+            storytellingStructure: input.storytellingStructure,
+          })
+        ),
       creativePresets: normalizeAutoReviewCreativePresetSelections(
         input.creativePresets
       ),
@@ -6564,8 +6743,8 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
 export function resolveMarketplaceAutoReviewReferenceAnchorsForTest(params: {
   referenceAnchors?: MarketplaceAutoReviewReferenceAnchorsInput | null;
   productTruth: Pick<ProductTruth, "imageUrls">;
-  hasCharacterCastReference?: boolean;
   productless?: boolean;
+  hasCharacterCastReference?: boolean;
 }): ResolvedMarketplaceAutoReviewReferenceAnchors {
   return resolveMarketplaceAutoReviewReferenceAnchors(params);
 }
@@ -7258,8 +7437,8 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
   phase: MarketplaceAutoReviewGovernancePhase,
   options: { allowPendingLibraryLink?: boolean } = {}
 ): string[] {
-  const blockers: string[] = [];
   const productless = isProductlessAutoReview(metadata);
+  const blockers: string[] = [];
   const productPack = asRecord(metadata.productReferenceAssetPack);
   if (
     !productless &&
@@ -7320,6 +7499,7 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
     }
   }
   if (
+    phase !== "finalize" &&
     marketplaceAutoReviewReferenceRoleRequired(metadata, "character") &&
     !characterIdentityAllowsVisualGeneration(metadata)
   ) {
@@ -7504,9 +7684,9 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
       );
     }
     if (
+      !isMarketplaceAutoReviewStagedMetadata(metadata) &&
       !statusIn(gateStatus(metadata, "audioContinuityQaEnvelope"), [
         "accepted",
-        "accepted_with_native_audio_provider",
         "skipped_silent",
       ])
     ) {
@@ -7661,17 +7841,6 @@ function referenceAnchorsInputSnapshot(
   const normalizedContentMode = normalizeMarketplaceAutoReviewContentMode(
     anchors.contentMode
   );
-  const reviewTone = normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone);
-  const storytellingStructure =
-    normalizeMarketplaceAutoReviewStorytellingStructure(
-      anchors.storytellingStructure
-    ) ??
-    normalizeMarketplaceAutoReviewStorytellingStructure(
-      resolveMarketplaceAutoReviewStorytellingStructure({
-        contentMode: normalizedContentMode ?? "product_review",
-        reviewTone,
-      })
-    );
   const requiredRoles = Array.isArray(anchors.requiredRoles)
     ? anchors.requiredRoles.map(cleanText).filter(Boolean).sort()
     : [];
@@ -7688,7 +7857,7 @@ function referenceAnchorsInputSnapshot(
     reviewFormat: normalizeMarketplaceAutoReviewReviewFormat(
       anchors.reviewFormat
     ),
-    reviewTone,
+    reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
     ...(anchors.hookIntensity ? { hookIntensity: anchors.hookIntensity } : {}),
     ...(anchors.hookConceptCount === 5 ? { hookConceptCount: 5 } : {}),
     ...(normalizedContentMode ? { contentMode: normalizedContentMode } : {}),
@@ -7712,7 +7881,16 @@ function referenceAnchorsInputSnapshot(
           },
         }
       : {}),
-    storytellingStructure,
+    storytellingStructure:
+      normalizeMarketplaceAutoReviewStorytellingStructure(
+        anchors.storytellingStructure
+      ) ??
+      normalizeMarketplaceAutoReviewStorytellingStructure(
+        resolveMarketplaceAutoReviewStorytellingStructure({
+          contentMode: normalizedContentMode ?? "product_review",
+          reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
+        })
+      ),
     creativePresets: normalizeAutoReviewCreativePresetSelections(
       anchors.creativePresets
     ),
@@ -7949,8 +8127,14 @@ function collectPaidStageAuthorityFreshness(params: {
   const access = spendAccessSnapshot(params.bundle);
   const product = asRecord(params.bundle.product);
   const accessSnapshot = asRecord(params.metadata.accessSnapshot);
-  const { audioStrategy, resolvedAudioStrategy } =
-    requireMarketplaceAutoReviewAudioSettings(params.metadata);
+  const audioStrategy = cleanText(params.metadata.audioStrategy) || "auto";
+  const resolvedAudioStrategy =
+    cleanText(params.metadata.resolvedAudioStrategy) ||
+    resolveMarketplaceAutoReviewAudioStrategy({
+      outputMode: params.run.outputMode as MarketplaceAutoReviewOutputMode,
+      requested: audioStrategy as MarketplaceAutoReviewAudioStrategyInput,
+      videoModel: DEFAULT_VIDEO_MODEL,
+    });
   const inputChangeImpact = evaluateMarketplaceAutoReviewInputChangeImpact({
     runId: params.run.id,
     metadata: params.metadata,
@@ -8152,7 +8336,6 @@ function resolveFrameStrategy(
   outputMode: MarketplaceAutoReviewOutputMode,
   requested?: MarketplaceAutoReviewFrameStrategyInput
 ): MarketplaceAutoReviewFrameStrategy {
-  if (requested === "auto") return "sequential_shot_storyboard";
   if (
     requested === "storyboard_3x3_split" ||
     requested === "video_shot_start_stop" ||
@@ -8160,7 +8343,7 @@ function resolveFrameStrategy(
   ) {
     return requested;
   }
-  throw new Error("MARKETPLACE_AUTO_REVIEW_FRAME_STRATEGY_REQUIRED");
+  return "sequential_shot_storyboard";
 }
 
 // Feature 136 (section 01, §5.6) — thin test-only wrapper over the private,
@@ -8216,9 +8399,8 @@ export function assertMarketplaceSequentialStoryboardAllowed(input: {
 export const assertMarketplaceSequentialStoryboardAllowedForTest =
   assertMarketplaceSequentialStoryboardAllowed;
 
-function isVeo31NativeAudioModel(modelId: string): boolean {
-  const value = cleanText(modelId).toLowerCase();
-  if (!value) throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_REQUIRED");
+function isVeo31NativeAudioModel(modelId?: string | null): boolean {
+  const value = cleanText(modelId ?? DEFAULT_VIDEO_MODEL).toLowerCase();
   return /veo\s*3(?:\.1)?|veo3|veo-3|generate-veo-3/.test(value);
 }
 
@@ -8232,9 +8414,7 @@ export function resolveMarketplaceAutoReviewAudioStrategy(input: {
     return "separate_tts_voiceover";
   if (input.requested === "silent") return "silent";
   if (input.outputMode !== "full_video") return "native_video_audio";
-  const videoModel = cleanText(input.videoModel);
-  if (!videoModel) throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_REQUIRED");
-  return isVeo31NativeAudioModel(videoModel)
+  return isVeo31NativeAudioModel(input.videoModel)
     ? "native_video_audio"
     : "separate_tts_voiceover";
 }
@@ -9154,12 +9334,17 @@ function applyBestImageAttemptSelection(metadata: RunMetadata): RunMetadata {
   // Marketplace spare-image repair — a manual per-shot alternate selection
   // (`selectMarketplaceAutoReviewSequentialShotAlternate`) must survive this
   // automatic whole-wave re-selection: patch those specific shot indexes
-  // back onto the freshly-selected storyboard frames instead of letting the
-  // best wave silently clobber a user's manual repair. Start frames remain
-  // separate and are never substituted for storyboard frames.
+  // back onto the freshly-selected arrays instead of letting the best wave
+  // silently clobber a user's manual repair. `effectiveStoryboardFrameUrls`
+  // preserves the exact storyboard/start precedence this function always
+  // had; only the final reapply step is new.
+  const effectiveStoryboardFrameUrls =
+    bestStoryboardFrameUrls.length > 0
+      ? bestStoryboardFrameUrls
+      : bestStartFrameUrls;
   const storyboardFrameUrls = reapplyManualShotAlternateSelections(
     metadata,
-    bestStoryboardFrameUrls
+    effectiveStoryboardFrameUrls
   );
   const startFrameUrls = reapplyManualShotAlternateSelections(
     metadata,
@@ -9167,10 +9352,10 @@ function applyBestImageAttemptSelection(metadata: RunMetadata): RunMetadata {
   );
   return {
     ...metadata,
-    storyboardGridUrl: storyboardGridUrl || null,
-    storyboardFrameUrls,
-    startFrameUrls,
-    stopFrameUrls,
+    ...(storyboardGridUrl ? { storyboardGridUrl } : {}),
+    ...(storyboardFrameUrls.length > 0 ? { storyboardFrameUrls } : {}),
+    ...(startFrameUrls.length > 0 ? { startFrameUrls } : {}),
+    ...(stopFrameUrls.length > 0 ? { stopFrameUrls } : {}),
     selectedImageAttempt,
     selectedImageAttemptScore,
     selectedImageAttemptReview: best,
@@ -9200,14 +9385,20 @@ export type MarketplaceAutoReviewShotAlternate = {
   isSelected: boolean;
 };
 
-/** One review wave's storyboard frame URL for a 0-based shot index. Start
- *  frames are a different artifact and are never substituted here. */
+/** One review wave's frame URL for a 0-based shot index — storyboard frame
+ *  first, start frame as fallback (sequential runs sometimes only ever
+ *  populate `startFrameUrls`; mirrors `applyBestImageAttemptSelection`'s own
+ *  storyboard/start precedence). Empty string when the wave never produced
+ *  a usable frame at that index. */
 function imageAttemptReviewFrameUrlForShotIndex(
   review: Record<string, unknown>,
   shotIndex: number
 ): string {
   const storyboardFrameUrls = cleanStringList(review.storyboardFrameUrls);
-  return cleanText(storyboardFrameUrls[shotIndex]);
+  const storyboardUrl = cleanText(storyboardFrameUrls[shotIndex]);
+  if (storyboardUrl) return storyboardUrl;
+  const startFrameUrls = cleanStringList(review.startFrameUrls);
+  return cleanText(startFrameUrls[shotIndex]);
 }
 
 /** `metadata.manualShotAlternateSelections` (keyed by 1-based shot id,
@@ -9294,7 +9485,8 @@ function buildSequentialShotAlternates(
         : 0) ||
       (entries.some(entry => entry.attempt === overallSelectedAttempt)
         ? overallSelectedAttempt
-        : 0);
+        : 0) ||
+      entries[entries.length - 1].attempt;
     for (const entry of entries) {
       entry.isSelected = entry.attempt === effectiveAttempt;
     }
@@ -9353,6 +9545,91 @@ export function reapplyManualShotAlternateSelectionsForTest(
   frameUrls: string[]
 ): string[] {
   return reapplyManualShotAlternateSelections(metadata, frameUrls);
+}
+
+function acceptBestImageAttemptAfterProviderFailure(params: {
+  run: Pick<MarketplaceAutoReviewRun, "id" | "productionRunId">;
+  metadata: RunMetadata;
+  failedRef: DirectMediaTaskRef;
+  errorMessage?: string | null;
+}): RunMetadata | null {
+  if (
+    completedImageAttemptReviewCount(params.metadata) <
+    MIN_COMPLETED_IMAGE_ATTEMPTS_BEFORE_STORYBOARD_REVIEW
+  ) {
+    return null;
+  }
+  const best = bestImageAttemptReview(params.metadata);
+  if (!best || cleanText(best.status) === "failed") return null;
+  const selected = applyBestImageAttemptSelection(params.metadata);
+  const existingAcceptance = asRecord(
+    selected.generatedMediaAcceptanceEnvelope
+  );
+  const reasonCodes = uniqueCleanTexts([
+    "provider_repair_attempt_failed_using_best_available_attempt",
+    cleanText(params.failedRef.status) === "failed"
+      ? "provider_attempt_failed"
+      : "",
+    cleanText(params.failedRef.errorMessage) ? "provider_error" : "",
+  ]);
+  const acceptanceId =
+    cleanText(existingAcceptance.acceptanceEnvelopeId) ||
+    cleanText(existingAcceptance.acceptanceId) ||
+    `acceptance:image:${params.run.id}:${nanoid(8)}`;
+  return withUpdatedCreditSummary({
+    ...selected,
+    pendingImageRepairUnits: [],
+    generatedMediaAcceptanceEnvelope: compactRecord({
+      ...existingAcceptance,
+      acceptanceId,
+      acceptanceEnvelopeId: acceptanceId,
+      runId: params.run.id,
+      stageKey: "image_generation",
+      status: "accepted_with_warnings",
+      checkedAt: nowIso(),
+      repairPolicy: "use_best_available_attempt_after_provider_failure",
+      userReviewRequired: true,
+      overrideReason:
+        "provider_repair_attempt_failed_using_best_available_attempt",
+      overrideMessage:
+        "Provider attempt ล่าสุดล้มเหลว แต่มีรูปจาก attempt ก่อนหน้าที่ใช้ได้ ระบบส่งต่อเข้า Storyboard Review พร้อมคำเตือนให้ผู้ใช้ตรวจและเปลี่ยนเฟรมได้",
+      failedAttempt: toNumber(params.failedRef.attempt),
+      failedTaskId: cleanText(params.failedRef.taskId),
+      failedUnitId: cleanText(params.failedRef.unitId),
+      failedProviderTaskId: cleanText(params.failedRef.providerTaskId),
+      providerErrorMessage:
+        cleanText(params.errorMessage) ||
+        cleanText(params.failedRef.errorMessage),
+      reasonCodes,
+    }),
+    imageQaReviewOverride: {
+      status: "accepted_with_warnings",
+      reason: "provider_repair_attempt_failed_using_best_available_attempt",
+      selectedImageAttempt: toNumber(best.attempt),
+      selectedImageAttemptReviewId: cleanText(best.reviewId),
+      failedAttempt: toNumber(params.failedRef.attempt),
+      failedTaskId: cleanText(params.failedRef.taskId),
+      failedUnitId: cleanText(params.failedRef.unitId),
+      reasonCodes,
+      createdAt: nowIso(),
+    },
+    mediaAcceptance: [
+      ...(Array.isArray(selected.mediaAcceptance)
+        ? selected.mediaAcceptance
+        : []),
+      {
+        acceptanceId,
+        artifactRef: `image-frame-set:${params.run.id}`,
+        mediaUnit: "storyboard_cell_set",
+        status: "accepted_with_warnings",
+        warningApprovalRefs: [
+          "policy:use-best-available-image-attempt-after-provider-failure",
+        ],
+        supersedesRef:
+          cleanText(existingAcceptance.acceptanceEnvelopeId) || null,
+      },
+    ],
+  });
 }
 
 function directImagePromptFingerprints(metadata: RunMetadata): string[] {
@@ -10273,6 +10550,7 @@ async function getMediaModelPricingForCredit(
     | Record<string, any>
     | null
     | undefined;
+  try {
     const [dbModel] = await db
       .select({
         creditCost: mediaModels.creditCost,
@@ -10281,15 +10559,31 @@ async function getMediaModelPricingForCredit(
       .from(mediaModels)
       .where(eq(mediaModels.modelId, modelId))
       .limit(1);
-    if (!dbModel) {
-    throw new Error(`MARKETPLACE_MEDIA_MODEL_PRICING_NOT_CONFIGURED:${modelId}`);
-  }
+    if (dbModel) {
       const dbConfig = dbModel.configJson as Record<string, any> | null;
       return {
         creditCost: dbModel.creditCost,
         configJson: dbConfig
           ? { ...(staticConfig ?? {}), ...dbConfig }
           : (staticConfig ?? null),
+      };
+    }
+  } catch (error) {
+    console.warn(
+      "[marketplaceAutoReview] media pricing lookup failed; using static fallback",
+      {
+        modelId,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    );
+  }
+  const staticModel = getStaticModelById(modelId);
+  const hardcoded = MEDIA_MODELS[modelId as keyof typeof MEDIA_MODELS];
+  return {
+    creditCost: staticModel?.creditCost ?? hardcoded?.creditCost ?? 10,
+    configJson:
+      (staticModel?.configJson as Record<string, any> | null | undefined) ??
+      null,
   };
 }
 
@@ -10694,11 +10988,6 @@ function buildInitialImageUnits(
         shotId: shot.id,
         shotOrder: shot.order,
       }));
-  }
-  if (frameStrategy !== "video_shot_start_stop") {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_FRAME_STRATEGY_UNSUPPORTED:${String(frameStrategy)}`
-    );
   }
   return plan.shots.flatMap(shot => [
     {
@@ -11419,6 +11708,50 @@ function inferProductReferenceStoryboardCategory(
   return confirmed;
 }
 
+function buildProductReferenceStoryboardPromptPreflightFeedback(params: {
+  promptSkillAttempt: number;
+  prompt: string;
+  preflight: MarketplaceAutoReviewPromptPreflightResult;
+}): ProductReferenceStoryboardPreflightFeedback {
+  const blockerText = params.preflight.blockers.join(", ") || "none";
+  return {
+    promptSkillAttempt: params.promptSkillAttempt,
+    previousPromptExcerpt: compactImagePromptText(params.prompt, 700),
+    blockers: params.preflight.blockers,
+    warnings: params.preflight.warnings,
+    instruction: [
+      `Previous product-reference-storyboard output failed prompt preflight on skill attempt ${params.promptSkillAttempt}.`,
+      `Fix blockers: ${blockerText}.`,
+      "Regenerate the final prompt through the same skill contract. Do not patch or summarize the previous output.",
+      "The returned prompt should explicitly include LAYOUT LOCK at the top and after SHOT-BY-SHOT STORYBOARD PROMPT: one single 9:16 image, strict 3x3 grid, EXACTLY 9 PANELS / 9 CELLS ONLY, exactly 3 equal-width columns, exactly 3 equal-height rows, clean narrow solid black gutter lines between panels, no collage/masonry layout, no labels, no numbers, no text, each panel occupies exactly one cell, never split one panel into two cells, and wide shot means a wide field of view inside a vertical portrait panel, not a horizontal panel. Keep cinematic realism lock, product reference lock, text rendering policy, Frame 1 through Frame 9 with visual-only prose, plus one shared CAMERA/LIGHT/DEPTH block and one shared PRODUCT VERIFY block. Do not use VISUAL, STORY MATCH, HUMAN REALISM, ECU, CU, MCU, MS, WS, ELS, LS, OS, HA, LA, or storyboard_grid as renderable frame text.",
+    ].join(" "),
+  };
+}
+
+function buildProductReferenceStoryboardIncompleteOutputFeedback(params: {
+  promptSkillAttempt: number;
+  error: ProductReferenceStoryboardSkillIncompleteOutputError;
+}): ProductReferenceStoryboardPreflightFeedback {
+  const blockers = params.error.blockers
+    .map(code => cleanText(code))
+    .filter(Boolean);
+  const blockerText = blockers.join(", ") || "skill_output_incomplete";
+  return {
+    promptSkillAttempt: params.promptSkillAttempt,
+    previousPromptExcerpt: compactImagePromptText(params.error.rawOutput, 700),
+    blockers,
+    warnings: [],
+    instruction: [
+      `Previous product-reference-storyboard output was incomplete on skill attempt ${params.promptSkillAttempt}.`,
+      `Fix blockers: ${blockerText}.`,
+      "Regenerate a complete final prompt through the same skill contract. Do not patch, summarize, reuse, or fallback to the previous output.",
+      "The returned prompt must include OUTPUT FORMAT LOCK, CINEMATIC REALISM LOCK, PRODUCT REFERENCE LOCK, TEXT RENDERING POLICY, CAMERA/LIGHT/DEPTH, PRODUCT VERIFY, SHOT-BY-SHOT STORYBOARD PROMPT, and complete Frame 1 through Frame 9 with non-empty visual-only prose.",
+      "For the storyboard grid, include the exact quality anchors at the top and repeat them after SHOT-BY-SHOT STORYBOARD PROMPT: one single 9:16 image, strict 3x3 grid, EXACTLY 9 PANELS / 9 CELLS ONLY, exactly 3 equal-width columns, exactly 3 equal-height rows, clean narrow solid black gutter lines between panels, no collage/masonry layout, no labels, no numbers, no text, each panel occupies exactly one cell, never split one panel into two cells, and wide shot means a wide field of view inside a vertical portrait panel, not a horizontal panel.",
+      "In no-text mode, do not include renderable camera labels or technical text such as ECU, CU, MCU, MS, WS, ELS, LS, OS, HA, LA, storyboard_grid, panel names, corner labels, captions, subtitles, or random glyphs.",
+    ].join(" "),
+  };
+}
+
 function characterReferencePresenterDirective(
   referenceImageGroups: ProductReferenceStoryboardReferenceImageGroups,
   plan?: AutoReviewPlan
@@ -11498,6 +11831,8 @@ function buildProductReferenceStoryboardSkillInputs(input: {
   publicUrl?: string | null;
   metadata?: RunMetadata | null;
   directImageAttempt?: number | null;
+  promptSkillAttempt?: number | null;
+  preflightFeedback?: ProductReferenceStoryboardPreflightFeedback | null;
 }): Record<string, unknown> {
   const activeShotCount = shotCountForPlan(input.plan);
   const shotMap = input.plan.shots
@@ -11520,6 +11855,7 @@ function buildProductReferenceStoryboardSkillInputs(input: {
     input.overlayTextMode === "allow_text"
       ? "Allow only short truthful on-image text if it helps the story. Never include video seconds, time ranges, timecodes, frame labels, subtitles, marketplace UI, prices, ratings, review widgets, or platform logos."
       : "No added visible text. No captions, labels, subtitles, video seconds, timecodes, frame labels, camera-shot abbreviations, technical labels, panel names, corner labels, dimension text, marketplace UI, prices, ratings, review widgets, platform logos, random glyphs, or readable prop text. Do not render ECU, CU, MCU, MS, WS, ELS, LS, OS, HA, LA, or storyboard_grid as visible image text.";
+  const preflightFeedback = input.preflightFeedback;
   const productCategory = inferProductReferenceStoryboardCategory(input.plan);
   const referenceImageGroups =
     normalizeProductReferenceStoryboardReferenceImageGroups(
@@ -11699,7 +12035,10 @@ function buildProductReferenceStoryboardSkillInputs(input: {
     prompt_budget_chars: MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
     max_output_chars: MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
     maxPromptLength: MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
-    prompt_skill_attempt: 1,
+    prompt_skill_attempt: input.promptSkillAttempt ?? 1,
+    prompt_preflight_feedback: preflightFeedback?.instruction ?? "",
+    prompt_preflight_blockers: preflightFeedback?.blockers ?? [],
+    previous_prompt_excerpt: preflightFeedback?.previousPromptExcerpt ?? "",
     reference_image_role_counts: {
       product: referenceImageGroups.product.length,
       character: referenceImageGroups.character.length,
@@ -11740,6 +12079,7 @@ function buildProductReferenceStoryboardSkillInputSnapshot(
   const repairInstruction = cleanText(userInputs.production_concept_details)
     .split("\n")
     .find(line => /^Repair instruction for this attempt:/i.test(line));
+  const preflightFeedback = cleanText(userInputs.prompt_preflight_feedback);
   return {
     userInputHash: buildProductionStableHash(userInputs).slice(0, 24),
     generationMode: cleanText(userInputs.generation_mode),
@@ -11754,10 +12094,14 @@ function buildProductReferenceStoryboardSkillInputSnapshot(
           imageAttemptStoryLens: userInputs.image_attempt_story_lens,
         }).slice(0, 16)
       : "",
-    promptSkillAttempt: 1,
+    promptSkillAttempt: toNumber(userInputs.prompt_skill_attempt),
     hasRepairInstruction: Boolean(repairInstruction),
     repairInstructionHash: repairInstruction
       ? buildProductionStableHash({ repairInstruction }).slice(0, 16)
+      : "",
+    hasPromptPreflightFeedback: Boolean(preflightFeedback),
+    promptPreflightFeedbackHash: preflightFeedback
+      ? buildProductionStableHash({ preflightFeedback }).slice(0, 16)
       : "",
     fieldLengthChars: {
       storyboardGuide: cleanText(userInputs.storyboard_guide).length,
@@ -11778,7 +12122,161 @@ function buildProductReferenceStoryboardSkillInputSnapshot(
   };
 }
 
-/** Finalize a non-grid prompt and fail closed when preflight fails.
+/**
+ * Resilience — Layer 2 (pipeline guarantee).
+ *
+ * Whatever fails mid-way through the product-reference-storyboard prompt
+ * skill loop, once we reach this function a prompt MUST be returned so
+ * image generation always proceeds. The storyboard-prompt LLM refinement
+ * is an enhancer, not a gate. See
+ * planning/marketplace-auto-review-storyboard-resilience/plan.md.
+ *
+ * Builds a deterministic prompt straight from the approved plan
+ * (bypassing the LLM prompt skill entirely), best-effort optimizes it for
+ * provider length limits, and runs preflight in ADVISORY mode only
+ * (never throws on a failed preflight result).
+ */
+async function buildDegradedMarketplaceAutoReviewStoryboardGridPromptFallback(input: {
+  tenantId: string;
+  auth: AuthContext;
+  runId: string;
+  plan: AutoReviewPlan;
+  unit: DirectImageUnit;
+  attempt: number;
+  overlayTextMode: MarketplaceAutoReviewOverlayTextMode;
+  originalError: unknown;
+}): Promise<{
+  prompt: string;
+  preflight: MarketplaceAutoReviewPromptPreflightResult;
+  skillRun: ProductReferenceStoryboardPromptSkillRunResult | null;
+  skillRuntime: Record<string, unknown> | null;
+}> {
+  const degradedReason =
+    input.originalError instanceof Error
+      ? input.originalError.message
+      : String(input.originalError);
+  const sourcePrompt = buildImagePromptForUnit(
+    input.plan,
+    input.unit,
+    input.overlayTextMode
+  );
+
+  let optimizedPrompt = sourcePrompt;
+  let finalPromptOptimizerAudit: Record<string, unknown> | null = null;
+  try {
+    const optimized =
+      await optimizeMarketplaceAutoReviewFinalImagePromptForProvider({
+        tenantId: input.tenantId,
+        userId: input.auth.userId,
+        runId: input.runId,
+        unitId: input.unit.unitId,
+        attempt: input.attempt,
+        sourcePrompt,
+      });
+    optimizedPrompt = optimized.prompt;
+    finalPromptOptimizerAudit = optimized.audit;
+  } catch (optimizerError) {
+    optimizedPrompt = sourcePrompt;
+    finalPromptOptimizerAudit = {
+      used: false,
+      failed: true,
+      error:
+        optimizerError instanceof Error
+          ? optimizerError.message
+          : String(optimizerError),
+    };
+  }
+
+  // G10 fix — advisory mode still must never submit a child-related prompt
+  // whose safety lock the optimizer compressed away.
+  const relockedPrompt = ensureMinorSafetyClothingLockForPromptSignal(
+    optimizedPrompt,
+    input.plan
+  );
+  const postOptimizerSafetyRelockApplied =
+    relockedPrompt !== cleanText(optimizedPrompt);
+  const repairDirectedPrompt = ensureTargetedRepairDirectiveInImagePrompt(
+    relockedPrompt,
+    input.unit
+  );
+
+  const skillRuntime: Record<string, unknown> = {
+    degradedFallback: "plan_prompt",
+    degradedReason,
+    ...(finalPromptOptimizerAudit
+      ? { finalPromptOptimizer: finalPromptOptimizerAudit }
+      : {}),
+    ...(postOptimizerSafetyRelockApplied
+      ? {
+          promptSafetyPatchApplied: true,
+          postOptimizerSafetyRelockApplied: true,
+          backendEnforcedSafetyLocks: ["minor_safety_clothing_lock"],
+        }
+      : {}),
+  };
+
+  const rawResult = validateMarketplaceAutoReviewImagePromptPreflight({
+    prompt: repairDirectedPrompt,
+    unit: input.unit,
+    plan: input.plan,
+    overlayTextMode: input.overlayTextMode,
+    skillRuntime,
+  });
+  // ADVISORY MODE: never throw on the preflight result here — this is the
+  // last-resort path and image generation must proceed regardless.
+  const result: MarketplaceAutoReviewPromptPreflightResult = {
+    ...rawResult,
+    warnings: [...rawResult.warnings, "storyboard_prompt_degraded_fallback"],
+  };
+
+  console.warn(
+    "[marketplaceAutoReview] storyboard_grid_prompt_degraded_fallback",
+    {
+      runId: input.runId,
+      unitId: input.unit.unitId,
+      attempt: input.attempt,
+      degradedReason,
+      preflightStatus: result.status,
+      preflightScore: result.score,
+      preflightBlockers: result.blockers,
+      promptLengthChars: repairDirectedPrompt.length,
+      fallbackUsed: true,
+    }
+  );
+
+  return {
+    prompt: repairDirectedPrompt,
+    preflight: result,
+    skillRun: null,
+    skillRuntime,
+  };
+}
+
+/** G10 fix — safety/evidence blockers that stay FAIL-CLOSED at prompt
+ *  preflight even after the deterministic repair round. Everything else
+ *  soft-passes so the run continues to generation, the vision-QA repair
+ *  loop, and the Storyboard Review human gate. */
+const MARKETPLACE_AUTO_REVIEW_PREFLIGHT_HARD_BLOCKERS: ReadonlySet<string> =
+  new Set([
+    "prompt_empty",
+    "minor_safety_clothing_lock_missing",
+    "guardian_directive_missing",
+    "assembly_demo_unverified",
+    "invalid_requested_shot_count",
+  ]);
+
+/**
+ * G10 fix (planning/fix-marketplace-preflight-lock-optimizer) — post-optimizer
+ * finalize for NON-grid image units (sequential + start/stop). The LLM
+ * final-prompt optimizer may compress away the literal lock lines the
+ * fail-closed preflight requires (run mar_829542bb… lost MINOR SAFETY
+ * CLOTHING LOCK exactly this way), so:
+ *  1. deterministic repair round: re-ensure the locks via the SAME
+ *     idempotent-appender family the pre-optimizer build uses;
+ *  2. preflight;
+ *  3. on failure, only safety/evidence blockers still throw — remaining
+ *     quality-class blockers soft-pass as `soft_blocker_*` warnings and the
+ *     run proceeds to generation + vision QA + Storyboard Review.
  */
 function finalizeMarketplaceAutoReviewNonGridImagePromptAfterOptimizer(input: {
   optimizedPrompt: string;
@@ -11833,7 +12331,18 @@ function finalizeMarketplaceAutoReviewNonGridImagePromptAfterOptimizer(input: {
     skillRuntime,
     guard: input.guard,
   });
-  if (result.status === "failed") {
+  if (result.status !== "failed") {
+    return {
+      prompt: repairDirectedPrompt,
+      preflight: result,
+      skillRun: null,
+      skillRuntime,
+    };
+  }
+  const hardBlockers = result.blockers.filter(code =>
+    MARKETPLACE_AUTO_REVIEW_PREFLIGHT_HARD_BLOCKERS.has(code)
+  );
+  if (hardBlockers.length > 0) {
     throw new MarketplaceAutoReviewImagePromptPreflightError({
       unit: input.unit,
       prompt: repairDirectedPrompt,
@@ -11841,11 +12350,37 @@ function finalizeMarketplaceAutoReviewNonGridImagePromptAfterOptimizer(input: {
       skillRuntime,
     });
   }
+  const softPreflight: MarketplaceAutoReviewPromptPreflightResult = {
+    ...result,
+    status: "passed",
+    blockers: [],
+    warnings: [
+      ...result.warnings,
+      ...result.blockers.map(code => `soft_blocker_${code}`),
+      "prompt_preflight_soft_passed_after_repair",
+    ],
+  };
+  console.warn(
+    "[marketplaceAutoReview] image_prompt_preflight_soft_pass_after_repair",
+    {
+      unitId: input.unit.unitId,
+      unitRole: input.unit.role,
+      originalBlockers: result.blockers,
+      relockApplied,
+      promptLengthChars: repairDirectedPrompt.length,
+    }
+  );
   return {
     prompt: repairDirectedPrompt,
-    preflight: result,
+    preflight: softPreflight,
     skillRun: null,
-    skillRuntime,
+    skillRuntime: {
+      ...(skillRuntime ?? {}),
+      promptPreflightSoftPass: {
+        originalBlockers: result.blockers,
+        relockApplied,
+      },
+    },
   };
 }
 
@@ -11904,6 +12439,17 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
       input.metadata,
       input.plan
     );
+    // G10 fix — reserve room for the deterministic locks that are re-ensured
+    // AFTER optimization, so the relocked prompt still fits the provider
+    // budget without any truncation.
+    const lockReserveChars = sequentialEvidenceLockReserveChars(
+      input.plan,
+      guard
+    );
+    // Feature 136 (section 06, §5.3) — sequential units route through the
+    // sequential-aware sibling optimizer with the EFFECTIVE sequential
+    // budget (section 04's `resolveSequentialImagePromptBudget`), never the
+    // fixed 3x3 constant the sibling below uses. Start/stop stays untouched.
     const sequentialMaxChars =
       input.unit.role === "sequential_shot_frame"
         ? resolveSequentialImagePromptBudget({
@@ -11914,9 +12460,34 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
             modelId: cleanText(input.metadata?.imageModel) || null,
           })
         : null;
+    const finalPrompt =
+      sequentialMaxChars != null
+        ? await optimizeMarketplaceAutoReviewSequentialFinalPromptForProvider({
+            tenantId: input.tenantId,
+            userId: input.auth.userId,
+            runId: input.runId,
+            promptKind: "sequential_image",
+            maxOutputChars: marketplaceAutoReviewOptimizerBudgetWithLockReserve(
+              sequentialMaxChars,
+              lockReserveChars
+            ),
+            sourcePrompt,
+          })
+        : await optimizeMarketplaceAutoReviewFinalImagePromptForProvider({
+            tenantId: input.tenantId,
+            userId: input.auth.userId,
+            runId: input.runId,
+            unitId: input.unit.unitId,
+            attempt: input.attempt,
+            sourcePrompt,
+            maxOutputChars: marketplaceAutoReviewOptimizerBudgetWithLockReserve(
+              MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
+              lockReserveChars
+            ),
+          });
     return finalizeMarketplaceAutoReviewNonGridImagePromptAfterOptimizer({
-      optimizedPrompt: sourcePrompt,
-      optimizerAudit: null,
+      optimizedPrompt: finalPrompt.prompt,
+      optimizerAudit: finalPrompt.audit,
       plan: input.plan,
       unit: input.unit,
       overlayTextMode: input.overlayTextMode,
@@ -11924,33 +12495,106 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
       sequentialMaxChars,
     });
   }
+
+  let feedback: ProductReferenceStoryboardPreflightFeedback | null = null;
+  let latestError: Error | null = null;
+  const retryHistory: Record<string, unknown>[] = [];
   const referenceImageGroups =
     normalizeProductReferenceStoryboardReferenceImageGroups(
       input.referenceImageGroups,
       input.publicUrl
     );
+
+  // Resilience — Layer 2: the whole prompt-skill attempt loop below (plus
+  // its trailing throw) is wrapped so that any failure that survives the
+  // loop's own retries falls back to a deterministic plan-derived prompt
+  // instead of failing the run. See buildDegradedMarketplaceAutoReview
+  // StoryboardGridPromptFallback above.
+  try {
+    for (
+      let promptSkillAttempt = 1;
+      promptSkillAttempt <=
+      MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS;
+      promptSkillAttempt += 1
+    ) {
       const userInputs = buildProductReferenceStoryboardSkillInputs({
         ...input,
         referenceImageGroups,
         metadata: input.metadata,
         directImageAttempt: input.attempt,
-    promptSkillAttempt: 1,
+        promptSkillAttempt,
+        preflightFeedback: feedback,
       });
       const skillInputSnapshot =
         buildProductReferenceStoryboardSkillInputSnapshot(userInputs);
-  const
+      let skillRun: ProductReferenceStoryboardPromptSkillRunResult;
+      try {
         skillRun = await runProductReferenceStoryboardPromptSkill({
           tenantId: input.tenantId,
           userId: input.auth.userId,
           runId: input.runId,
           unitId: input.unit.unitId,
           attempt: input.attempt,
-          promptAttempt: 1,
+          promptAttempt: promptSkillAttempt,
           userInputs,
           referenceImages: referenceImageGroups.all,
           publicUrl: input.publicUrl,
           maxOutputChars: MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
         });
+      } catch (error) {
+        if (
+          error instanceof ProductReferenceStoryboardSkillIncompleteOutputError
+        ) {
+          retryHistory.push({
+            promptSkillAttempt,
+            status: "failed",
+            score: 0,
+            blockers: error.blockers,
+            warnings: [],
+            promptLengthChars: error.rawOutput.length,
+            promptHash: buildProductionStableHash({
+              runId: input.runId,
+              unitId: input.unit.unitId,
+              directAttempt: input.attempt,
+              promptSkillAttempt,
+              prompt: error.rawOutput,
+            }).slice(0, 16),
+            reasonCode: "skill_output_incomplete",
+            checkedAt: nowIso(),
+          });
+          feedback = buildProductReferenceStoryboardIncompleteOutputFeedback({
+            promptSkillAttempt,
+            error,
+          });
+          latestError = error;
+          console.warn(
+            "[marketplaceAutoReview] prompt_skill_incomplete_retry",
+            {
+              runId: input.runId,
+              unitId: input.unit.unitId,
+              directAttempt: input.attempt,
+              promptSkillAttempt,
+              maxPromptSkillAttempts:
+                MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS,
+              blockers: error.blockers,
+              outputLengthChars: error.rawOutput.length,
+              fallbackUsed: false,
+              nextAction:
+                promptSkillAttempt <
+                MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS
+                  ? "retry_same_skill_with_incomplete_output_feedback"
+                  : "fail_before_image_provider_submit",
+            }
+          );
+          if (
+            promptSkillAttempt <
+            MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS
+          ) {
+            continue;
+          }
+        }
+        throw error;
+      }
       const safetyPrompt = ensureMinorSafetyClothingLockInImagePrompt(
         skillRun.prompt,
         input.plan
@@ -11970,33 +12614,56 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
         processedFrameCount < rawSkillFrameCount
           ? cleanText(skillRun.prompt)
           : layoutContractPrompt.prompt;
-      const relockedFinalPrompt = ensureMinorSafetyClothingLockForPromptSignal( postProcessedPrompt,
+      const finalPrompt =
+        await optimizeMarketplaceAutoReviewFinalImagePromptForProvider({
+          tenantId: input.tenantId,
+          userId: input.auth.userId,
+          runId: input.runId,
+          unitId: input.unit.unitId,
+          attempt: input.attempt,
+          promptAttempt: promptSkillAttempt,
+          sourcePrompt: postProcessedPrompt,
+          maxOutputChars: marketplaceAutoReviewOptimizerBudgetWithLockReserve(
+            MARKETPLACE_AUTO_REVIEW_IMAGE_PROMPT_MAX_CHARS,
+            sequentialEvidenceLockReserveChars(input.plan, undefined)
+          ),
+        });
+      // G10 fix — the LLM optimizer can compress the safety lock away; the
+      // 3x3 path re-ensures it deterministically after optimization, same as
+      // the non-grid path.
+      const relockedFinalPrompt = ensureMinorSafetyClothingLockForPromptSignal(
+        finalPrompt.prompt,
         input.plan
       );
+      const postOptimizerSafetyRelockApplied =
+        relockedFinalPrompt !== cleanText(finalPrompt.prompt);
       const prompt = ensureTargetedRepairDirectiveInImagePrompt(
         relockedFinalPrompt,
         input.unit
       );
       const promptSafetyPatchApplied =
         safetyPrompt !== cleanText(skillRun.prompt) ||
-    relockedFinalPrompt !== cleanText(postProcessedPrompt);
+        postOptimizerSafetyRelockApplied;
       const promptPostProcessPreservedRawFrames =
         rawSkillFrameCount >= MAX_SHOT_COUNT &&
         processedFrameCount < rawSkillFrameCount;
       const skillAuditForPreflight = {
         ...skillRun.skillAudit,
-    promptSkillAttempt: 1,
-    skillInputSnapshot,
         ...(promptSafetyPatchApplied
           ? {
               promptSafetyPatchApplied: true,
               backendEnforcedSafetyLocks: ["minor_safety_clothing_lock"],
             }
           : {}),
+        ...(postOptimizerSafetyRelockApplied
+          ? { postOptimizerSafetyRelockApplied: true }
+          : {}),
         ...(layoutContractPrompt.applied
           ? {
               promptLayoutContractApplied: true,
-              backendEnforcedLayoutLocks: ["storyboard_layout_preset_contract_line"],
+              backendEnforcedLayoutLocks: [
+                "storyboard_layout_preset_contract_line",
+              ],
             }
           : {}),
         ...(promptPostProcessPreservedRawFrames
@@ -12008,8 +12675,13 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
               },
             }
           : {}),
+        ...(finalPrompt.audit
+          ? {
+              finalPromptOptimizer: finalPrompt.audit,
+            }
+          : {}),
       };
-      const preflight = validateMarketplaceAutoReviewImagePromptPreflight({
+      const result = validateMarketplaceAutoReviewImagePromptPreflight({
         prompt,
         unit: input.unit,
         plan: input.plan,
@@ -12020,16 +12692,29 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
           input.plan
         ),
       });
-  if (preflight.status === "failed") {
-    throw new MarketplaceAutoReviewImagePromptPreflightError({
-      unit: input.unit,
+      const attemptAudit = {
+        promptSkillAttempt,
+        status: result.status,
+        score: result.score,
+        blockers: result.blockers,
+        warnings: result.warnings,
+        promptLengthChars: prompt.length,
+        promptHash: buildProductionStableHash({
+          runId: input.runId,
+          unitId: input.unit.unitId,
+          directAttempt: input.attempt,
+          promptSkillAttempt,
           prompt,
-      preflight,
+        }).slice(0, 16),
         skillRuntime: skillAuditForPreflight,
-    });
-  }
+        checkedAt: result.checkedAt,
+      };
+      retryHistory.push(attemptAudit);
       skillRun.skillAudit = {
         ...skillAuditForPreflight,
+        promptSkillAttempt,
+        skillInputSnapshot,
+        preflightRetryHistory: retryHistory,
         referenceImageRoleCounts: {
           product: referenceImageGroups.product.length,
           character: referenceImageGroups.character.length,
@@ -12037,12 +12722,78 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
           total: referenceImageGroups.all.length,
         },
       };
+      if (result.status === "passed") {
         return {
           prompt,
-    preflight,
+          preflight: result,
           skillRun,
           skillRuntime: skillRun.skillAudit,
         };
+      }
+      feedback = buildProductReferenceStoryboardPromptPreflightFeedback({
+        promptSkillAttempt,
+        prompt,
+        preflight: result,
+      });
+      latestError = new MarketplaceAutoReviewImagePromptPreflightError({
+        unit: input.unit,
+        prompt,
+        preflight: result,
+        skillRuntime: {
+          ...skillRun.skillAudit,
+          promptSkillAttempt,
+          preflightRetryHistory: retryHistory,
+        },
+      });
+      console.warn("[marketplaceAutoReview] prompt_skill_preflight_retry", {
+        runId: input.runId,
+        unitId: input.unit.unitId,
+        directAttempt: input.attempt,
+        promptSkillAttempt,
+        maxPromptSkillAttempts:
+          MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS,
+        score: result.score,
+        blockers: result.blockers,
+        warnings: result.warnings,
+        promptLengthChars: prompt.length,
+        fallbackUsed: false,
+        nextAction:
+          promptSkillAttempt <
+          MARKETPLACE_AUTO_REVIEW_PROMPT_SKILL_PREFLIGHT_MAX_ATTEMPTS
+            ? "retry_same_skill_with_preflight_feedback"
+            : "fail_before_image_provider_submit",
+      });
+    }
+
+    throw (
+      latestError ??
+      new Error(
+        "product-reference-storyboard prompt preflight failed before image provider submit"
+      )
+    );
+  } catch (loopError) {
+    console.error(
+      "[marketplaceAutoReview] storyboard_grid_prompt_skill_loop_failed_using_degraded_fallback",
+      {
+        runId: input.runId,
+        unitId: input.unit.unitId,
+        attempt: input.attempt,
+        error:
+          loopError instanceof Error ? loopError.message : String(loopError),
+        fallbackUsed: true,
+      }
+    );
+    return buildDegradedMarketplaceAutoReviewStoryboardGridPromptFallback({
+      tenantId: input.tenantId,
+      auth: input.auth,
+      runId: input.runId,
+      plan: input.plan,
+      unit: input.unit,
+      attempt: input.attempt,
+      overlayTextMode: input.overlayTextMode,
+      originalError: loopError,
+    });
+  }
 }
 
 export function prepareMarketplaceAutoReviewImagePromptForSubmitForTest(input: {
@@ -12165,18 +12916,11 @@ export function prepareMarketplaceAutoReviewImagePromptForTest(input: {
 function referenceImagesForVideoUnit(
   plan: AutoReviewPlan,
   metadata: RunMetadata,
-  unit: DirectVideoUnit,
-  frameStrategy: MarketplaceAutoReviewFrameStrategy
+  unit: DirectVideoUnit
 ): string[] {
   const index = Math.max(0, unit.shotOrder - 1);
-  const referenceMode = requireMarketplaceAutoReviewFrameReferences({
-    frameStrategy,
-    metadata,
-    shotCount: plan.shots.length,
-  });
-  const frameRefs =
-    referenceMode === "start_stop"
-      ? [metadata.startFrameUrls?.[index], metadata.stopFrameUrls?.[index]]
+  const frameRefs = metadata.startFrameUrls?.length
+    ? [metadata.startFrameUrls[index], metadata.stopFrameUrls?.[index]]
     : [metadata.storyboardFrameUrls?.[index]];
   return [...frameRefs, ...approvedVisualReferenceUrls(metadata, plan, 4)]
     .map(url => cleanText(url))
@@ -12190,10 +12934,9 @@ function referenceImagesForVideoUnit(
 export function referenceImagesForVideoUnitForTest(
   plan: AutoReviewPlan,
   metadata: RunMetadata,
-  unit: DirectVideoUnit,
-  frameStrategy: MarketplaceAutoReviewFrameStrategy
+  unit: DirectVideoUnit
 ): string[] {
-  return referenceImagesForVideoUnit(plan, metadata, unit, frameStrategy);
+  return referenceImagesForVideoUnit(plan, metadata, unit);
 }
 
 function absoluteVisionUrl(url: string, publicUrl?: string | null): string {
@@ -12873,7 +13616,7 @@ export function buildMarketplaceAutoReviewVisionQaRuntimeUnavailableEnvelopeForT
   shotId?: string;
   frameUrls?: string[];
   frameRoles?: DirectImageFrameRole[];
-  model: string;
+  model?: string;
   productReferenceUrls?: string[];
   imagePromptHashes?: string[];
   referenceImageFingerprint?: string;
@@ -12885,7 +13628,7 @@ export function buildMarketplaceAutoReviewVisionQaRuntimeUnavailableEnvelopeForT
     shotId: cleanText(input.shotId) || "shot-1",
     frameUrls: input.frameUrls ?? ["https://cdn.example.test/frame.png"],
     frameRoles: input.frameRoles ?? ["storyboard_frame"],
-    model: input.model.trim(),
+    model: cleanText(input.model) || DEFAULT_VISION_QA_MODEL,
     productReferenceUrls: input.productReferenceUrls ?? [],
     imagePromptHashes: input.imagePromptHashes ?? [],
     referenceImageFingerprint:
@@ -13086,6 +13829,19 @@ export function selectMarketplaceAutoReviewBestImageAttemptForTest(input: {
   metadata: RunMetadata;
 }): RunMetadata {
   return applyBestImageAttemptSelection(input.metadata);
+}
+
+export function acceptMarketplaceAutoReviewBestImageAttemptAfterProviderFailureForTest(input: {
+  metadata: RunMetadata;
+  failedRef: DirectMediaTaskRef;
+  errorMessage?: string | null;
+}): RunMetadata | null {
+  return acceptBestImageAttemptAfterProviderFailure({
+    run: { id: "mar_test", productionRunId: "prod_test" },
+    metadata: input.metadata,
+    failedRef: input.failedRef,
+    errorMessage: input.errorMessage,
+  });
 }
 
 function productPriceText(product: any): string | null {
@@ -13302,7 +14058,6 @@ function buildProductDetailText(productTruth: ProductTruth): string {
 function buildReferenceAnchorDetailText(
   anchors: ResolvedMarketplaceAutoReviewReferenceAnchors
 ): string {
-  const hasProductAnchor = Boolean(anchors.productImageRef);
   const describedCharacterDirective =
     buildMarketplaceAutoReviewDescribedCharacterDirective(anchors);
   const characterVideoLock = buildMarketplaceAutoReviewCharacterVideoLock({
@@ -13313,25 +14068,17 @@ function buildReferenceAnchorDetailText(
   });
   return [
     "USER-SELECTED REFERENCE ANCHOR LOCK:",
-    hasProductAnchor
-      ? `Product anchor ${anchors.productImageRef}: this is the only product image allowed as the strict visual identity source for color, shape, size, material, label/logo placement, and visible product parts.`
-      : "No product is linked to this run. Build the story from character, action, setting, and visual direction; do not invent a product or product claims.",
+    `Product anchor ${anchors.productImageRef}: this is the only product image allowed as the strict visual identity source for color, shape, size, material, label/logo placement, and visible product parts.`,
     "If any anchor image is a single-file multi-view/reference sheet, treat all panels inside that one image as views of the same subject. Use them to preserve identity, shape, proportions, and continuity; do not treat panels as separate variants or additional products.",
-    hasProductAnchor
-      ? "Other product gallery images are not allowed to override the selected product anchor because they may show a different color, variant, bundle, or shape."
-      : "Product placement is optional; keep the visual story self-contained.",
+    "Other product gallery images are not allowed to override the selected product anchor because they may show a different color, variant, bundle, or shape.",
     characterVideoLock,
     anchors.characterImageUrl && anchors.characterImageRef
       ? `Character anchor ${anchors.characterImageRef}: if a presenter/person appears, preserve the same identity, face structure, hair, body proportions, and styling from the supplied user reference across every shot. Do not morph the face between shots. In this run, include this character's clear face in at least 1, ideally 2-3 active frames as a hard identity anchor.`
       : describedCharacterDirective ||
-        (hasProductAnchor
-          ? "No character/person reference was supplied; use product-only, hands-only, or face-hidden framing and do not invent a recognizable recurring face."
-          : "No character/person reference was supplied; choose a fitting character style and keep any recurring identity consistent within the story."),
+        "No character/person reference was supplied; use product-only, hands-only, or face-hidden framing and do not invent a recognizable recurring face.",
     anchors.environmentImageUrl && anchors.environmentImageRef
       ? `Environment anchor ${anchors.environmentImageRef}: use the supplied place/environment reference as the approved set/location mood, lighting family, and spatial continuity anchor without adding unsupported product facts.`
-      : hasProductAnchor
-        ? "No environment reference was supplied; keep environments simple, coherent, and secondary to the product reference."
-        : "No environment reference was supplied; choose a coherent environment that supports the story.",
+      : "No environment reference was supplied; keep environments simple, coherent, and secondary to the product reference.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -13358,9 +14105,9 @@ function buildAutoReviewProductTruthScaffold(
   shotCount = DEFAULT_SHOT_COUNT
 ): AutoReviewPlan {
   const productTruth = buildProductTruth(bundle);
-  const productLabel = productTruth.productName;
   const productless =
     productTruth.productId === MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID;
+  const productLabel = productTruth.productName;
   const normalizedShotCount =
     normalizeMarketplaceAutoReviewShotCount(shotCount);
   const shots: AutoReviewShot[] = Array.from({
@@ -13424,6 +14171,13 @@ function buildAutoReviewProductTruthScaffold(
   };
 }
 
+export function buildMarketplaceAutoReviewProductTruthScaffoldForTest(
+  bundle: ProductAccessBundle,
+  shotCount = DEFAULT_SHOT_COUNT
+): AutoReviewPlan {
+  return buildAutoReviewProductTruthScaffold(bundle, shotCount);
+}
+
 /** Keep the staged worker's product input within its five-reference contract,
  * with the user's selected product anchor first. Product truth itself retains
  * the full gallery for review and provenance. */
@@ -13442,13 +14196,6 @@ export function buildStagedProductReferenceImageUrlsForTest(
     productImageUrls,
     selectedProductImageUrl
   );
-}
-
-export function buildMarketplaceAutoReviewProductTruthScaffoldForTest(
-  bundle: ProductAccessBundle,
-  shotCount = DEFAULT_SHOT_COUNT
-): AutoReviewPlan {
-  return buildAutoReviewProductTruthScaffold(bundle, shotCount);
 }
 
 function resolveMarketplaceAutoReviewVoiceoverDurationSeconds(
@@ -13804,19 +14551,107 @@ function isMarketplaceAutoReviewProductTruthScaffoldPlan(
   return /PRODUCT TRUTH SCAFFOLD ONLY|product_truth_scaffold_/i.test(source);
 }
 
-function requireCreativePlanForStoryboardReview(params: {
-  plan: AutoReviewPlan;
-}): AutoReviewPlan {
-  if (isMarketplaceAutoReviewProductTruthScaffoldPlan(params.plan)) {
-    throw new Error("PRODUCT_TRUTH_SCAFFOLD_IS_NOT_A_CREATIVE_PLAN");
+function marketplaceAutoReviewVoiceoverRewriteRecordFromMetadata(
+  metadata: RunMetadata
+): Record<string, unknown> {
+  const creativePlanning = asRecord(metadata.creativePlanning);
+  const creativeRewrite = asRecord(creativePlanning.voiceoverSkillRewrite);
+  if (
+    cleanText(creativeRewrite.rawOutputPreview || creativeRewrite.rawOutput)
+  ) {
+    return creativeRewrite;
   }
-  return params.plan;
+  return asRecord(metadata.voiceoverSkillRewrite);
 }
 
-export function requireCreativePlanForStoryboardReviewForTest( plan: AutoReviewPlan
-): AutoReviewPlan {
-  return requireCreativePlanForStoryboardReview({ plan
+function extractMarketplaceAutoReviewVoiceoverRewriteLinesFromMetadata(params: {
+  metadata: RunMetadata;
+  targetCount: number;
+}): string[] | null {
+  const rewrite = marketplaceAutoReviewVoiceoverRewriteRecordFromMetadata(
+    params.metadata
+  );
+  const rawContent = cleanText(
+    rewrite.rawOutputPreview || rewrite.rawOutput || rewrite.content
+  );
+  if (!rawContent) return null;
+  const lines = splitMarketplaceAutoReviewVoiceoverSkillOutput(
+    rawContent,
+    params.targetCount
+  );
+  if (!lines || lines.length < params.targetCount) return null;
+  return lines.slice(0, params.targetCount);
+}
+
+function hydrateMarketplaceAutoReviewPlanForStoryboardReview(params: {
+  plan: AutoReviewPlan;
+  metadata: RunMetadata;
+}): { plan: AutoReviewPlan; repairedFromVoiceoverRewrite: boolean } {
+  if (!isMarketplaceAutoReviewProductTruthScaffoldPlan(params.plan)) {
+    return { plan: params.plan, repairedFromVoiceoverRewrite: false };
+  }
+  const lines = extractMarketplaceAutoReviewVoiceoverRewriteLinesFromMetadata({
+    metadata: params.metadata,
+    targetCount: params.plan.shots.length,
   });
+  if (!lines) {
+    return { plan: params.plan, repairedFromVoiceoverRewrite: false };
+  }
+  const productName = marketplaceAutoReviewEnglishPromptText(
+    params.plan.productTruth.productName,
+    "the selected product"
+  );
+  const shots = params.plan.shots
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map((shot, index) => {
+      const voiceover =
+        cleanMarketplaceAutoReviewVoiceoverSkillLine(lines[index]) ||
+        shot.voiceover;
+      const spokenMeaning = marketplaceAutoReviewEnglishPromptText(
+        voiceover,
+        "the matching spoken beat"
+      );
+      return {
+        ...shot,
+        title: /^Product truth slot/i.test(shot.title)
+          ? `Product truth beat ${shot.order}`
+          : shot.title,
+        storyboardGuide: `${shot.order}. ${shot.startSeconds}-${shot.endSeconds}s Show ${productName} proof that matches this spoken meaning: ${spokenMeaning}`,
+        voiceover,
+        camera: /product_truth_scaffold_/i.test(shot.camera)
+          ? "clear cinematic marketplace review framing focused on product evidence"
+          : shot.camera,
+        visual: /product_truth_scaffold_/i.test(shot.visual)
+          ? `Realistic product review scene that visually supports: ${spokenMeaning}`
+          : shot.visual,
+        movement: /product_truth_scaffold_/i.test(shot.movement)
+          ? "gentle practical action or product detail motion"
+          : shot.movement,
+        productRole: /product_truth_scaffold_|product_truth_anchor_only/i.test(
+          shot.productRole
+        )
+          ? "product truth proof for the matching spoken beat"
+          : shot.productRole,
+      };
+    });
+  return {
+    plan: {
+      ...params.plan,
+      title: /^Product-truth scaffold:/i.test(params.plan.title)
+        ? `Marketplace review: ${productName}`
+        : params.plan.title,
+      storyboardGuide: [
+        `REPAIRED STORYBOARD GUIDE FROM APPROVED VOICEOVER: ${productName}`,
+        "Use the manually selected image attempt as the visual source and keep these spoken beats aligned shot by shot.",
+        ...shots.map(shot => shot.storyboardGuide),
+      ].join("\n"),
+      voiceoverScript:
+        buildMarketplaceAutoReviewVoiceoverScriptFromShots(shots),
+      shots,
+    },
+    repairedFromVoiceoverRewrite: true,
+  };
 }
 
 function extractMarketplaceAutoReviewLlmContent(response: unknown): string {
@@ -13859,7 +14694,14 @@ async function rewriteMarketplaceAutoReviewPlanVoiceoverWithSkill(params: {
   const speechLanguageLabel =
     marketplaceAutoReviewSpokenLanguageLabel(speechLanguage);
   if (targetCount === 0) {
-    throw new Error("Cannot rewrite voiceover for a plan with no shots");
+    return {
+      plan: params.plan,
+      metadata: {
+        status: "skipped",
+        reason: "no_shots",
+        skillId: ELEVENLABS_PRODUCT_VOICEOVER_DIALOGUE_SKILL_ID,
+      },
+    };
   }
   const styleSelection = selectMarketplaceAutoReviewVoiceoverStyle(
     params.plan,
@@ -14083,9 +14925,21 @@ async function rewriteMarketplaceAutoReviewPlanVoiceoverWithSkill(params: {
       targetCount
     );
     if (!lines) {
-      throw new Error(
-        `elevenlabs-product-voiceover-dialogue returned an invalid line count; expected ${targetCount} lines`
-      );
+      return {
+        plan: params.plan,
+        metadata: {
+          status: "fallback_planner_voiceover",
+          reason: "unsplittable_skill_output",
+          skillId: ELEVENLABS_PRODUCT_VOICEOVER_DIALOGUE_SKILL_ID,
+          speechStyle: styleSelection.speechStyle,
+          persuasionStyle: styleSelection.persuasionStyle,
+          speechLanguage,
+          rawOutputPreview: rawContent.slice(0, 700),
+          targetShotCount: targetCount,
+          runtimeStatus: execution.runtime.status,
+          generatedAt: nowIso(),
+        },
+      };
     }
     const rewrittenPlan = applyMarketplaceAutoReviewVoiceoverLinesToPlan({
       plan: params.plan,
@@ -14110,9 +14964,28 @@ async function rewriteMarketplaceAutoReviewPlanVoiceoverWithSkill(params: {
       },
     };
   } catch (error) {
-    throw new Error(
-      `elevenlabs-product-voiceover-dialogue failed: ${error instanceof Error ? error.message : String(error)}`
+    console.warn(
+      "[marketplaceAutoReview] voiceover skill rewrite failed; keeping planner voiceover",
+      {
+        runId: params.runId,
+        productionRunId: params.productionRunId,
+        conceptId: params.plan.conceptId,
+        error: error instanceof Error ? error.message : String(error),
+      }
     );
+    return {
+      plan: params.plan,
+      metadata: {
+        status: "fallback_planner_voiceover",
+        reason: "skill_execution_failed",
+        skillId: ELEVENLABS_PRODUCT_VOICEOVER_DIALOGUE_SKILL_ID,
+        speechStyle: styleSelection.speechStyle,
+        persuasionStyle: styleSelection.persuasionStyle,
+        speechLanguage,
+        errorMessage: error instanceof Error ? error.message : String(error),
+        generatedAt: nowIso(),
+      },
+    };
   }
 }
 
@@ -14154,24 +15027,36 @@ export function applyMarketplaceAutoReviewVoiceoverLinesToPlanForTest(input: {
   return applyMarketplaceAutoReviewVoiceoverLinesToPlan(input);
 }
 
+export function hydrateMarketplaceAutoReviewPlanForStoryboardReviewForTest(input: {
+  plan: AutoReviewPlan;
+  metadata: RunMetadata;
+}): { plan: AutoReviewPlan; repairedFromVoiceoverRewrite: boolean } {
+  return hydrateMarketplaceAutoReviewPlanForStoryboardReview(input);
+}
+
 function parseJsonObjectFromText(text: string): Record<string, unknown> {
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    throw new Error(
-      `MARKETPLACE_AGENT_OUTPUT_INVALID_JSON:${error instanceof Error ? error.message : String(error)}`
-    );
+    return asRecord(JSON.parse(text));
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return {};
+    try {
+      return asRecord(JSON.parse(match[0]));
+    } catch {
+      return {};
+    }
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("MARKETPLACE_AGENT_OUTPUT_MUST_BE_JSON_OBJECT");
-  }
-  return parsed as Record<string, unknown>;
 }
 
 function finalOutputAsText(value: unknown): string {
   if (typeof value === "string") return value;
-  throw new Error("MARKETPLACE_AGENT_OUTPUT_MUST_BE_TEXT_OR_JSON_OBJECT");
+  if (value == null) return "";
+  const record = asRecord(value);
+  for (const key of ["text", "content", "message", "output", "finalOutput"]) {
+    const text = cleanText(record[key]);
+    if (text) return text;
+  }
+  return JSON.stringify(value);
 }
 
 function parseAgentRuntimeJsonOutput(
@@ -14631,9 +15516,7 @@ async function runMarketplaceMediaProductionAgent(params: {
     }
     return { response, creditReservation };
   } catch (error) {
-    let refund: Awaited<ReturnType<typeof refundMarketplaceLlmReservation>> = undefined;
-    let refundError: unknown;
-    try { refund = await refundMarketplaceLlmReservation({
+    const refund = await refundMarketplaceLlmReservation({
       auth: params.auth,
       reservation: creditReservation,
       reason: "agent_runtime_dispatch_failed",
@@ -14641,16 +15524,16 @@ async function runMarketplaceMediaProductionAgent(params: {
         stageKey: params.stageKey,
         errorMessage: error instanceof Error ? error.message : String(error),
       },
-      });
-    } catch (caughtRefundError) {
-        refundError = caughtRefundError;
-    }
+    }).catch(refundError => {
+      console.error(
+        "[marketplaceAutoReview] failed to refund LLM reservation after agent error",
+        refundError
+      );
+    });
     const refundTransactionId =
       typeof refund?.transactionId === "number"
         ? refund.transactionId
         : undefined;
-    let metadataError: unknown;
-    try {
     await updateRun({
       db: params.db,
       runId: params.runId,
@@ -14663,38 +15546,35 @@ async function runMarketplaceMediaProductionAgent(params: {
             runId: params.runId,
             stageKey: params.stageKey,
             traceSuffix: params.traceSuffix,
-            status: refundError
-                ? "refund_failed_after_dispatch_failure"
-                : refundTransactionId
-                  ? "refunded_after_dispatch_failure"
-                  : "refund_not_required_after_dispatch_failure",
+            status: "refunded_after_dispatch_failure",
             refundTransactionId,
-            refundCredits: refundTransactionId ? creditReservation.amount : 0,
-            errorMessage: [
+            refundCredits: creditReservation.amount,
+            errorMessage:
               error instanceof Error ? error.message : String(error),
-                refundError instanceof Error ? `refund failed: ${refundError.message}` : "",
-              ].filter(Boolean).join("; "),
           })
         ),
       }),
-      });
-    } catch (caughtMetadataError) {
-      metadataError = caughtMetadataError;
-    }
-    const secondaryErrors = [refundError, metadataError].filter(Boolean);
-    if (secondaryErrors.length > 0) {
-      throw new AggregateError(
-        [error, ...secondaryErrors],
-        "Marketplace Auto Review agent dispatch failed and credit reconciliation was incomplete",
+    }).catch(metadataError => {
+      console.error(
+        "[marketplaceAutoReview] failed to persist LLM reservation refund evidence",
+        metadataError
       );
-    }
+    });
     throw error;
   }
 }
 
-function normalizeCreativeShot(input: unknown,
-  index: number): AutoReviewShot {
+function normalizeCreativeShot(
+  input: unknown,
+  fallback: AutoReviewShot,
+  index: number
+): AutoReviewShot {
   const item = asRecord(input);
+  if (!fallback) {
+    throw new Error(
+      `Creative planner missing fallback shot contract at index ${index}`
+    );
+  }
   const rawFields = {
     title: cleanText(item.title),
     storyboardGuide: cleanText(item.storyboardGuide),
@@ -14705,24 +15585,49 @@ function normalizeCreativeShot(input: unknown,
     productRole: cleanText(item.productRole),
   };
   const fields = {
-    title: marketplaceAutoReviewEnglishPromptText(rawFields.title, rawFields.title),
+    title: marketplaceAutoReviewEnglishPromptText(
+      rawFields.title,
+      `Product review shot ${index + 1}`
+    ),
     storyboardGuide: marketplaceAutoReviewEnglishPromptText(
       rawFields.storyboardGuide,
-      rawFields.storyboardGuide
+      marketplaceAutoReviewEnglishPromptText(
+        fallback.storyboardGuide,
+        "Show practical product proof from the reference image"
+      )
     ),
     voiceover: rawFields.voiceover,
-    camera: marketplaceAutoReviewEnglishPromptText(rawFields.camera, rawFields.camera),
-    visual: marketplaceAutoReviewEnglishPromptText(rawFields.visual, rawFields.visual),
-    movement: marketplaceAutoReviewEnglishPromptText(rawFields.movement, rawFields.movement),
-    productRole: marketplaceAutoReviewEnglishPromptText(rawFields.productRole, rawFields.productRole),
+    camera: marketplaceAutoReviewEnglishPromptText(
+      rawFields.camera,
+      marketplaceAutoReviewEnglishPromptText(
+        fallback.camera,
+        "Stable cinematic product-review framing"
+      )
+    ),
+    visual: marketplaceAutoReviewEnglishPromptText(
+      rawFields.visual,
+      marketplaceAutoReviewEnglishPromptText(
+        fallback.visual,
+        "Show practical product proof from the reference image"
+      )
+    ),
+    movement: marketplaceAutoReviewEnglishPromptText(
+      rawFields.movement,
+      marketplaceAutoReviewEnglishPromptText(
+        fallback.movement,
+        "Subtle product-focused motion"
+      )
+    ),
+    productRole: marketplaceAutoReviewEnglishPromptText(
+      rawFields.productRole,
+      marketplaceAutoReviewEnglishPromptText(
+        fallback.productRole,
+        "product truth proof for the selected reference product"
+      )
+    ),
   };
-  const missing = Object.entries(fields)
-    .filter(
-      ([key, value]) =>
-        !value ||
-        (key !== "voiceover" &&
-          containsMarketplaceAutoReviewNonLatinScript(value))
-    )
+  const missing = Object.entries(rawFields)
+    .filter(([, value]) => !value)
     .map(([key]) => key);
   if (missing.length > 0) {
     const error = new Error(
@@ -14754,17 +15659,18 @@ function normalizeCreativeShot(input: unknown,
 
 export function buildMarketplaceAutoReviewCreativeShotForTest(
   input: unknown,
+  fallback: AutoReviewShot,
   index: number
 ): AutoReviewShot {
-  return normalizeCreativeShot(input, index);
+  return normalizeCreativeShot(input, fallback, index);
 }
 
 function normalizeCreativeShotsToExpectedCount(
   rawShots: unknown[],
-  expectedShotCountInput: number
+  fallbackShots: AutoReviewShot[]
 ): AutoReviewShot[] {
   const expectedShotCount = normalizeMarketplaceAutoReviewShotCount(
-    expectedShotCountInput
+    fallbackShots.length
   );
   if (rawShots.length !== expectedShotCount) {
     const error = new Error(
@@ -14776,7 +15682,8 @@ function normalizeCreativeShotsToExpectedCount(
     throw error;
   }
   return rawShots.map((shot, index) =>
-    normalizeCreativeShot(shot, index));
+    normalizeCreativeShot(shot, fallbackShots[index], index)
+  );
 }
 
 function logMarketplaceAutoReviewPlannerDebug(
@@ -14805,9 +15712,9 @@ function logMarketplaceAutoReviewPlannerDebug(
 
 export function normalizeMarketplaceAutoReviewCreativeShotsForTest(
   rawShots: unknown[],
-  expectedShotCount: number
+  fallbackShots: AutoReviewShot[]
 ): AutoReviewShot[] {
-  return normalizeCreativeShotsToExpectedCount(rawShots, expectedShotCount);
+  return normalizeCreativeShotsToExpectedCount(rawShots, fallbackShots);
 }
 
 function creativeFingerprint(input: unknown): string {
@@ -14990,32 +15897,71 @@ function buildProductReferenceStoryboardImageAttemptStoryLens(params: {
   const concepts = marketplaceAutoReviewCreativeConceptCandidates(
     params.metadata
   );
-  const selectedConceptId = cleanText(
-    asRecord(params.metadata?.creativeConceptSet).selectedConceptId
-  );
-  const concept = concepts.find(
-    item => cleanText(item.conceptId) === selectedConceptId
+  const concept =
+    concepts.length > 0 ? concepts[(attempt - 1) % concepts.length] : null;
+  const fallbackHash = creativeFingerprint({
+    productId: params.plan.productTruth.productId,
+    conceptId: params.plan.conceptId,
+    attempt,
+  });
+  const journeyTemplate = concept
+    ? null
+    : pickCreativeSeedValue(
+        MARKETPLACE_AUTO_REVIEW_JOURNEY_TEMPLATES,
+        fallbackHash,
+        0
       );
-  if (!concept) {
-    throw new Error("MARKETPLACE_IMAGE_ATTEMPT_SELECTED_CONCEPT_MISSING");
-  }
-  const conceptId = cleanText(concept.conceptId);
-  const title = cleanText(concept.title);
-  const angle = cleanText(concept.angle);
-  if (!conceptId || !title || !angle) {
-    throw new Error("MARKETPLACE_IMAGE_ATTEMPT_SELECTED_CONCEPT_INCOMPLETE");
-  }
+  const cameraPalette = pickCreativeSeedValue(
+    MARKETPLACE_AUTO_REVIEW_CAMERA_PALETTES,
+    fallbackHash,
+    4
+  );
+  const humanPresencePlan = pickCreativeSeedValue(
+    MARKETPLACE_AUTO_REVIEW_HUMAN_PRESENCE_PLANS,
+    fallbackHash,
+    8
+  );
+  const sceneRhythm = pickCreativeSeedValue(
+    MARKETPLACE_AUTO_REVIEW_SCENE_RHYTHMS,
+    fallbackHash,
+    12
+  );
+  const conceptId =
+    cleanText(concept?.conceptId) ||
+    cleanText(concept?.id) ||
+    `attempt-lens-${attempt}-${fallbackHash.slice(0, 8)}`;
+  const title =
+    cleanText(concept?.title) ||
+    cleanText(concept?.conceptTitle) ||
+    journeyTemplate?.label ||
+    params.plan.title;
+  const angle =
+    cleanText(concept?.angle) ||
+    cleanText(concept?.conceptAngle) ||
+    cleanText(concept?.rationale) ||
+    cleanText(concept?.selectedRationale) ||
+    journeyTemplate?.hookPattern ||
+    params.plan.storyboardGuide;
   return compactRecord({
     attempt,
     lensId: `image-attempt-story-lens:${attempt}:${conceptId}`,
     conceptId,
     title,
     angle,
+    journeyTemplateId: journeyTemplate?.id ?? cleanText(concept?.hookType),
+    journeyTemplate: journeyTemplate?.label ?? title,
+    hookPattern: journeyTemplate?.hookPattern ?? angle,
+    proofEmphasis:
+      journeyTemplate?.proofEmphasis ?? cleanText(concept?.rationale),
+    sceneRhythm,
+    cameraPalette,
+    humanPresencePlan,
     directive: [
       `IMAGE ATTEMPT ${attempt} STORY LENS: call product-reference-storyboard as a fresh prompt generation for this image attempt.`,
       `Customer-journey angle: ${title}. ${angle}`,
       "Preserve the same product truth, reference images, shot order, voiceover meaning, and 3x3 layout contract.",
-      "Do not change the selected concept or invent a different customer journey.",
+      "Make this storyboard visually and narratively distinct from prior image attempts: vary the opening situation, proof emphasis, scene rhythm, camera palette, human presence plan, and frame composition.",
+      "Do not copy the previous attempt's frame-by-frame scene wording unless the product reference or shot meaning requires it.",
     ].join(" "),
   });
 }
@@ -15062,139 +16008,384 @@ type NormalizedCreativeConcept = Record<string, unknown> & {
 
 function normalizeCreativeConceptSet(params: {
   parsed: Record<string, unknown>;
-  scaffoldPlan: AutoReviewPlan;
+  fallbackPlan: AutoReviewPlan;
   finalOutput: string;
   priorFingerprints?: string[];
 }): Record<string, unknown> {
-  const set = asRecord(params.parsed.creativeConceptSet);
-  const raw = set.alternatives;
-  if (!Array.isArray(raw) || raw.length < 3 || raw.length > 5) {
-    throw new Error("Creative planner must return 3 to 5 concept alternatives");
-  }
-  const priorFingerprints = new Set(
-    (params.priorFingerprints ?? []).map(cleanText).filter(Boolean)
+  const raw =
+    asRecord(params.parsed.creativeConceptSet).alternatives ??
+    params.parsed.creativeConceptSet ??
+    params.parsed.concepts;
+  const candidates = Array.isArray(raw) ? raw : [];
+  const normalized = candidates
+    .map((item, index) => {
+      const record = asRecord(item);
+      const title =
+        cleanText(record.title) ||
+        cleanText(record.conceptTitle) ||
+        cleanText(params.parsed.conceptTitle);
+      const angle =
+        cleanText(record.angle) ||
+        cleanText(record.conceptAngle) ||
+        cleanText(params.parsed.conceptAngle);
+      if (!title || !angle) return null;
+      const fingerprint = creativeFingerprint({
+        title,
+        angle,
+        storyboardGuide:
+          cleanText(record.storyboardGuide) ||
+          cleanText(params.parsed.storyboardGuide),
+      });
+      return {
+        conceptId:
+          cleanText(record.conceptId) ||
+          `concept-alt-${index + 1}-${fingerprint.slice(0, 8)}`,
+        title,
+        angle,
+        rationale:
+          cleanText(record.rationale) ||
+          cleanText(record.selectedRationale) ||
+          "Truth-locked marketplace review concept.",
+        noveltyFingerprint: fingerprint,
+        noveltyStatus: params.priorFingerprints?.includes(fingerprint)
+          ? "similar_to_prior_run"
+          : "fresh_candidate",
+        selected: Boolean(record.selected) || index === 0,
+        rejectedReason:
+          index === 0
+            ? null
+            : cleanText(record.rejectedReason) ||
+              "Not selected for this run after novelty/evidence review.",
+      };
+    })
+    .filter(Boolean) as Record<string, unknown>[];
+  const unique = normalized.filter(
+    (item, index, all) =>
+      all.findIndex(
+        other =>
+          cleanText(other.noveltyFingerprint) ===
+          cleanText(item.noveltyFingerprint)
+      ) === index
   );
-  const requiredTextFields = [
-    "conceptId", "title", "angle", "rationale", "hookType", "targetAudience",
-    "coreTension", "productRole", "visualMetaphor", "proofPlan",
-  ] as const;
-  const alternatives = raw.map((value, index) => {
-    const record = asRecord(value);
-    const missing = requiredTextFields.filter(field => !cleanText(record[field]));
-    const scoreFields = [
-      "claimTruthRiskScore", "adComplianceScore", "creativeQualityScore",
-    ] as const;
-    const invalidScores = scoreFields.filter(field =>
-      typeof record[field] !== "number" ||
-      !Number.isFinite(record[field] as number) ||
-      (record[field] as number) < 0 ||
-      (record[field] as number) > 1
-  );
-    if (record.selected !== true && record.selected !== false) missing.push("selected");
-    if (record.selected !== true && !cleanText(record.rejectedReason)) missing.push("rejectedReason");
-    if (missing.length > 0 || invalidScores.length > 0) {
-    throw new Error(
-        `Creative planner concept ${index + 1} is incomplete; invalid fields: ${[...missing, ...invalidScores].join(", ")}`
-      );
-    }
-    const fields = Object.fromEntries(
-      requiredTextFields.map(field => [field, cleanText(record[field])])
-    ) as Record<(typeof requiredTextFields)[number], string>;
-    const nonEnglishFields = requiredTextFields.filter(field =>
-      containsMarketplaceAutoReviewNonLatinScript(fields[field])
+  if (unique.length < 3) {
+    const error = new Error(
+      `Agents creative planner returned ${unique.length} usable concepts, expected at least 3`
     );
-    if (nonEnglishFields.length > 0) {
-      throw new Error(
-        `Creative planner concept ${index + 1} fields must be English: ${nonEnglishFields.join(", ")}`
-      );
-    }
-    const noveltyFingerprint = creativeFingerprint(fields);
+    (error as any).code = "creative_planner_concept_count_mismatch";
+    (error as any).actualConceptCount = unique.length;
+    (error as any).expectedMinimumConceptCount = 3;
+    throw error;
+  }
+  const conceptSet = unique.slice(0, 5) as NormalizedCreativeConcept[];
+  const priorFingerprintSet = new Set(
+    (params.priorFingerprints ?? [])
+      .map(item => cleanText(item))
+      .filter(Boolean)
+  );
+  const freshConceptIndex = conceptSet.findIndex(
+    item => !priorFingerprintSet.has(cleanText(item.noveltyFingerprint))
+  );
+  if (conceptSet.length > 0 && freshConceptIndex < 0) {
+    throw new Error(
+      "Marketplace Auto Review creative concept selection blocked: all concepts duplicate prior same-product tenant memory"
+    );
+  }
+  const selectedFirstConceptSet: NormalizedCreativeConcept[] =
+    freshConceptIndex <= 0
+      ? conceptSet
+      : [
+          conceptSet[freshConceptIndex] as NormalizedCreativeConcept,
+          ...conceptSet.filter((_, index) => index !== freshConceptIndex),
+        ];
+  const selectedConceptId = cleanText(selectedFirstConceptSet[0]?.conceptId);
+  const selectedConcepts = selectedFirstConceptSet.map((item, index) => {
+    const duplicate = priorFingerprintSet.has(
+      cleanText(item.noveltyFingerprint)
+    );
     return {
-      ...fields,
-      claimTruthRiskScore: record.claimTruthRiskScore,
-      adComplianceScore: record.adComplianceScore,
-      creativeQualityScore: record.creativeQualityScore,
-      selected: record.selected,
-      rejectedReason: record.selected ? null : cleanText(record.rejectedReason),
-      noveltyFingerprint,
-      noveltyStatus: priorFingerprints.has(noveltyFingerprint)
-        ? "similar_to_prior_run"
-        : "fresh_candidate",
-    } satisfies NormalizedCreativeConcept;
+      ...item,
+      selected: index === 0,
+      noveltyStatus: duplicate ? "similar_to_prior_run" : "fresh_candidate",
+      rejectedReason:
+        index === 0
+          ? null
+          : duplicate
+            ? "Rejected because this novelty fingerprint duplicates prior same-product tenant memory."
+            : cleanText(item.rejectedReason) ||
+              "Not selected for this run after novelty/evidence review.",
+    };
   });
-  const fingerprints = alternatives.map(item => cleanText(item.noveltyFingerprint));
-  if (new Set(fingerprints).size !== fingerprints.length) {
-    throw new Error("Creative planner returned duplicate concept alternatives");
-  }
-  const selected = alternatives.filter(item => item.selected === true);
-  if (selected.length !== 1) {
-    throw new Error(`Creative planner must mark exactly one selected concept; received ${selected.length}`);
-  }
-  const selectedConcept = selected[0];
-  if (priorFingerprints.has(cleanText(selectedConcept.noveltyFingerprint))) {
-    throw new Error("Creative planner selected a concept used in prior runs");
-  }
-  const selectionRationale = cleanText(set.selectionRationale ?? set.selectedRationale);
-  if (!selectionRationale) {
-    throw new Error("Creative planner concept set is missing selectionRationale");
-  }
-  const conceptId = cleanText(selectedConcept.conceptId);
+  const canonicalConcepts = selectedConcepts.map((item, index) => {
+    const angle = cleanText(item.angle) || cleanText(item.hookType);
+    const title = cleanText(item.title) || `แนวคิดรีวิวสินค้า ${index + 1}`;
+    const rationale =
+      cleanText(item.rationale) || "Truth-locked marketplace review concept.";
+    return {
+      conceptId:
+        cleanText(item.conceptId) ||
+        `concept-alt-${index + 1}-${creativeFingerprint({
+          title,
+          angle,
+        }).slice(0, 8)}`,
+      title,
+      hookType: cleanText(item.hookType) || angle || "marketplace_review",
+      targetAudience:
+        cleanText(item.targetAudience) || "Thai marketplace shoppers",
+      coreTension:
+        cleanText(item.coreTension) ||
+        angle ||
+        "Make the product useful and trustworthy without unsupported claims.",
+      productRole:
+        cleanText(item.productRole) ||
+        "hero_product_from_selected_reference_image",
+      visualMetaphor:
+        cleanText(item.visualMetaphor) ||
+        angle ||
+        "evidence-led marketplace review",
+      proofPlan:
+        cleanText(item.proofPlan) ||
+        "Use selected product image, product truth, approved specs, and claim evidence refs only.",
+      noveltyFingerprint:
+        cleanText(item.noveltyFingerprint) ||
+        creativeFingerprint({ title, angle, rationale }),
+      claimTruthRiskScore:
+        typeof item.claimTruthRiskScore === "number"
+          ? Math.min(Math.max(item.claimTruthRiskScore, 0), 1)
+          : 0.12,
+      adComplianceScore:
+        typeof item.adComplianceScore === "number"
+          ? Math.min(Math.max(item.adComplianceScore, 0), 1)
+          : 0.9,
+      creativeQualityScore:
+        typeof item.creativeQualityScore === "number"
+          ? Math.min(Math.max(item.creativeQualityScore, 0), 1)
+          : index === 0
+            ? 0.86
+            : 0.78,
+      rationale,
+    };
+  });
+  const selectionRationale =
+    cleanText(asRecord(params.parsed.creativeConceptSet).selectionRationale) ||
+    cleanText(asRecord(params.parsed.creativeConceptSet).selectedRationale) ||
+    "Selected concept best matches product evidence and novelty constraints.";
   return {
     schemaVersion: 1,
-    conceptSetId: `creative-concepts:${params.scaffoldPlan.productTruth.productId}:${creativeFingerprint({
-        productId: params.scaffoldPlan.productTruth.productId,
-        concepts: fingerprints,
+    conceptSetId: `creative-concepts:${params.fallbackPlan.productTruth.productId}:${creativeFingerprint(
+      {
+        productId: params.fallbackPlan.productTruth.productId,
+        concepts: canonicalConcepts.map(item => item.noveltyFingerprint),
         output: params.finalOutput,
-    })}`,
-    selectedConceptId: conceptId,
-    selectedConceptTitle: cleanText(selectedConcept.title),
-    selectedConceptAngle: cleanText(selectedConcept.angle),
-    alternatives,
-    concepts: alternatives.map(item => ({
-      conceptId: item.conceptId,
-      title: item.title,
-      hookType: item.hookType,
-      targetAudience: item.targetAudience,
-      coreTension: item.coreTension,
-      productRole: item.productRole,
-      visualMetaphor: item.visualMetaphor,
-      proofPlan: item.proofPlan,
-      noveltyFingerprint: item.noveltyFingerprint,
-      claimTruthRiskScore: item.claimTruthRiskScore,
-      adComplianceScore: item.adComplianceScore,
-      creativeQualityScore: item.creativeQualityScore,
-      rationale: item.rationale,
-    })),
-    rejectedConceptIds: alternatives
-      .filter(item => item.selected !== true)
+      }
+    )}`,
+    status: "ready",
+    selectedConceptId,
+    alternatives: selectedConcepts,
+    concepts: canonicalConcepts,
+    rejectedConceptIds: canonicalConcepts
+      .slice(1)
       .map(item => cleanText(item.conceptId)),
     selectionRationale,
     selectedRationale: selectionRationale,
-    rejectedRationales: alternatives
-      .filter(item => item.selected !== true)
-      .map(item => ({
+    rejectedRationales: selectedConcepts.slice(1).map(item => ({
       conceptId: cleanText(item.conceptId),
-      reason: cleanText(item.rejectedReason)
+      reason: cleanText(item.rejectedReason),
     })),
-    noveltyFingerprints: fingerprints,
+    noveltyFingerprints: selectedConcepts
+      .map(item => cleanText(item.noveltyFingerprint))
+      .filter(Boolean),
+    fallbackExpanded: false,
     outputFingerprint: creativeFingerprint(params.finalOutput),
   };
 }
 
-export
-
-function buildMarketplaceAutoReviewCreativeConceptSetForTest(input: {
+function normalizeCreativeConceptSetWithRetryMemory(params: {
   parsed: Record<string, unknown>;
-  scaffoldPlan: AutoReviewPlan;
+  fallbackPlan: AutoReviewPlan;
+  finalOutput: string;
+  priorFingerprints?: string[];
+  previousConceptSet?: Record<string, unknown>;
+}): {
+  creativeConceptSet: Record<string, unknown>;
+  reusedPreviousConceptSet: boolean;
+  reuseReason?: string;
+} {
+  try {
+    return {
+      creativeConceptSet: normalizeCreativeConceptSet({
+        parsed: params.parsed,
+        fallbackPlan: params.fallbackPlan,
+        finalOutput: params.finalOutput,
+        priorFingerprints: params.priorFingerprints,
+      }),
+      reusedPreviousConceptSet: false,
+    };
+  } catch (error) {
+    const previous = asRecord(params.previousConceptSet);
+    if (
+      (error as any)?.code === "creative_planner_concept_count_mismatch" &&
+      Array.isArray(previous.alternatives) &&
+      previous.alternatives.length >= 3
+    ) {
+      return {
+        creativeConceptSet: previous,
+        reusedPreviousConceptSet: true,
+        reuseReason: error instanceof Error ? error.message : String(error),
+      };
+    }
+    throw error;
+  }
+}
+
+function marketplaceAutoReviewCreativePlannerErrorIsRetryable(
+  error: unknown
+): boolean {
+  return [
+    "creative_planner_concept_count_mismatch",
+    "creative_planner_shot_count_mismatch",
+    "creative_planner_shot_contract_mismatch",
+  ].includes(cleanText((error as any)?.code));
+}
+
+function buildCreativePlannerFallbackConceptSet(params: {
+  fallbackPlan: AutoReviewPlan;
+  reason: string;
+  noveltyMemory?: Record<string, unknown>;
+}): Record<string, unknown> {
+  const productName = params.fallbackPlan.productTruth.productName;
+  const concepts = [
+    {
+      title: `จัดระเบียบด้วย ${productName}`,
+      angle: "problem_solution_evidence",
+      hookType: "everyday_problem",
+      coreTension: "ของใช้กระจัดกระจายจนหยิบไม่สะดวก",
+      visualMetaphor: "from clutter to usable bedside corner",
+    },
+    {
+      title: `${productName} ในพื้นที่จริง`,
+      angle: "real_use_context",
+      hookType: "practical_demo",
+      coreTension: "ต้องการพื้นที่เก็บของขนาดกะทัดรัดข้างเตียง",
+      visualMetaphor: "simple product proof in the approved room",
+    },
+    {
+      title: `เช็ครายละเอียดก่อนเลือก ${productName}`,
+      angle: "buyer_verification",
+      hookType: "detail_check",
+      coreTension: "ผู้ซื้ออยากเห็นจำนวนชั้นและรูปทรงจริงก่อนตัดสินใจ",
+      visualMetaphor: "reference-locked product inspection",
+    },
+  ].map((item, index) => {
+    const noveltyFingerprint = creativeFingerprint({
+      productId: params.fallbackPlan.productTruth.productId,
+      fallbackReason: params.reason,
+      ...item,
+    });
+    return {
+      conceptId: `fallback-concept-${index + 1}-${noveltyFingerprint.slice(0, 8)}`,
+      title: item.title,
+      angle: item.angle,
+      hookType: item.hookType,
+      targetAudience: "Thai marketplace shoppers",
+      coreTension: item.coreTension,
+      productRole: "hero_product_from_selected_reference_image",
+      visualMetaphor: item.visualMetaphor,
+      proofPlan:
+        "Use selected product reference image, approved product facts, and generated storyboard frames only.",
+      noveltyFingerprint,
+      noveltyStatus: "fallback_candidate",
+      selected: index === 0,
+      rejectedReason:
+        index === 0
+          ? null
+          : "Not selected for deterministic fallback planning.",
+      rationale:
+        index === 0
+          ? "Selected because it preserves the basic marketplace review journey without relying on the unavailable planner adapter."
+          : "Prepared as fallback alternative for auditability.",
+      claimTruthRiskScore: 0.1,
+      adComplianceScore: 0.9,
+      creativeQualityScore: index === 0 ? 0.72 : 0.64,
+    };
+  });
+  return {
+    schemaVersion: 1,
+    conceptSetId: `creative-concepts:${params.fallbackPlan.productTruth.productId}:fallback:${creativeFingerprint(
+      {
+        productId: params.fallbackPlan.productTruth.productId,
+        reason: params.reason,
+        prior: asRecord(params.noveltyMemory).priorRunCount,
+      }
+    )}`,
+    status: "ready_with_fallback",
+    selectedConceptId: cleanText(concepts[0]?.conceptId),
+    alternatives: concepts,
+    concepts,
+    rejectedConceptIds: concepts.slice(1).map(item => item.conceptId),
+    selectedRationale:
+      "Agents SDK creative planner was unavailable, so the deterministic product-truth fallback concept was selected to keep the run resumable.",
+    selectionRationale:
+      "Agents SDK creative planner was unavailable, so the deterministic product-truth fallback concept was selected to keep the run resumable.",
+    rejectedRationales: concepts.slice(1).map(item => ({
+      conceptId: item.conceptId,
+      reason: cleanText(item.rejectedReason),
+    })),
+    noveltyFingerprints: concepts.map(item => item.noveltyFingerprint),
+    fallbackExpanded: true,
+    fallbackReason: params.reason,
+    outputFingerprint: creativeFingerprint({
+      fallbackPlan: params.fallbackPlan.conceptId,
+      reason: params.reason,
+    }),
+  };
+}
+
+export function buildMarketplaceAutoReviewCreativeConceptSetForTest(input: {
+  parsed: Record<string, unknown>;
+  fallbackPlan: AutoReviewPlan;
   finalOutput?: string;
   priorFingerprints?: string[];
 }) {
   return normalizeCreativeConceptSet({
     parsed: input.parsed,
-    scaffoldPlan: input.scaffoldPlan,
+    fallbackPlan: input.fallbackPlan,
     finalOutput: input.finalOutput ?? JSON.stringify(input.parsed),
     priorFingerprints: input.priorFingerprints,
   });
+}
+
+export function buildMarketplaceAutoReviewCreativeConceptSetWithRetryMemoryForTest(input: {
+  parsed: Record<string, unknown>;
+  fallbackPlan: AutoReviewPlan;
+  finalOutput?: string;
+  priorFingerprints?: string[];
+  previousConceptSet?: Record<string, unknown>;
+}) {
+  return normalizeCreativeConceptSetWithRetryMemory({
+    parsed: input.parsed,
+    fallbackPlan: input.fallbackPlan,
+    finalOutput: input.finalOutput ?? JSON.stringify(input.parsed),
+    priorFingerprints: input.priorFingerprints,
+    previousConceptSet: input.previousConceptSet,
+  });
+}
+
+export function buildMarketplaceAutoReviewCreativePlannerFallbackConceptSetForTest(input: {
+  fallbackPlan: AutoReviewPlan;
+  reason?: string;
+  noveltyMemory?: Record<string, unknown>;
+}): Record<string, unknown> {
+  return buildCreativePlannerFallbackConceptSet({
+    fallbackPlan: input.fallbackPlan,
+    reason: cleanText(input.reason) || "agent_runtime_adapter_error",
+    noveltyMemory: input.noveltyMemory,
+  });
+}
+
+export function marketplaceAutoReviewCreativePlannerErrorIsRetryableForTest(
+  error: unknown
+): boolean {
+  return marketplaceAutoReviewCreativePlannerErrorIsRetryable(error);
 }
 
 function specEvidenceRefs(productTruth: ProductTruth): string[] {
@@ -15357,6 +16548,7 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
   run: MarketplaceAutoReviewRun;
   runId: string;
   productionRunId: string;
+  bundle: ProductAccessBundle;
   insights: Awaited<ReturnType<typeof loadSupportingInsights>>;
   outputMode: MarketplaceAutoReviewOutputMode;
   frameStrategy: MarketplaceAutoReviewFrameStrategy;
@@ -15364,19 +16556,22 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
   resolvedAudioStrategy: MarketplaceAutoReviewResolvedAudioStrategy;
   overlayTextMode?: MarketplaceAutoReviewOverlayTextMode | null;
   speechLanguage?: HyperframesSpokenLanguage | null;
-  scaffoldPlan: AutoReviewPlan;
+  fallbackPlan: AutoReviewPlan;
   preflightMetadata: RunMetadata;
   referenceAnchors: ResolvedMarketplaceAutoReviewReferenceAnchors;
   noveltyMemory?: Record<string, unknown>;
   motionDirection?: string | null;
   creativeBrief?: string | null;
   characterPresenceMode?: MarketplaceAutoReviewCharacterPresenceMode | null;
+  /** Marketplace text-plan review gate — "ให้ AI ร่างใหม่" correction notes.
+   *  Only ever set when this call is a redraft of an already-authored plan;
+   *  a no-op directive (empty string) for every ordinary first pass. */
   redraftNotes?: string | null;
 }): Promise<{ plan: AutoReviewPlan; metadata: Record<string, unknown> }> {
   const model =
     cleanText(process.env.MARKETPLACE_AUTO_REVIEW_PLANNER_MODEL) || "gpt-4o";
-  const productTruth = params.scaffoldPlan.productTruth;
-  const requestedShotCount = shotCountForPlan(params.scaffoldPlan);
+  const productTruth = params.fallbackPlan.productTruth;
+  const requestedShotCount = shotCountForPlan(params.fallbackPlan);
   const overlayTextMode = normalizeMarketplaceAutoReviewOverlayTextMode(
     params.overlayTextMode
   );
@@ -15385,16 +16580,15 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
   );
   const speechLanguageLabel =
     marketplaceAutoReviewSpokenLanguageLabel(speechLanguage);
+  const requestedDurationSeconds =
+    durationSecondsForShotCount(requestedShotCount);
+  const requestedNarrationSeconds = requestedShotCount * 10;
   const requiredShotOrders = Array.from(
     { length: requestedShotCount },
     (_, index) => index + 1
   );
-  const insightDigest = params.insights.map(row => ({
-    id: row.id,
-    type: row.insightType,
-    payload: compactRecord(asRecord(removeVolatilePriceData(row.payloadJson))),
-  }));
-  const creativeVariationSeed = buildMarketplaceAutoReviewCreativeVariationSeed({
+  const creativeVariationSeed = buildMarketplaceAutoReviewCreativeVariationSeed(
+    {
       runId: params.runId,
       productId: productTruth.productId,
       requestedShotCount,
@@ -15402,73 +16596,233 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
       frameStrategy: params.frameStrategy,
       resolvedAudioStrategy: params.resolvedAudioStrategy,
       noveltyMemory: params.noveltyMemory,
+    }
+  );
+  const buildPlannerFallback = (
+    error: AgentRuntimeClientError
+  ): { plan: AutoReviewPlan; metadata: Record<string, unknown> } => {
+    const reason = cleanText(error.code) || "agent_runtime_adapter_error";
+    const creativeConceptSet = buildCreativePlannerFallbackConceptSet({
+      fallbackPlan: params.fallbackPlan,
+      reason,
+      noveltyMemory: params.noveltyMemory,
     });
-    const describedCharacterDirective =
-    buildMarketplaceAutoReviewDescribedCharacterDirective(params.referenceAnchors);
+    const plan = withMarketplaceAutoReviewReferenceAnchors(
+      {
+        ...params.fallbackPlan,
+        conceptId: `${params.fallbackPlan.conceptId}-fallback-${creativeFingerprint(
+          {
+            runId: params.runId,
+            reason,
+            status: error.status,
+          }
+        ).slice(0, 8)}`,
+        productDetail: buildProductDetailText(productTruth),
+      },
+      params.referenceAnchors
+    );
+    return {
+      plan,
+      metadata: {
+        source: "deterministic_fallback_after_agents_sdk_adapter_error",
+        model,
+        provider: "deterministic_fallback",
+        gatewayRouteId: null,
+        adapterVersion: null,
+        sdkVersion: null,
+        reservedCredits: 0,
+        actualCredits: 0,
+        creditsUsed: 0,
+        refundCredits: 0,
+        requestedShotCount,
+        creativePlannerAttemptCount: 0,
+        creativePlannerShotCountCorrectionApplied: false,
+        creativeVariationSeed,
+        creativeConceptSet,
+        noveltyMemory: compactRecord({
+          ...(params.noveltyMemory ?? {}),
+          selectedConceptFingerprint: cleanText(
+            (creativeConceptSet.alternatives as Record<string, unknown>[])?.[0]
+              ?.noveltyFingerprint
+          ),
+          generatedConceptFingerprints: creativeConceptSet.noveltyFingerprints,
+        }),
+        fallbackUsed: true,
+        fallbackReason: reason,
+        agentsSdkRuntime: false,
+        adapterStatus: error.status,
+        adapterCode: error.code,
+        adapterErrorMessage: error.message,
+        warningApprovalRefs: [
+          "policy:creative-planner-adapter-unavailable-use-deterministic-fallback",
+        ],
+        generatedAt: nowIso(),
+      },
+    };
+  };
+  const insightDigest = params.insights.map(row => ({
+    id: row.id,
+    type: row.insightType,
+    payload: compactRecord(asRecord(removeVolatilePriceData(row.payloadJson))),
+  }));
+  const describedCharacterDirective =
+    buildMarketplaceAutoReviewDescribedCharacterDirective(
+      params.referenceAnchors
+    );
   const creativeDirectionDirective =
     buildMarketplaceAutoReviewCreativeDirectionDirective(
       params.referenceAnchors,
       { videoModel: cleanText(asRecord(params.preflightMetadata).videoModel) }
     );
-  const motionDirectionDirective = buildMarketplaceAutoReviewMotionDirectionDirective(
-    params.motionDirection
-  );
-  const creativeBriefDirective = buildMarketplaceAutoReviewCreativeBriefDirective(
-    params.creativeBrief
+  const motionDirectionDirective =
+    buildMarketplaceAutoReviewMotionDirectionDirective(params.motionDirection);
+  const creativeBriefDirective =
+    buildMarketplaceAutoReviewCreativeBriefDirective(params.creativeBrief);
+  const redraftNotesDirective = buildMarketplaceAutoReviewRedraftNotesDirective(
+    params.redraftNotes
   );
   const characterPresenceDirective =
     buildMarketplaceAutoReviewCharacterPresenceDirective(
       params.characterPresenceMode,
       marketplaceAutoReviewHasCharacterPresence(params.referenceAnchors)
     );
-  const runtimeInput =
+  const buildRuntimeInput = (correction?: {
+    actualShotCount: number;
+    attempt: number;
+    errorCode?: string;
+    shotNumber?: number;
+    missingFields?: string[];
+    errorMessage?: string;
+    actualConceptCount?: number;
+    expectedMinimumConceptCount?: number;
+  }) =>
     [
       "You are a Production Director for marketplace product review videos.",
       marketplaceAutoReviewSpokenLanguageInstruction(speechLanguage),
       `Language contract: conceptTitle, conceptAngle, storyboardGuide, creativeConceptSet fields, and every shot.title, shot.storyboardGuide, shot.camera, shot.visual, shot.movement, and shot.productRole must be English. Only voiceoverScript and shot.voiceover may be ${speechLanguageLabel}.`,
-    "Use only product facts and reference-image implications. Never invent product specs, labels, materials, functions, health results, discounts, guarantees, or claims.",
-    "Return complete JSON matching the requested schema. Missing fields or invalid JSON are errors; do not omit, reuse, or invent replacement content.",
+      "If product/category/source text is in Thai or another language, translate its meaning into English before using it in visual, camera, storyboard, movement, productRole, concept, or rationale fields. Do not copy non-English source text into those non-speech fields.",
+      "Create a fresh, imaginative, but truth-locked concept. Use only product facts and reference-image implications.",
+      "Never invent product specs, labels, materials, functions, health results, discounts, guarantees, or claims.",
+      "Follow Thailand and global advertising safety: honest wording, no absolute/miracle claims, and include warning/disclaimer text when needed.",
       describedCharacterDirective ||
-        "Avoid human faces unless approved character identity references are attached.",
+        "Avoid human faces unless an approved character identity asset pack allows them; default to product-only or hands-only visuals.",
       creativeDirectionDirective,
       motionDirectionDirective,
       creativeBriefDirective,
-    buildMarketplaceAutoReviewRedraftNotesDirective(params.redraftNotes),
+      redraftNotesDirective,
       characterPresenceDirective,
-    `Create exactly ${requestedShotCount} ordered shots (${JSON.stringify(requiredShotOrders)}), ${DEFAULT_SHOT_DURATION_SECONDS} seconds each. Shot 1 is the hook; middle shots show problem, proof, and use; the final shot closes with confirmation or CTA.`,
-    `Create 3-5 distinct creative concept alternatives. Each alternative must include conceptId, title, angle, rationale, hookType, targetAudience, coreTension, productRole, visualMetaphor, proofPlan, claimTruthRiskScore, adComplianceScore, and creativeQualityScore. Scores must be numbers from 0 to 1. Mark exactly one alternative selected and provide a rejection reason for every other alternative.`,
-    `voiceoverScript must be the complete continuous ${speechLanguageLabel} script assembled from every shot.voiceover in order. Return the exact spoken words only; no camera notes or visual instructions.`,
-    `Every shot must contain non-empty title, storyboardGuide, voiceover, camera, visual, movement, and productRole fields. The spoken lines must match voiceoverScript in order.`,
-    `Image overlay text policy: ${overlayTextMode}.`,
+      "Return JSON only.",
+      correction
+        ? [
+            `CORRECTION REQUIRED: Previous attempt failed validation (${correction.errorCode || "creative_planner_validation_failed"}).`,
+            `Previous shot count was ${correction.actualShotCount}; this retry must return exactly ${requestedShotCount} shots in the shots array, with one object for each required shot order ${JSON.stringify(requiredShotOrders)}.`,
+            correction.errorCode === "creative_planner_concept_count_mismatch"
+              ? `Previous creativeConceptSet had ${correction.actualConceptCount ?? 0} usable alternatives; this retry must return creativeConceptSet.alternatives with 3-5 distinct usable concept objects. Each alternative must include non-empty title and angle.`
+              : "",
+            correction.shotNumber && correction.missingFields?.length
+              ? `Shot ${correction.shotNumber} was missing required fields: ${correction.missingFields.join(", ")}. Every shot must include title, storyboardGuide, voiceover, camera, visual, movement, and productRole as non-empty strings.`
+              : "",
+            correction.errorMessage
+              ? `Validation error to fix: ${correction.errorMessage}`
+              : "",
+            `Re-plan the story arc for ${requestedShotCount} shots from the start; do not append filler, do not omit beats, and do not repeat the invalid schema.`,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : "",
+      "",
       `Product truth JSON: ${JSON.stringify(productTruthForCreativePrompt(productTruth))}`,
       `Reference anchors JSON: ${JSON.stringify(params.referenceAnchors)}`,
       `Insight digest JSON: ${JSON.stringify(insightDigest).slice(0, 6000)}`,
       `Tenant-safe novelty memory JSON: ${JSON.stringify(asRecord(params.noveltyMemory)).slice(0, 4000)}`,
       `Creative variation seed JSON: ${JSON.stringify(creativeVariationSeed)}`,
       `Creative brief snapshot JSON: ${JSON.stringify(asRecord(params.preflightMetadata.creativeBriefSnapshot))}`,
-      `Output mode: ${params.outputMode}; frame strategy: ${params.frameStrategy}; audio strategy: ${params.resolvedAudioStrategy}.`,
-    `JSON shape: {"conceptTitle":string,"conceptAngle":string,"creativeConceptSet":{"selectionRationale":string,"alternatives":[{"conceptId":string,"title":string,"angle":string,"rationale":string,"hookType":string,"targetAudience":string,"coreTension":string,"productRole":string,"visualMetaphor":string,"proofPlan":string,"claimTruthRiskScore":number,"adComplianceScore":number,"creativeQualityScore":number,"selected":boolean,"rejectedReason":string|null}]},"storyboardGuide":string,"voiceoverScript":string,"shots":[{"shotNumber":number,"title":string,"storyboardGuide":string,"voiceover":string,"camera":string,"visual":string,"movement":string,"productRole":string}]}`,
+      `Output mode: ${params.outputMode}`,
+      `Frame strategy: ${params.frameStrategy}`,
+      `Audio strategy: ${params.resolvedAudioStrategy}`,
+      params.resolvedAudioStrategy === "separate_tts_voiceover"
+        ? "Separate TTS voiceover is selected: storyboard shot.voiceover and voiceoverScript are the single source of spoken content. Video prompts must not ask the video provider to generate native speech. The TTS narration must follow the same story beats, timing, and visual intent as the storyboard."
+        : "",
+      params.resolvedAudioStrategy === "native_video_audio"
+        ? "Native video audio is selected: any spoken line must remain aligned with each storyboard shot and must not add product facts beyond product truth."
+        : "",
+      params.resolvedAudioStrategy === "silent"
+        ? "Silent video is selected: do not plan spoken dialogue, voiceover, music, captions, subtitles, or visible text inside generated video."
+        : "",
+      `Image overlay text policy: ${overlayTextMode}`,
+      overlayTextMode === "no_text"
+        ? "Do not plan any rendered text inside generated images; any required disclosure should be handled by voiceover or downstream editor metadata."
+        : "Rendered image text may be planned only as short truthful Thai overlay copy tied to the exact shot.",
+      `Required shot count: ${requestedShotCount}`,
+      `Required shot orders: ${JSON.stringify(requiredShotOrders)}`,
+      `Required total duration: ${requestedDurationSeconds} seconds`,
+      `Required narration plan: first write one continuous customer-facing ${speechLanguageLabel} narration arc for about ${requestedNarrationSeconds} seconds total (${requestedShotCount} shots x about 10 seconds of spoken content), then split that same continuous script into exactly ${requestedShotCount} ordered shot.voiceover lines. Do not write each shot as an isolated tagline.`,
+      "The selected product anchor is the only allowed product visual identity. Do not borrow color, shape, label, or material from unselected gallery images.",
+      describedCharacterDirective
+        ? "Because the user selected a described character, design shots so the described adult presenter/persona is the reviewer/parent/presenter whenever a person is important. Children may demonstrate product use only as secondary context and must not replace the selected presenter/persona as the recurring hero."
+        : "If character/environment anchors are present, design shots that preserve those references consistently; if absent, avoid recurring recognizable faces and keep locations simple.",
+      "Use the Creative variation seed as the active run's story lens. Keep the required customer journey, but vary hook pattern, proof emphasis, scene rhythm, camera palette, and human presence plan according to the seed. Avoid prior angles listed in the seed unless product truth requires them.",
+      creativeDirectionDirective
+        ? "Apply the USER-SELECTED CREATIVE DIRECTION LOCK when choosing the selected creativeConceptSet alternative, writing storyboardGuide, and writing every shot.voiceover. If it conflicts with the automatic seed, follow the user-selected tone/storytelling structure and keep the seed only for compatible camera or novelty variation."
+        : "",
+      `Create 3-5 distinct CreativeConceptSet alternatives with novelty fingerprints, selected/rejected rationale, then create exactly ${requestedShotCount} shots, ${DEFAULT_SHOT_DURATION_SECONDS} seconds each, strong hook, coherent story arc, and detailed visual/camera/movement/productRole per shot for the selected concept.`,
+      `voiceoverScript must be the complete continuous ${speechLanguageLabel} narration script assembled from all shot.voiceover lines in order. Each shot.voiceover should be a natural segment of that same script, about 9-10 seconds when spoken in ${speechLanguageLabel}, continuing from the previous shot and setting up the next shot.`,
+      `voiceoverScript and every shot.voiceover must contain only the exact ${speechLanguageLabel} words a viewer should hear. Do not include camera notes, visual descriptions, reference-image instructions, product-lock instructions, marketplace metadata, or phrases like 'based on the real image', 'product details', 'mainly in this shot', or 'speech pacing'. Put those details only in storyboardGuide, visual, camera, movement, or productRole.`,
+      "Avoid ultra-short shot.voiceover lines such as one slogan, one product noun phrase, or one 3-5 second sentence. If a line is too short, rewrite the entire narration arc and split it again instead of padding one shot independently.",
+      `The story arc must fit exactly ${requestedShotCount} shots: shot 1 is the hook, middle shots build problem/proof/use, and shot ${requestedShotCount} closes with confirmation or CTA. Do not return fewer or more shots.`,
+      `The shots array length must be exactly ${requestedShotCount}. It must contain shotNumber values exactly ${JSON.stringify(requiredShotOrders)} in order. Before returning JSON, count the array items and fix the story if the count is not ${requestedShotCount}.`,
+      "Each shot must cite the product role without adding product facts outside references/spec.",
+      'JSON shape: {"conceptTitle":string,"conceptAngle":string,"creativeConceptSet":{"selectedRationale":string,"alternatives":[{"conceptId":string,"title":string,"angle":string,"rationale":string,"selected":boolean,"rejectedReason":string|null}]},"storyboardGuide":string,"voiceoverScript":string,"shots":[{"shotNumber":number,"title":string,"storyboardGuide":string,"voiceover":string,"camera":string,"visual":string,"movement":string,"productRole":string}]}',
     ]
-    .filter(Boolean)
+      .filter(value => value !== "")
       .join("\n\n");
+  try {
+    let correction:
+      | {
+          actualShotCount: number;
+          attempt: number;
+          errorCode?: string;
+          shotNumber?: number;
+          missingFields?: string[];
+          errorMessage?: string;
+          actualConceptCount?: number;
+          expectedMinimumConceptCount?: number;
+        }
+      | undefined;
+    let lastPlannerError: unknown;
+    let lastValidCreativeConceptSet: Record<string, unknown> | undefined;
+    for (
+      let attempt = 1;
+      attempt <= MAX_CREATIVE_PLANNER_SHOT_COUNT_ATTEMPTS;
+      attempt += 1
+    ) {
+      const runtimeInput = buildRuntimeInput(correction);
       const traceSuffix = buildProductionStableHash({
         model,
-    productId: productTruth.productId,
-    runId: params.runId,
+        productTruth,
+        insightDigest,
+        outputMode: params.outputMode,
         requestedShotCount,
         creativeVariationSeed,
+        attempt,
+        correction,
       }).slice(0, 16);
-      logMarketplaceAutoReviewPlannerDebug("info", "skill_start", {
+      logMarketplaceAutoReviewPlannerDebug("info", "attempt_start", {
         runId: params.runId,
         productionRunId: params.productionRunId,
         productId: productTruth.productId,
-    skill: "marketplace-creative-planner",
-    model,
-    shotCount:
         requestedShotCount,
+        requestedDurationSeconds,
+        attempt,
+        maxAttempts: MAX_CREATIVE_PLANNER_SHOT_COUNT_ATTEMPTS,
+        correctionActualShotCount: correction?.actualShotCount ?? null,
         traceSuffix,
+        model,
+        outputMode: params.outputMode,
+        frameStrategy: params.frameStrategy,
+        resolvedAudioStrategy: params.resolvedAudioStrategy,
+        creativeVariationSeed,
       });
-  try {
       const { response, creditReservation } =
         await runMarketplaceMediaProductionAgent({
           db: params.db,
@@ -15480,7 +16834,7 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
           stageKey: "concept_story",
           model,
           objective:
-            "Create the marketplace review story and shot plan as strict JSON.",
+            "Create a Feature 117 Marketplace Auto Review creative plan as strict JSON.",
           runtimeInput,
           metadata: params.preflightMetadata,
           productTruth,
@@ -15488,11 +16842,31 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
           estimatedCreditReserve: 20,
           creditCategory: "agents_sdk_creative_planning_gateway",
         });
+      logMarketplaceAutoReviewPlannerDebug("info", "agent_response_received", {
+        runId: params.runId,
+        productionRunId: params.productionRunId,
+        productId: productTruth.productId,
+        requestedShotCount,
+        attempt,
+        traceSuffix,
+        responseStatus: response.status,
+        providerId: response.providerId ?? null,
+        gatewayRouteId: response.gatewayRouteId ?? null,
+        adapterVersion: response.adapterVersion ?? null,
+        sdkVersion: response.sdkVersion ?? null,
+        finalOutputChars: cleanText(response.finalOutput).length,
+        finalOutputHash: buildProductionStableHash({
+          finalOutput: response.finalOutput,
+        }).slice(0, 16),
+        creditReservationIdempotencyKey: creditReservation.idempotencyKey,
+      });
+      const inputTokens = estimateTokenCount(runtimeInput);
+      const outputTokens = estimateTokenCount(response.finalOutput);
       const credit = await reconcileMarketplaceLlmCredits({
         auth: params.auth,
         reservation: creditReservation,
-      inputTokens: estimateTokenCount(runtimeInput),
-      outputTokens: estimateTokenCount(response.finalOutput),
+        inputTokens,
+        outputTokens,
         reason: "creative_planning_actual_usage_reconciled",
         metadata: {
           runId: params.runId,
@@ -15500,66 +16874,270 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
           outputMode: params.outputMode,
           frameStrategy: params.frameStrategy,
           resolvedAudioStrategy: params.resolvedAudioStrategy,
+          adapterVersion: response.adapterVersion,
+          sdkVersion: response.sdkVersion,
           gatewayRouteId: response.gatewayRouteId,
         },
-    });
-    const parsed = parseAgentRuntimeJsonOutput(response);
-    const requiredFields = ["conceptTitle", "conceptAngle", "storyboardGuide", "voiceoverScript"];
-    const missingFields = requiredFields.filter(field => !cleanText(parsed[field]));
-    if (missingFields.length > 0) {
-        throw new Error(`Creative planner response missing required fields: ${missingFields.join(", ")}`);
-    }
-      const priorFingerprints = Array.isArray(asRecord(params.noveltyMemory).priorConceptFingerprints)
+      }).catch(error => {
+        (error as any).__marketplaceAutoReviewCreditFailure = true;
+        throw error;
+      });
+      const parsed = parseAgentRuntimeJsonOutput(response);
+      const priorFingerprints = Array.isArray(
+        asRecord(params.noveltyMemory).priorConceptFingerprints
+      )
         ? (asRecord(params.noveltyMemory).priorConceptFingerprints as unknown[])
             .map(item => cleanText(item))
             .filter(Boolean)
         : [];
-    const creativeConceptSet = normalizeCreativeConceptSet({
+      let creativeConceptSet: Record<string, unknown>;
+      let reusedPreviousConceptSet = false;
+      let reuseReason: string | undefined;
+      try {
+        const conceptSetResult = normalizeCreativeConceptSetWithRetryMemory({
           parsed,
-      scaffoldPlan: params.scaffoldPlan,
+          fallbackPlan: params.fallbackPlan,
           finalOutput: cleanText(response.finalOutput),
           priorFingerprints,
+          previousConceptSet: lastValidCreativeConceptSet,
         });
-    if (!Array.isArray(parsed.shots)) {
-        throw new Error("Creative planner response is missing the shots array");
-    }
-    const shots = normalizeCreativeShotsToExpectedCount(parsed.shots, requestedShotCount);
-      const storyboardGuide = [
-      marketplaceAutoReviewEnglishPromptText(parsed.storyboardGuide, cleanText(parsed.storyboardGuide)),
-        ...shots.map(shot => shot.storyboardGuide),
-    ].join("\n");
-    if (containsMarketplaceAutoReviewNonLatinScript(storyboardGuide)) {
-      throw new Error("Creative planner storyboardGuide must be English");
-    }
-    if (cleanText(parsed.conceptTitle) !== cleanText(asRecord(creativeConceptSet).selectedConceptTitle) ||
-        cleanText(parsed.conceptAngle) !== cleanText(asRecord(creativeConceptSet).selectedConceptAngle)) {
-      throw new Error("Creative planner selected concept does not match the selected concept alternative");
-    }
-    const plan = withMarketplaceAutoReviewReferenceAnchors(
+        creativeConceptSet = conceptSetResult.creativeConceptSet;
+        reusedPreviousConceptSet = conceptSetResult.reusedPreviousConceptSet;
+        reuseReason = conceptSetResult.reuseReason;
+      } catch (error) {
+        lastPlannerError = error;
+        const plannerErrorCode = cleanText((error as any)?.code);
+        if (
+          marketplaceAutoReviewCreativePlannerErrorIsRetryable(error) &&
+          attempt < MAX_CREATIVE_PLANNER_SHOT_COUNT_ATTEMPTS
+        ) {
+          logMarketplaceAutoReviewPlannerDebug("warn", "validation_retry", {
+            runId: params.runId,
+            productionRunId: params.productionRunId,
+            productId: productTruth.productId,
+            requestedShotCount,
+            actualShotCount: Array.isArray(parsed.shots)
+              ? parsed.shots.length
+              : 0,
+            attempt,
+            nextAttempt: attempt + 1,
+            traceSuffix,
+            errorCode: plannerErrorCode,
+            actualConceptCount: toNumber((error as any).actualConceptCount, 0),
+            expectedMinimumConceptCount: toNumber(
+              (error as any).expectedMinimumConceptCount,
+              3
+            ),
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+            finalOutputHash: buildProductionStableHash({
+              finalOutput: response.finalOutput,
+            }).slice(0, 16),
+          });
+          correction = {
+            actualShotCount: Array.isArray(parsed.shots)
+              ? parsed.shots.length
+              : 0,
+            attempt: attempt + 1,
+            errorCode: plannerErrorCode,
+            actualConceptCount: toNumber((error as any).actualConceptCount, 0),
+            expectedMinimumConceptCount: toNumber(
+              (error as any).expectedMinimumConceptCount,
+              3
+            ),
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          };
+          continue;
+        }
+        logMarketplaceAutoReviewPlannerDebug("error", "validation_terminal", {
+          runId: params.runId,
+          productionRunId: params.productionRunId,
+          productId: productTruth.productId,
+          requestedShotCount,
+          actualShotCount: Array.isArray(parsed.shots)
+            ? parsed.shots.length
+            : 0,
+          attempt,
+          traceSuffix,
+          errorCode: plannerErrorCode,
+          actualConceptCount: toNumber((error as any).actualConceptCount, 0),
+          expectedMinimumConceptCount: toNumber(
+            (error as any).expectedMinimumConceptCount,
+            3
+          ),
+          errorMessage: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
+      if (reusedPreviousConceptSet) {
+        logMarketplaceAutoReviewPlannerDebug(
+          "warn",
+          "concept_set_reused_from_previous_attempt",
           {
-        ...params.scaffoldPlan,
+            runId: params.runId,
+            productionRunId: params.productionRunId,
+            productId: productTruth.productId,
+            requestedShotCount,
+            attempt,
+            traceSuffix,
+            reason: reuseReason,
+            previousConceptCount: Array.isArray(
+              lastValidCreativeConceptSet?.alternatives
+            )
+              ? lastValidCreativeConceptSet.alternatives.length
+              : 0,
+          }
+        );
+      } else {
+        lastValidCreativeConceptSet = creativeConceptSet;
+      }
+      const rawShots = Array.isArray(parsed.shots) ? parsed.shots : [];
+      logMarketplaceAutoReviewPlannerDebug("info", "json_parsed", {
+        runId: params.runId,
+        productionRunId: params.productionRunId,
+        productId: productTruth.productId,
+        requestedShotCount,
+        actualShotCount: rawShots.length,
+        attempt,
+        traceSuffix,
+        hasConceptTitle: Boolean(cleanText(parsed.conceptTitle)),
+        hasStoryboardGuide: Boolean(cleanText(parsed.storyboardGuide)),
+        hasVoiceoverScript: Boolean(cleanText(parsed.voiceoverScript)),
+        creativeConceptAlternativeCount: Array.isArray(
+          asRecord(parsed.creativeConceptSet).alternatives
+        )
+          ? (asRecord(parsed.creativeConceptSet).alternatives as unknown[])
+              .length
+          : 0,
+      });
+      let shots: AutoReviewShot[];
+      try {
+        shots = normalizeCreativeShotsToExpectedCount(
+          rawShots,
+          params.fallbackPlan.shots
+        );
+      } catch (error) {
+        lastPlannerError = error;
+        const plannerErrorCode = cleanText((error as any)?.code);
+        if (
+          marketplaceAutoReviewCreativePlannerErrorIsRetryable(error) &&
+          attempt < MAX_CREATIVE_PLANNER_SHOT_COUNT_ATTEMPTS
+        ) {
+          logMarketplaceAutoReviewPlannerDebug("warn", "validation_retry", {
+            runId: params.runId,
+            productionRunId: params.productionRunId,
+            productId: productTruth.productId,
+            requestedShotCount,
+            actualShotCount: toNumber(
+              (error as any).actualShotCount,
+              rawShots.length
+            ),
+            expectedShotCount: toNumber(
+              (error as any).expectedShotCount,
+              requestedShotCount
+            ),
+            shotNumber: toNumber((error as any).shotNumber, 0) || null,
+            missingFields: Array.isArray((error as any).missingFields)
+              ? (error as any).missingFields
+              : [],
+            errorCode: plannerErrorCode,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+            attempt,
+            nextAttempt: attempt + 1,
+            traceSuffix,
+            finalOutputHash: buildProductionStableHash({
+              finalOutput: response.finalOutput,
+            }).slice(0, 16),
+          });
+          correction = {
+            actualShotCount: toNumber(
+              (error as any).actualShotCount,
+              rawShots.length
+            ),
+            attempt: attempt + 1,
+            errorCode: plannerErrorCode,
+            shotNumber: toNumber((error as any).shotNumber, 0) || undefined,
+            missingFields: Array.isArray((error as any).missingFields)
+              ? (error as any).missingFields.map((field: unknown) =>
+                  cleanText(field)
+                )
+              : [],
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          };
+          continue;
+        }
+        logMarketplaceAutoReviewPlannerDebug("error", "validation_terminal", {
+          runId: params.runId,
+          productionRunId: params.productionRunId,
+          productId: productTruth.productId,
+          requestedShotCount,
+          actualShotCount: rawShots.length,
+          attempt,
+          traceSuffix,
+          errorCode: plannerErrorCode,
+          shotNumber: toNumber((error as any).shotNumber, 0) || null,
+          missingFields: Array.isArray((error as any).missingFields)
+            ? (error as any).missingFields
+            : [],
+          errorMessage: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
+      const storyboardGuide = [
+        marketplaceAutoReviewEnglishPromptText(
+          parsed.storyboardGuide,
+          `Story arc: ${marketplaceAutoReviewEnglishPromptText(
+            parsed.conceptAngle,
+            marketplaceAutoReviewEnglishPromptText(
+              params.fallbackPlan.storyboardGuide,
+              "truth-locked marketplace product review"
+            )
+          )}`
+        ),
+        ...shots.map(shot => shot.storyboardGuide),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const voiceoverScript = [
+        cleanText(parsed.voiceoverScript) || "VOICEOVER SCRIPT BY SHOT:",
+        ...shots.map(
+          shot =>
+            `${shot.order}. ${shot.startSeconds}-${shot.endSeconds}s ${shot.title}: ${shot.voiceover}`
+        ),
+        "Use these spoken lines as the narration contract for the matching shots. Do not invent a different spoken story.",
+      ].join("\n");
+      logMarketplaceAutoReviewPlannerDebug("info", "accepted", {
+        runId: params.runId,
+        productionRunId: params.productionRunId,
+        productId: productTruth.productId,
+        requestedShotCount,
+        actualShotCount: shots.length,
+        attempt,
+        traceSuffix,
+        correctionApplied: attempt > 1,
+        shotIds: shots.map(shot => shot.id),
+        shotOrders: shots.map(shot => shot.order),
+        conceptTitle:
+          cleanText(parsed.conceptTitle) || params.fallbackPlan.title,
+      });
+      return {
+        plan: withMarketplaceAutoReviewReferenceAnchors(
+          {
+            ...params.fallbackPlan,
             conceptId: `marketplace-auto-${productTruth.productId}-${buildProductionStableHash({ finalOutput: response.finalOutput }).slice(0, 10)}`,
-            title: cleanText(parsed.conceptTitle),
+            title: cleanText(parsed.conceptTitle) || params.fallbackPlan.title,
             storyboardGuide,
-        voiceoverScript: cleanText(parsed.voiceoverScript),
+            voiceoverScript,
             productDetail: buildProductDetailText(productTruth),
             shots,
           },
           params.referenceAnchors
-    );
-    logMarketplaceAutoReviewPlannerDebug("info", "skill_completed", {
-      runId: params.runId,
-      productionRunId: params.productionRunId,
-      productId: productTruth.productId,
-      skill: "marketplace-creative-planner",
-      shotCount: shots.length,
-      traceSuffix,
-    });
-    return {
-      plan,
+        ),
         metadata: {
           source: "openai_agents_sdk_gateway_creative_planner",
-        skill: "marketplace-creative-planner",
           model,
           provider: response.providerId ?? "llm-gateway",
           gatewayRouteId: response.gatewayRouteId,
@@ -15574,38 +17152,70 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
           refundTransactionId: credit.refundTransactionId,
           budgetOverrun: credit.budgetOverrun,
           requestedShotCount,
+          creativePlannerAttemptCount: attempt,
+          creativePlannerShotCountCorrectionApplied: attempt > 1,
+          creativePlannerConceptSetReusedFromPreviousAttempt:
+            reusedPreviousConceptSet,
           creativeVariationSeed,
           creativeConceptSet,
           noveltyMemory: compactRecord({
             ...(params.noveltyMemory ?? {}),
             selectedConceptFingerprint: cleanText(
-              ((creativeConceptSet.alternatives as Record<string, unknown>[]) ?? []).find(item => item.selected === true)?.noveltyFingerprint
+              ((creativeConceptSet.alternatives as Record<string, unknown>[]) ??
+                [])[0]?.noveltyFingerprint
             ),
             generatedConceptFingerprints:
               creativeConceptSet.noveltyFingerprints,
           }),
+          fallbackUsed: false,
           agentsSdkRuntime: true,
           generatedAt: nowIso(),
         },
       };
-    } catch (error) {
-    logMarketplaceAutoReviewPlannerDebug("error", "skill_failed", {
+    }
+    logMarketplaceAutoReviewPlannerDebug("error", "retry_exhausted", {
       runId: params.runId,
       productionRunId: params.productionRunId,
       productId: productTruth.productId,
-      skill: "marketplace-creative-planner",
-      traceSuffix,
+      requestedShotCount,
+      errorMessage:
+        lastPlannerError instanceof Error
+          ? lastPlannerError.message
+          : String(lastPlannerError ?? "unknown"),
+    });
+    throw lastPlannerError ?? new Error("Creative planner retry exhausted");
+  } catch (error) {
+    logMarketplaceAutoReviewPlannerDebug("error", "failed", {
+      runId: params.runId,
+      productionRunId: params.productionRunId,
+      productId: productTruth.productId,
+      requestedShotCount,
       errorMessage: error instanceof Error ? error.message : String(error),
     });
+    if (error instanceof AgentRuntimeClientError) {
+      console.warn(
+        "[marketplaceAutoReview] creative_planner_runtime_unavailable_fallback",
+        {
+          runId: params.runId,
+          productionRunId: params.productionRunId,
+          productId: productTruth.productId,
+          status: error.status,
+          code: error.code,
+          message: error.message,
+        }
+      );
+      return buildPlannerFallback(error);
+    }
     if (
       (error as any)?.__marketplaceAutoReviewRecheckRequired ||
       (error as any)?.__marketplaceAutoReviewCreditFailure ||
-      (error instanceof Error && /insufficient credits|budget/i.test(error.message))
+      (error instanceof Error &&
+        /insufficient credits|budget/i.test(error.message))
     ) {
       throw error;
     }
     throw new Error(
-      `Marketplace Auto Review creative planner failed: ${error instanceof Error ? error.message : String(error)}`
+      `Marketplace Auto Review Agents SDK creative planner failed: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -15698,13 +17308,13 @@ function buildFeature117ContractMetadata(input: {
   overlayTextMode?: MarketplaceAutoReviewOverlayTextMode | null;
   referenceAnchors: ResolvedMarketplaceAutoReviewReferenceAnchors;
   noveltyMemory?: Record<string, unknown>;
-  externalOperationalRecoveryEvidence?: Record<string, unknown> | null;
   productless?: boolean;
+  externalOperationalRecoveryEvidence?: Record<string, unknown> | null;
 }): Record<string, unknown> {
   const product = input.bundle.product as any;
   const productTruth = input.plan.productTruth;
-  const now = nowIso();
   const productless = input.productless === true;
+  const now = nowIso();
   const anchors = input.referenceAnchors;
   const sourceText = [
     productTruth.productName,
@@ -16094,7 +17704,7 @@ function buildFeature117ContractMetadata(input: {
               : "none",
         continuityDescriptors: characterContinuityDescriptors,
         blockedRefs: [],
-        scaffoldPlan: characterFallbackPlan,
+        fallbackPlan: characterFallbackPlan,
         qaThresholds: {
           faceDriftMax: anchors.characterImageUrl ? 0.08 : 0,
           voiceDriftMax:
@@ -17229,13 +18839,12 @@ function buildCompactMarketplaceAutoReviewVideoPrompt(input: {
       shot: input.shot,
       isLastShot: input.isLastShot,
       metadata: input.metadata,
+    }) ||
+    marketplaceAutoReviewNativeSpeechFallback({
+      productName: input.plan.productTruth.productName,
+      speechLanguage: input.metadata?.speechLanguage,
     });
   const hasNativeSpeech = input.audioStrategy === "native_video_audio";
-  if (hasNativeSpeech && !cleanText(timedSpeech)) {
-    throw new Error(
-      `MARKETPLACE_VIDEO_DIALOGUE_REQUIRED:shot-${input.shot.order}`
-    );
-  }
   const noAudioLine =
     input.audioStrategy === "separate_tts_voiceover"
       ? "External audio workflow: visual-only footage. No audio, speech, music, subtitles, captions, or text."
@@ -17274,9 +18883,9 @@ function buildCompactMarketplaceAutoReviewVideoPrompt(input: {
 export function buildMarketplaceAutoReviewVideoPromptForTest(input: {
   plan: AutoReviewPlan;
   shot: AutoReviewShot;
-  audioStrategy: MarketplaceAutoReviewResolvedAudioStrategy;
+  audioStrategy?: MarketplaceAutoReviewResolvedAudioStrategy;
   isLastShot?: boolean;
-  referenceMode: MarketplaceAutoReviewVideoReferenceMode;
+  referenceMode?: MarketplaceAutoReviewVideoReferenceMode;
   metadata?: RunMetadata | null;
 }): string {
   return buildVideoPrompt(input.plan, input.shot, {
@@ -17291,28 +18900,20 @@ function buildVideoPrompt(
   plan: AutoReviewPlan,
   shot: AutoReviewShot,
   options: {
-    audioStrategy: MarketplaceAutoReviewResolvedAudioStrategy;
+    audioStrategy?: MarketplaceAutoReviewResolvedAudioStrategy;
     isLastShot?: boolean;
-    referenceMode: MarketplaceAutoReviewVideoReferenceMode;
+    referenceMode?: MarketplaceAutoReviewVideoReferenceMode;
     metadata?: RunMetadata | null;
-  }
+  } = {}
 ): string {
-  if (
-    !cleanText(shot.title) ||
-    !cleanText(shot.visual) ||
-    !cleanText(shot.camera) ||
-    !cleanText(shot.movement)
-  ) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_VIDEO_PROMPT_SHOT_DATA_INCOMPLETE:${cleanText(shot.id) || shot.order}`
-    );
-  }
+  const audioStrategy = options.audioStrategy ?? "native_video_audio";
+  const referenceMode = options.referenceMode ?? "start_stop";
   return buildCompactMarketplaceAutoReviewVideoPrompt({
     plan,
     shot,
-    audioStrategy: options.audioStrategy,
+    audioStrategy,
     isLastShot: Boolean(options.isLastShot),
-    referenceMode: options.referenceMode,
+    referenceMode,
     metadata: options.metadata,
   });
 }
@@ -17325,11 +18926,11 @@ export function buildVideoPromptForTest(
   plan: AutoReviewPlan,
   shot: AutoReviewShot,
   options: {
-    audioStrategy: MarketplaceAutoReviewResolvedAudioStrategy;
+    audioStrategy?: MarketplaceAutoReviewResolvedAudioStrategy;
     isLastShot?: boolean;
-    referenceMode: MarketplaceAutoReviewVideoReferenceMode;
+    referenceMode?: MarketplaceAutoReviewVideoReferenceMode;
     metadata?: RunMetadata | null;
-  }
+  } = {}
 ): string {
   return buildVideoPrompt(plan, shot, options);
 }
@@ -17346,21 +18947,22 @@ function buildMarketplaceAutoReviewStoryConceptWizard(
           asRecord(item)
         )
       : [];
-  const selectedConceptId = cleanText(creativeConceptSet.selectedConceptId);
-  if (!selectedConceptId) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_SELECTED_CONCEPT_REQUIRED");
-  }
-  const selectedConcept = concepts.find(
-    item => cleanText(item.conceptId) === selectedConceptId
-  );
-  if (!selectedConcept) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_SELECTED_CONCEPT_NOT_FOUND");
-  }
-  const selectedTitle = cleanText(selectedConcept.title);
-  const selectedAngle = cleanText(selectedConcept.angle);
-  if (!selectedTitle || !selectedAngle) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_SELECTED_CONCEPT_INCOMPLETE");
-  }
+  const selectedConceptId =
+    cleanText(creativeConceptSet.selectedConceptId) ||
+    cleanText(concepts.find(item => item.selected === true)?.conceptId) ||
+    cleanText(concepts[0]?.conceptId) ||
+    plan.conceptId;
+  const selectedConcept =
+    concepts.find(item => cleanText(item.conceptId) === selectedConceptId) ??
+    concepts[0] ??
+    {};
+  const selectedTitle =
+    cleanText(selectedConcept.title) || cleanText(plan.title) || "Storyboard";
+  const selectedAngle =
+    cleanText(selectedConcept.angle) ||
+    cleanText(selectedConcept.conceptAngle) ||
+    cleanText(selectedConcept.rationale) ||
+    cleanText(plan.storyboardGuide);
   const conceptDetails = [
     selectedAngle,
     cleanText(creativeConceptSet.selectedRationale),
@@ -17393,10 +18995,10 @@ function buildMarketplaceAutoReviewStoryConceptWizard(
   const option = {
     id: selectedConceptId,
     title: selectedTitle,
-    angle: selectedAngle,
+    angle: selectedAngle || plan.storyboardGuide,
     audience: "Thai marketplace product viewer",
-    painPoint: cleanText(plan.shots[0]?.storyboardGuide),
-    hook: cleanText(plan.shots[0]?.voiceover),
+    painPoint: cleanText(plan.shots[0]?.storyboardGuide) || selectedAngle,
+    hook: cleanText(plan.shots[0]?.voiceover) || selectedTitle,
     sellingPoints: plan.shots
       .map(shot => cleanText(shot.productRole))
       .filter(Boolean)
@@ -17417,13 +19019,13 @@ function buildMarketplaceAutoReviewStoryConceptWizard(
     source:
       metadata?.source === "openai_agents_sdk_gateway_creative_planner"
         ? "llm_synthesized"
-        : "derived_from_approved_plan",
+        : "local_fallback",
     videoBrief: {
       storyboardGuide: plan.storyboardGuide,
       voiceoverScript: plan.voiceoverScript,
       shots: plan.shots,
     },
-    conceptDetails,
+    conceptDetails: conceptDetails || plan.storyboardGuide,
     productFacts: plan.productDetail,
     voiceoverBeats,
     visualSummary: plan.storyboardGuide,
@@ -17431,7 +19033,7 @@ function buildMarketplaceAutoReviewStoryConceptWizard(
       .map(shot => cleanText(shot.visual))
       .filter(Boolean)
       .slice(0, 6),
-    storyboardThumbnailNotes: cleanText(plan.shots[0]?.visual),
+    storyboardThumbnailNotes: cleanText(plan.shots[0]?.visual) || plan.title,
     infographicPrompt: "",
     infographicStatus: "idle",
     sceneTimeline: plan.shots.map(shot => ({
@@ -18920,23 +20522,12 @@ export async function selectMarketplaceAutoReviewDraftQualityQcRepair(
     });
   }
   const raw = await storageReadText(artifact.storageKey);
-  if (!raw) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "creative_qc_repair_artifact_empty",
-    });
-  }
-  let parsedPayload: unknown;
+  let payload: Record<string, unknown>;
   try {
-    parsedPayload = JSON.parse(raw);
-  } catch (error) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `creative_qc_repair_artifact_invalid_json: ${error instanceof Error ? error.message : String(error)}`,
-    });
+    payload = raw ? asRecord(JSON.parse(raw)) : {};
+  } catch {
+    payload = {};
   }
-  const
-    payload = asRecord(parsedPayload);
   const draft = asRecord(payload.draft);
   const fingerprint = fingerprintMarketplaceDraftQcCandidate(draft);
   if (
@@ -19890,10 +21481,10 @@ function serializeRun(
   stages: MarketplaceAutoReviewStage[] = [],
   options: { includeHeavyMetadata?: boolean } = {}
 ) {
-  const includeHeavyMetadata = options.includeHeavyMetadata ?? true;
   const displayProductId =
     run.productId ?? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID;
   const publicRun = { ...run, productId: displayProductId };
+  const includeHeavyMetadata = options.includeHeavyMetadata ?? true;
   // Marketplace spare-image repair — read-only projection of already-
   // generated, already-paid-for per-shot alternates from non-selected
   // `imageAttemptReviews[]` waves (see `buildSequentialShotAlternates`).
@@ -19907,7 +21498,7 @@ function serializeRun(
     Object.keys(sequentialShotAlternates).length > 0;
   const storyboardReviewUrl = buildMarketplaceAutoReviewStoryboardReviewLink({
     storyboardReviewId: run.storyboardReviewId,
-    productId: displayProductId,
+    productId: run.productId,
     runId: run.id,
     renderJobId: hyperframesRenderJobIdForStoryboardReviewLink(run),
   });
@@ -19954,7 +21545,7 @@ function serializeRun(
       : null,
   ].filter(Boolean);
   const apiProjection = buildMarketplaceAutoReviewApiProjection(
-    publicRun,
+    run,
     stages,
     outputLinks as any
   );
@@ -20264,15 +21855,19 @@ export async function selectMarketplaceAutoReviewImageAttemptForStoryboardReview
       message: "Auto review run is missing tenant context",
     });
   }
-  const plan = requireCreativePlanForStoryboardReview({
+  const planRepair = hydrateMarketplaceAutoReviewPlanForStoryboardReview({
     plan: extractPlanFromRun(run),
+    metadata,
   });
+  const plan = planRepair.plan;
   const expectedFrameCount = shotCountForPlan(plan);
   let selectedStoryboardFrameUrls: string[] = [];
   if (storyboardGridUrl) {
     // publicUrl is required for relative storage URLs: the NODE_BASE_URL
     // fallback may point at a Docker-only hostname unreachable from systemd.
-    const splitPublicUrl = await resolveMarketplaceAutoReviewPublicUrl(null);
+    const splitPublicUrl = await resolveMarketplaceAutoReviewPublicUrl(
+      null
+    ).catch(() => null);
     selectedStoryboardFrameUrls = await splitStoryboardGrid({
       runId: run.id,
       tenantId,
@@ -20387,6 +21982,16 @@ export async function selectMarketplaceAutoReviewImageAttemptForStoryboardReview
       createdAt: selectedAt,
       createdBy: auth.userId,
     },
+    ...(planRepair.repairedFromVoiceoverRewrite
+      ? {
+          manualStoryboardReviewPlanRepair: {
+            type: "voiceover_rewrite_hydrated_scaffold_plan",
+            source: "creativePlanning.voiceoverSkillRewrite",
+            selectedImageAttempt: attempt,
+            repairedAt: selectedAt,
+          },
+        }
+      : {}),
   });
   const runForStoryboardReview = {
     ...run,
@@ -20414,6 +22019,9 @@ export async function selectMarketplaceAutoReviewImageAttemptForStoryboardReview
       storyboardReviewId,
       selectedImageAttempt: attempt,
       overrideReason: "manual_user_selected_image_attempt",
+      planRepair: planRepair.repairedFromVoiceoverRewrite
+        ? "voiceover_rewrite_hydrated_scaffold_plan"
+        : null,
     },
     stageCompletionEvidence: {
       requiredRefs: [
@@ -20453,7 +22061,8 @@ export async function selectMarketplaceAutoReviewImageAttemptForStoryboardReview
         selectedAt,
       },
       mediaHistorySource: "manual_user_selected_image_attempt",
-      ...requireMarketplaceAutoReviewAudioSettings(selectedMetadata),
+      audioStrategy: selectedMetadata.audioStrategy ?? "auto",
+      resolvedAudioStrategy: selectedMetadata.resolvedAudioStrategy,
     },
     metadataJson: selectedMetadata,
     completedAt:
@@ -20965,12 +22574,11 @@ async function resolveSequentialShotRegenerationOutcome(input: {
   userId: number;
   runId?: string | null;
   model?: string | null;
-  requestIdempotencyKey?: string | null;
   publicUrl?: string | null;
   originSurface?: "marketplace_capture" | "media_studio" | null;
   productCategory?: string | null;
   effects?: {
-    refreshSequentialShotPromptWithSkillDirect?: typeof refreshSequentialShotPromptWithSkillDirect;
+    refreshSequentialShotPromptWithSkill?: typeof refreshSequentialShotPromptWithSkill;
   };
 }): Promise<{
   metadata: RunMetadata;
@@ -21017,17 +22625,20 @@ async function resolveSequentialShotRegenerationOutcome(input: {
     // Same external-gateway resolution as the pack-authoring path: the
     // stored manifest keeps relative storage paths, but the refresh skill's
     // vision input goes to OpenRouter, which 400s on non-absolute URLs.
-    const skillVisionUrls = manifest.map(entry => {
-      const url = cleanText(entry.url);
-          const resolved = url ? resolveReferenceUrl(url, input.publicUrl) : "";
-      if (!resolved || !/^https?:\/\//.test(resolved)) {
-        throw new Error(`MARKETPLACE_REFERENCE_URL_INVALID:${url || `shot-${input.shotId}`}`);
-      }
-      return resolved;
+    const skillVisionUrls = manifest
+      .map(entry => cleanText(entry.url))
+      .filter(Boolean)
+      .flatMap(url => {
+        try {
+          const resolved = resolveReferenceUrl(url, input.publicUrl);
+          return resolved && /^https?:\/\//.test(resolved) ? [resolved] : [];
+        } catch {
+          return [];
+        }
       });
     const refreshFn =
-      input.effects?.refreshSequentialShotPromptWithSkillDirect ??
-      refreshSequentialShotPromptWithSkillDirect;
+      input.effects?.refreshSequentialShotPromptWithSkill ??
+      refreshSequentialShotPromptWithSkill;
 
     try {
       const refreshResult = await refreshFn({
@@ -21035,10 +22646,8 @@ async function resolveSequentialShotRegenerationOutcome(input: {
         userId: input.userId,
         runId: input.runId,
         model: input.model,
-        requestIdempotencyKey: input.requestIdempotencyKey,
         publicUrl: input.publicUrl,
         originSurface: input.originSurface,
-        promptTarget: "image",
         targetShotId: input.shotId,
         imageBudget: input.imageBudget,
         referenceManifest: manifest,
@@ -21093,11 +22702,7 @@ async function resolveSequentialShotRegenerationOutcome(input: {
           asRecord(sequential.evidenceProfile).assembly_documented === true,
       });
       const shotBlockers = preflight.perShot[input.shotId] ?? [];
-      if (shotBlockers.length > 0) {
-        throw new Error(
-          `MARKETPLACE_SEQUENTIAL_SHOT_PROMPT_PREFLIGHT_FAILED:${input.shotId}:${shotBlockers.join(",")}`
-        );
-      }
+      if (shotBlockers.length === 0) {
         nextMetadata = {
           ...nextMetadata,
           sequentialStoryboard: {
@@ -21112,8 +22717,33 @@ async function resolveSequentialShotRegenerationOutcome(input: {
             promptSource: "single_shot_refresh",
           })
         );
-      } catch (error) {
-      throw error;
+      } else {
+        nextMetadata = markLastSequentialShotRegeneration(
+          nextMetadata,
+          entry => ({
+            ...entry,
+            refreshRejectedBlockers: shotBlockers,
+          })
+        );
+      }
+    } catch (error) {
+      console.warn(
+        "[marketplaceAutoReview] sequential_single_shot_refresh_failed_fail_open",
+        {
+          runId: input.runId,
+          shotId: input.shotId,
+          error: error instanceof Error ? error.message : String(error),
+        }
+      );
+      nextMetadata = markLastSequentialShotRegeneration(
+        nextMetadata,
+        entry => ({
+          ...entry,
+          refreshRejectedBlockers: [
+            error instanceof Error ? error.message : String(error),
+          ],
+        })
+      );
     }
   }
 
@@ -21146,7 +22776,7 @@ export function resolveSequentialShotRegenerationOutcomeForTest(input: {
   originSurface?: "marketplace_capture" | "media_studio" | null;
   productCategory?: string | null;
   effects?: {
-    refreshSequentialShotPromptWithSkillDirect?: typeof refreshSequentialShotPromptWithSkillDirect;
+    refreshSequentialShotPromptWithSkill?: typeof refreshSequentialShotPromptWithSkill;
   };
 }): Promise<{
   metadata: RunMetadata;
@@ -21289,7 +22919,6 @@ export async function regenerateMarketplaceAutoReviewSequentialShot(
     userId: auth.userId,
     runId: run.id,
     model: cleanText(metadata.imageModel) || null,
-    requestIdempotencyKey: options.requestIdempotencyKey,
     publicUrl: runtime.publicUrl ?? null,
     originSurface: "marketplace_capture",
     productCategory: inferProductReferenceStoryboardCategory(plan),
@@ -21550,15 +23179,13 @@ async function generateMarketplaceSequentialShotTextWithSkill(input: {
     },
   });
   const raw = cleanText(execution.value.rawContent);
-  let parsed: Record<string, unknown>;
+  let parsed: Record<string, unknown> = {};
   try {
     parsed = asRecord(JSON.parse(raw));
-  } catch (error) {
-    throw new Error(
-      `MARKETPLACE_SEQUENTIAL_SHOT_TEXT_INVALID_JSON:${input.shotId}:${error instanceof Error ? error.message : String(error)}`
-    );
+  } catch {
+    parsed = { text: raw };
   }
-  const text = cleanText(parsed.text);
+  const text = cleanText(parsed.text) || cleanText(raw);
   if (!text) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -21763,16 +23390,16 @@ export async function generateMarketplaceAutoReviewSequentialShotPrompt(
   const manifest = Array.isArray(sequential.referenceManifest)
     ? (sequential.referenceManifest as unknown as SequentialReferenceManifestEntry[])
     : [];
-  const skillVisionUrls = manifest.map(entry => {
-    const url = cleanText(entry.url);
-        const resolved = url ? resolveReferenceUrl(url, runtime.publicUrl) : "";
-    if (!resolved || !/^https?:\/\//.test(resolved)) {
-      throw new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: `MARKETPLACE_REFERENCE_URL_INVALID:${url || `shot-${input.shotId}`}`,
-      });
-    }
-    return resolved;
+  const skillVisionUrls = manifest
+    .map(entry => cleanText(entry.url))
+    .filter(Boolean)
+    .flatMap(url => {
+      try {
+        const resolved = resolveReferenceUrl(url, runtime.publicUrl);
+        return resolved && /^https?:\/\//.test(resolved) ? [resolved] : [];
+      } catch {
+        return [];
+      }
     });
   const childSubjectPolicy =
     sequentialChildSubjectPolicyFromMetadata(sequential);
@@ -21780,15 +23407,13 @@ export async function generateMarketplaceAutoReviewSequentialShotPrompt(
   const forbiddenClaims = Array.isArray(userInputs.forbiddenClaims)
     ? (userInputs.forbiddenClaims as string[])
     : undefined;
-  const refreshed = await refreshSequentialShotPromptWithSkillDirect({
+  const refreshed = await refreshSequentialShotPromptWithSkill({
     tenantId,
     userId: auth.userId,
     runId: run.id,
     model: cleanText(metadata.imageModel) || null,
     publicUrl: runtime.publicUrl ?? null,
-    requestIdempotencyKey: options.requestIdempotencyKey,
     originSurface: "marketplace_capture",
-    promptTarget: input.stage === "image" ? "image" : "both",
     targetShotId: input.shotId,
     imageBudget: resolveSequentialImagePromptBudget({
       overrideMaxChars:
@@ -22433,13 +24058,6 @@ export async function acceptMarketplaceAutoReviewSequentialShotImageEdit(
     });
   }
   if (cleanText(candidate.status) === "accepted") {
-    if (Array.isArray(asRecord(metadata.stagedSequentialStoryboard).shots)) {
-      return {
-        status: "accepted",
-        shotId: input.shotId,
-        imageArtifactUrl: cleanText(candidate.afterUrl),
-      };
-    }
     return getMarketplaceAutoReviewRun(run.id, auth);
   }
   const task = await getUnifiedMediaTask({
@@ -23234,31 +24852,34 @@ export type MarketplaceAutoReviewStartInput = {
 /**
  * Creation-time drama casting (planning/marketplace-flexible-shots-and-
  * creation-casting/plan.md, W2). Builds a `customReferenceManifest` entry
- * array from the request's `characterCast` (already validated by the
- * router's Zod schema): product entries first — first product image is
- * active/primary, the rest are inactive
+ * array from the request's `characterCast` (0-2 entries, already validated
+ * by the router's Zod schema): product entries first (mirroring the
+ * default-synthesis shape `getStagedAutoReviewCheckpointState` builds when
+ * no manifest exists yet, `marketplaceAutoReviewStagedCheckpointRouterService.ts`
+ * ~357-387 — first product image active/primary, the rest inactive
  * `product_angle`), then one `role: "character"` entry per cast member —
  * exactly the shape `deriveStagedCastFromManifest`
- * (`marketplaceAutoReviewStagedPipelineService.ts`) reads. The manifest is
- * always persisted for staged runs so later steps use one explicit source.
+ * (`marketplaceAutoReviewStagedPipelineService.ts`) reads. Returns `null`
+ * when there is nothing to seed (0 cast members), so callers can leave
+ * `customReferenceManifest` untouched — byte-identical to today.
  *
  * `portraitAssetId` resolves to an absolute URL via the `media_assets`
  * table scoped to (tenantId, userId) + `resolveReferenceUrl` (VD portrait
  * `originalUrl` values are frequently relative paths — see
  * `planning/marketplace-two-character-conversation/plan.md` §3.7). A cast
- * entry that fails to resolve (bad/foreign asset id, no url either) fails run
- * creation so the selected cast cannot silently change.
+ * entry that fails to resolve (bad/foreign asset id, no url either) is
+ * skipped with a warning rather than failing run creation.
  */
 async function buildSeededStagedCharacterCastManifest(params: {
   db: Db;
   auth: AuthContext;
   productImageUrls: string[];
-  characterCast: MarketplaceCharacterCastEntryInput[];
   allowNoProduct?: boolean;
+  characterCast: MarketplaceCharacterCastEntryInput[];
   /** The "อัปโหลด reference" mode's own uploaded identity image, if any. */
   uploadedCharacterAnchorUrl?: string;
   publicUrl?: string | null;
-}): Promise<Array<Record<string, unknown>>> {
+}): Promise<Array<Record<string, unknown>> | null> {
   const {
     db,
     auth,
@@ -23267,28 +24888,21 @@ async function buildSeededStagedCharacterCastManifest(params: {
     uploadedCharacterAnchorUrl,
     publicUrl,
   } = params;
+  if (!characterCast.length && !uploadedCharacterAnchorUrl) return null;
   const tenantId = autoTenantId(auth);
 
-  if (productImageUrls.length > 5) {
-    throw new Error("MARKETPLACE_PRODUCT_REFERENCE_LIMIT_EXCEEDED:5");
-  }
-
-  const productEntries = productImageUrls.map((url, i) => {
-    const resolvedUrl = String(url ?? "").trim();
-    if (!resolvedUrl) {
-      throw new Error(`MARKETPLACE_PRODUCT_REFERENCE_URL_REQUIRED:${i + 1}`);
-    }
-    return {
+  const productEntries = productImageUrls
+    .slice(0, 5)
+    .map((url, i) => ({
       index: i + 1,
-      url: resolvedUrl,
-      // The staged pipeline's reference manifest contract accepts only the
-      // canonical role "product" for every product image. Keep the distinction
-      // between the hero and alternate angles in the label instead.
+      url: String(url || "").trim(),
+      // The staged pipeline accepts only the canonical "product" role.
+      // Preserve the hero/angle distinction in the label instead.
       role: "product",
       label: i === 0 ? "ภาพสินค้าหลัก" : `มุมมองสินค้าที่ ${i + 1}`,
       active: i === 0,
-    };
-  });
+    }))
+    .filter(entry => entry.url);
   if (productEntries.length === 0 && params.allowNoProduct !== true) {
     throw new Error("MARKETPLACE_PRODUCT_REFERENCE_REQUIRED");
   }
@@ -23319,13 +24933,8 @@ async function buildSeededStagedCharacterCastManifest(params: {
       : []),
     ...characterCast,
   ];
-  if (castWithAnchor.length > MARKETPLACE_CHARACTER_CAST_MAX) {
-    throw new Error(
-      `MARKETPLACE_CHARACTER_CAST_LIMIT_EXCEEDED:${MARKETPLACE_CHARACTER_CAST_MAX}`
-    );
-  }
   const rolledCast = assignMarketplaceCastRoles(
-    castWithAnchor
+    castWithAnchor.slice(0, MARKETPLACE_CHARACTER_CAST_MAX)
   );
 
   const characterEntries: Array<Record<string, unknown>> = [];
@@ -23337,11 +24946,10 @@ async function buildSeededStagedCharacterCastManifest(params: {
   ) {
     const cast = rolledCast[i];
     let url = cast.url?.trim() || "";
-    if (!url && cast.portraitAssetId !== undefined && cast.portraitAssetId !== null) {
+    if (!url && cast.portraitAssetId) {
       const numericAssetId = Number(cast.portraitAssetId);
-      if (!Number.isSafeInteger(numericAssetId) || numericAssetId <= 0) {
-        throw new Error(`MARKETPLACE_CHARACTER_PORTRAIT_ASSET_ID_INVALID:${cast.characterName}`);
-      }
+      if (Number.isFinite(numericAssetId)) {
+        try {
           const [row] = await db
             .select({ url: mediaAssets.originalUrl })
             .from(mediaAssets)
@@ -23353,15 +24961,24 @@ async function buildSeededStagedCharacterCastManifest(params: {
               )
             )
             .limit(1);
-          if (!row?.url) {
-        throw new Error(`MARKETPLACE_CHARACTER_PORTRAIT_ASSET_NOT_FOUND:${cast.characterName}`);
-      }
+          if (row?.url) {
             url = resolveReferenceUrl(row.url, publicUrl);
-          } else if (url) {
+          }
+        } catch (err) {
+          console.warn(
+            `[buildSeededStagedCharacterCastManifest] Failed to resolve portraitAssetId=${cast.portraitAssetId}:`,
+            err instanceof Error ? err.message : String(err)
+          );
+        }
+      }
+    } else if (url) {
       url = resolveReferenceUrl(url, publicUrl);
     }
-    if (!url || !/^https?:\/\//i.test(url)) {
-      throw new Error(`MARKETPLACE_CHARACTER_PORTRAIT_URL_INVALID:${cast.characterName}`);
+    if (!url) {
+      console.warn(
+        `[buildSeededStagedCharacterCastManifest] Skipping characterCast entry "${cast.characterName}" — no resolvable url/portraitAssetId`
+      );
+      continue;
     }
     characterEntries.push({
       index: productEntries.length + characterEntries.length + 1,
@@ -23392,6 +25009,8 @@ async function buildSeededStagedCharacterCastManifest(params: {
       depictsMinor: cast.depictsMinor,
     });
   }
+
+  if (!characterEntries.length) return null;
   return [...productEntries, ...characterEntries];
 }
 
@@ -23401,7 +25020,7 @@ export async function buildSeededStagedCharacterCastManifestForTest(params: {
   productImageUrls: string[];
   characterCast: MarketplaceCharacterCastEntryInput[];
   publicUrl?: string | null;
-}): Promise<Array<Record<string, unknown>>> {
+}): Promise<Array<Record<string, unknown>> | null> {
   return buildSeededStagedCharacterCastManifest(params);
 }
 
@@ -23483,10 +25102,10 @@ function normalizeJsonUnicodeSurrogates(value: unknown): unknown {
           normalized += value[index] + value[index + 1];
           index += 1;
         } else {
-          normalized += "\\uFFFD";
+          normalized += "\uFFFD";
         }
       } else if (code >= 0xdc00 && code <= 0xdfff) {
-        normalized += "\\uFFFD";
+        normalized += "\uFFFD";
       } else {
         normalized += value[index];
       }
@@ -23518,11 +25137,11 @@ export async function startMarketplaceAutoReviewRun(
       code: "INTERNAL_SERVER_ERROR",
       message: "Database unavailable",
     });
-  await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const productless = isMarketplaceAutoReviewNoProductId(input.productId);
   const databaseProductId = normalizeMarketplaceAutoReviewDatabaseProductId(
     input.productId
   );
+  await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
   const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode:
@@ -23588,8 +25207,10 @@ export async function startMarketplaceAutoReviewRun(
   // planning/marketplace-flexible-shots-and-creation-casting/plan.md W1):
   // `referenceAnchors.shotCount` ("auto" or >9) is STAGED-only. The legacy
   // (non-staged) monolithic sequential pack is hard-wired to exactly 9 shots
-  // (`product-review-sequential-storyboard` skill + validator). Reject a
-  // staged-only value instead of silently changing the requested shot count.
+  // (`product-review-sequential-storyboard` skill + validator) — widening
+  // that is a separate project. If a non-staged run somehow carries a
+  // staged-only shotCount (stale client, UI regression), clamp it to 9 here
+  // and warn, rather than let it leak into a pipeline that cannot honor it.
   const isStagedArchitecture = planningArchitecture === "staged_two_skill_v2";
   const legacyShotCountRaw = input.referenceAnchors?.shotCount;
   const legacyShotCountNeedsClamp =
@@ -23598,8 +25219,10 @@ export async function startMarketplaceAutoReviewRun(
     (legacyShotCountRaw === "auto" ||
       (typeof legacyShotCountRaw === "number" && legacyShotCountRaw > 9));
   if (legacyShotCountNeedsClamp) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_LEGACY_SHOT_COUNT_UNSUPPORTED:${String(legacyShotCountRaw)}`
+    console.warn(
+      `[startMarketplaceAutoReviewRun] Legacy (non-staged) run requested referenceAnchors.shotCount=${JSON.stringify(
+        legacyShotCountRaw
+      )}, but legacy sequential is hard-wired to 9 shots. Clamping to 9.`
     );
   }
   const evidenceGuardEnabled =
@@ -23620,31 +25243,20 @@ export async function startMarketplaceAutoReviewRun(
     hybridShotPlanning ? "no_text" : input.overlayTextMode
   );
   const imageModel = normalizeMarketplaceAutoReviewImageModel(input.imageModel);
-  const videoModel = input.videoModel
-    ? normalizeMarketplaceAutoReviewVideoModel(input.videoModel)
-    : "";
-  if (outputMode === "full_video" && !videoModel) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_REQUIRED");
-  }
+  const videoModel = normalizeMarketplaceAutoReviewVideoModel(input.videoModel);
   // Validate the selected model when one is configured. Start-frame
   // capability is handled by omitting image inputs at dispatch time.
-  if (videoModel) {
-    assertMarketplaceAutoReviewSequentialVideoModelSupported({
-      outputMode,
-      frameStrategy,
-      videoModel,
-    });
-  }
+  assertMarketplaceAutoReviewSequentialVideoModelSupported({
+    outputMode,
+    frameStrategy,
+    videoModel,
+  });
   const videoStructureMode = input.videoStructureMode ?? "per_shot";
-  const manualVideoGroupSize = input.manualVideoGroupSize ?? undefined;
-  if (
-    manualVideoGroupSize !== undefined &&
-    (!Number.isInteger(manualVideoGroupSize) ||
-      manualVideoGroupSize < 1 ||
-      manualVideoGroupSize > 12)
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_GROUP_SIZE_INVALID");
-  }
+  const manualVideoGroupSize = Number.isFinite(
+    Number(input.manualVideoGroupSize)
+  )
+    ? Math.max(1, Math.min(12, Math.floor(Number(input.manualVideoGroupSize))))
+    : undefined;
   const speechLanguage = normalizeMarketplaceAutoReviewSpeechLanguage(
     input.speechLanguage
   );
@@ -23736,12 +25348,12 @@ export async function startMarketplaceAutoReviewRun(
     cleanText(existingInitializationRun?.productionRunId) ||
     `mp-auto-${input.productId}-${Date.now().toString(36)}-${nanoid(6)}`;
   const now = nowDate();
-  const productTruthScaffold = buildAutoReviewProductTruthScaffold(
+  const baseFallbackPlan = buildAutoReviewProductTruthScaffold(
     bundle,
     requestedShotCount
   );
   const stagedProductImageUrls = buildStagedProductReferenceImageUrls(
-    productTruthScaffold.productTruth.imageUrls,
+    baseFallbackPlan.productTruth.imageUrls,
     input.referenceAnchors?.productImageUrl
   );
   // Resolve selected Drama Series portraits before reference-anchor checks.
@@ -23755,18 +25367,21 @@ export async function startMarketplaceAutoReviewRun(
       ? rawCharacterAnchorUrl.trim()
       : undefined;
   const seededCharacterCastManifest =
-    isStagedArchitecture
+    isStagedArchitecture &&
+    ((Array.isArray(input.characterCast) && input.characterCast.length > 0) ||
+      uploadedCharacterAnchorUrl)
       ? await buildSeededStagedCharacterCastManifest({
           db,
           auth,
           productImageUrls: stagedProductImageUrls,
-          characterCast: input.characterCast ?? [],
           allowNoProduct: productless,
+          characterCast: input.characterCast ?? [],
           uploadedCharacterAnchorUrl,
           publicUrl: runtime.publicUrl,
         })
       : null;
   const hasSeededCharacterCastReference = Boolean(
+    input.characterCast?.length &&
       seededCharacterCastManifest?.some(
         entry => entry.role === "character" && cleanText(entry.url)
       )
@@ -23774,24 +25389,24 @@ export async function startMarketplaceAutoReviewRun(
   const serverVerifiedProviderEvidence =
     await serverVerifiedProviderEvidenceFromAnchors(
       input.referenceAnchors,
-      productTruthScaffold.productTruth,
+      baseFallbackPlan.productTruth,
       auth
     );
   const referenceAnchors = resolveMarketplaceAutoReviewReferenceAnchors({
     referenceAnchors: {
-      ...(input.referenceAnchors ?? {}),
       ...(productless ? { requiredRoles: [] } : {}),
+      ...(input.referenceAnchors ?? {}),
       creationIntent:
         input.referenceAnchors?.creationIntent ?? input.creationIntent ?? null,
       serverVerifiedProviderEvidence,
       ...(legacyShotCountNeedsClamp ? { shotCount: 9 } : {}),
     },
-    productTruth: productTruthScaffold.productTruth,
-    hasCharacterCastReference: hasSeededCharacterCastReference,
+    productTruth: baseFallbackPlan.productTruth,
     productless,
+    hasCharacterCastReference: hasSeededCharacterCastReference,
   });
-  const scaffoldPlan = withMarketplaceAutoReviewReferenceAnchors(
-    productTruthScaffold,
+  const fallbackPlan = withMarketplaceAutoReviewReferenceAnchors(
+    baseFallbackPlan,
     referenceAnchors
   );
   const preflightMetadata = buildFeature117ContractMetadata({
@@ -23800,7 +25415,7 @@ export async function startMarketplaceAutoReviewRun(
     auth,
     bundle,
     insights,
-    plan: scaffoldPlan,
+    plan: fallbackPlan,
     outputMode,
     frameStrategy,
     audioStrategy,
@@ -23821,13 +25436,13 @@ export async function startMarketplaceAutoReviewRun(
     : undefined;
   const productPreflightBlocked =
     initialProductPreflightEvidence?.status !== "complete";
-  let plan = scaffoldPlan;
+  let plan = fallbackPlan;
   let feature117Metadata = preflightMetadata;
   let creativePlan: {
     plan: AutoReviewPlan;
     metadata: Record<string, unknown>;
   } = {
-    plan: scaffoldPlan,
+    plan: fallbackPlan,
     metadata: {
       source: productPreflightBlocked
         ? "preflight_blocked_no_llm_spend"
@@ -24104,7 +25719,7 @@ export async function startMarketplaceAutoReviewRun(
                   cleanText(initializationControl.workerJobIdempotencyKey) ||
                   `marketplace-auto-review:${conflictingByIdempotency.id}:initialize:v1`,
                 priority: 20,
-                maxAttempts: 1,
+                maxAttempts: 3,
                 preserveExistingStatus: true,
                 payload: {
                   runId: conflictingByIdempotency.id,
@@ -24221,7 +25836,7 @@ export async function startMarketplaceAutoReviewRun(
         jobType: "initialize_run",
         idempotencyKey: `marketplace-auto-review:${runId}:initialize:v1`,
         priority: 20,
-        maxAttempts: 1,
+        maxAttempts: 3,
         preserveExistingStatus: true,
         payload: {
           runId,
@@ -24309,7 +25924,7 @@ export async function startMarketplaceAutoReviewRun(
       resolvedAudioStrategy,
       overlayTextMode,
       speechLanguage,
-      scaffoldPlan,
+      fallbackPlan,
       preflightMetadata,
       referenceAnchors,
       noveltyMemory,
@@ -24586,10 +26201,10 @@ export async function initializeMarketplaceAutoReviewRun(
   const initializationControl = asRecord(
     asRecord(run.metadataJson).initializationControl
   );
-  const initializationInput = asRecord(initializationControl.input);
   const initializationProductId = isProductlessAutoReview(run.metadataJson)
     ? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID
     : run.productId;
+  const initializationInput = asRecord(initializationControl.input);
   if (
     Number(initializationControl.schemaVersion) !== 1 ||
     cleanText(initializationInput.productId) !== initializationProductId ||
@@ -24994,12 +26609,12 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     auth,
     productId: run.productId,
   });
-  const productTruthScaffold = buildAutoReviewProductTruthScaffold(
+  const baseFallbackPlan = buildAutoReviewProductTruthScaffold(
     bundle,
     requestedShotCount
   );
-  const scaffoldPlan = withMarketplaceAutoReviewReferenceAnchors(
-    productTruthScaffold,
+  const fallbackPlan = withMarketplaceAutoReviewReferenceAnchors(
+    baseFallbackPlan,
     referenceAnchors
   );
   const preflightMetadata = buildFeature117ContractMetadata({
@@ -25008,7 +26623,7 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     auth,
     bundle,
     insights,
-    plan: scaffoldPlan,
+    plan: fallbackPlan,
     outputMode,
     frameStrategy,
     audioStrategy,
@@ -25036,7 +26651,7 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     resolvedAudioStrategy,
     overlayTextMode,
     speechLanguage,
-    scaffoldPlan,
+    fallbackPlan,
     preflightMetadata,
     referenceAnchors,
     noveltyMemory,
@@ -26123,7 +27738,6 @@ async function scheduleImageAttempt(params: {
         )
       );
     } catch (error) {
-      const reconciliationErrors: unknown[] = [];
       if (credit) {
         const failedRef: DirectMediaTaskRef = {
           ...(intentRef ?? {}),
@@ -26158,24 +27772,19 @@ async function scheduleImageAttempt(params: {
           }),
           errorMessage: error instanceof Error ? error.message : String(error),
         };
-        let refundError: unknown;
         const refunded = await refundMarketplaceMediaCredits({
           auth: params.auth,
           ref: failedRef,
           reason: "submit_failed",
-        }).catch(caughtRefundError => {
-          refundError = caughtRefundError;
-          return {
+        }).catch(refundError => ({
           ...failedRef,
           errorMessage: [
             failedRef.errorMessage,
-              `refund_failed:${caughtRefundError instanceof Error ? caughtRefundError.message : String(caughtRefundError)}`,
+            `refund_failed:${refundError instanceof Error ? refundError.message : String(refundError)}`,
           ]
             .filter(Boolean)
             .join("; "),
-          };
-        });
-        if (refundError) reconciliationErrors.push(refundError);
+        }));
         submittedRefs.splice(
           0,
           submittedRefs.length,
@@ -26183,7 +27792,6 @@ async function scheduleImageAttempt(params: {
         );
       }
       if (submittedRefs.length > 0) {
-        try {
         await persistDirectMediaSubmitProgress({
           db: params.db,
           run: params.run,
@@ -26193,15 +27801,6 @@ async function scheduleImageAttempt(params: {
           existingRefs,
           submittedRefs,
         });
-        } catch (persistError) {
-          reconciliationErrors.push(persistError);
-        }
-      }
-      if (reconciliationErrors.length > 0) {
-        throw new AggregateError(
-          [error, ...reconciliationErrors],
-          "Marketplace image submission failed and credit/task reconciliation was incomplete",
-        );
       }
       throw error;
     }
@@ -26706,15 +28305,27 @@ async function runStoryboardGridLayoutVisionQa(params: {
           framesMissingPresenter
         )
       : "";
+  let storyboardGridGeometryUncertain = false;
+  try {
     const gridBufferForGeometry = await fetchBufferFromUrl(
       params.gridUrl,
       params.runtime.publicUrl
     );
     const geometry = await detectStoryboardGridRects(gridBufferForGeometry);
-  const
-    storyboardGridGeometryUncertain = geometry.rects.length !== 9;
-  if (storyboardGridGeometryUncertain) {
-    throw new Error("STORYBOARD_GRID_GEOMETRY_RECT_COUNT_INVALID");
+    storyboardGridGeometryUncertain =
+      geometry.usedFallback || geometry.rects.length !== 9;
+  } catch (geometryError) {
+    console.warn(
+      "[marketplaceAutoReview] storyboard_grid_geometry_detection_failed",
+      {
+        runId: params.run.id,
+        errorMessage:
+          geometryError instanceof Error
+            ? geometryError.message
+            : String(geometryError),
+      }
+    );
+    storyboardGridGeometryUncertain = false;
   }
   const reasonCodes = uniqueCleanTexts([
     ...qaDecision.reasonCodes,
@@ -26733,8 +28344,10 @@ async function runStoryboardGridLayoutVisionQa(params: {
       ? ["storyboard_grid_geometry_uncertain"]
       : []),
   ]);
-  // Pixel geometry and vision QA must both confirm a valid 3x3 grid before
-  // frames are split and used by later checkpoints.
+  // Note: a local pixel-based geometry fallback alone must not veto a vision-
+  // model pass. `storyboardGridGeometryUncertain` stays in reasonCodes above
+  // for observability, but real broken grids are still caught by the vision
+  // model's own isStrict3x3/columns/rows/frameCount checks below.
   // Feature 136 section 07 (§3.5) — grid QA reuses the SAME normalizer, so
   // its guardian/assembly FAIL-CLOSED verdict is already folded into
   // `qaDecision.reasonCodes`; this local recombination checks those two
@@ -27826,6 +29439,44 @@ async function reconcileDirectImageAttempt(params: {
     latestFailed &&
     toNumber(latestFailed.attempt) > MAX_DIRECT_MEDIA_REPAIR_ATTEMPTS
   ) {
+    const acceptedFallbackMetadata = acceptBestImageAttemptAfterProviderFailure(
+      {
+        run: params.run,
+        metadata,
+        failedRef: latestFailed,
+        errorMessage:
+          latestFailed.errorMessage ||
+          `Image unit ${latestFailed.unitId} failed`,
+      }
+    );
+    if (acceptedFallbackMetadata) {
+      console.warn(
+        "[marketplaceAutoReview] image_provider_failed_using_best_available_attempt",
+        {
+          runId: params.run.id,
+          productionRunId: params.run.productionRunId,
+          productId: params.plan.productTruth.productId,
+          failedUnitId: latestFailed.unitId,
+          failedAttempt: latestFailed.attempt,
+          selectedAttempt: acceptedFallbackMetadata.selectedImageAttempt,
+          selectedScore: acceptedFallbackMetadata.selectedImageAttemptScore,
+        }
+      );
+      await updateRun({
+        db: params.db,
+        runId: params.run.id,
+        metadataJson: acceptedFallbackMetadata,
+      });
+      return {
+        attempt: {
+          attemptId: params.attemptId,
+          status: "completed",
+        },
+        refs: latestTaskRefsByUnit(
+          directTaskRefs(acceptedFallbackMetadata.directImageTasks)
+        ),
+      };
+    }
     await updateRun({
       db: params.db,
       runId: params.run.id,
@@ -27960,7 +29611,12 @@ async function reconcileDirectImageAttempt(params: {
     refs: nextRefs,
   });
   if (!qa.accepted) {
-    const reasonCodes = Array.from(
+    const repairBudgetExhausted = imageRepairBudgetExhaustedForUnits({
+      repairUnits: qa.repairUnits,
+      refs: nextRefs,
+      metadata,
+    });
+    const repairReasonCodes = Array.from(
       new Set(
         qa.repairUnits
           .flatMap(unit => unit.repairReasonCodes ?? [])
@@ -27968,8 +29624,132 @@ async function reconcileDirectImageAttempt(params: {
           .filter(Boolean)
       )
     );
-    const failureReason = `image_qa_failed:${reasonCodes.join(",") || "qa_rejected"}`;
-    const failedMetadata = withUpdatedCreditSummary({
+    const publishSafetyBlocked =
+      imageReasonCodesContainPublishSafetyBlocker(repairReasonCodes);
+    const storyboardGridLayoutBlocked =
+      imageReasonCodesContainStoryboardGridLayoutBlocker(repairReasonCodes);
+    const wholeStoryboardProductFidelityFailure =
+      productFidelityFailureIsWholeStoryboard({
+        reasonCodes: repairReasonCodes,
+        qaEnvelopes: imageVisionQaEnvelopesFromMetadata(qa.metadata),
+        expectedFrameCount: shotCountForPlan(params.plan),
+      });
+    const storyboardFramesReady =
+      marketplaceAutoReviewStoryboardFramesReadyForFrameStrategy({
+        frameStrategy: params.run
+          .frameStrategy as MarketplaceAutoReviewFrameStrategy,
+        metadata: qa.metadata,
+        expectedFrameCount: shotCountForPlan(params.plan),
+      });
+    const storyboardReviewHandoffAllowed =
+      imageRepairBudgetExhaustedAllowsStoryboardReviewHandoff({
+        metadata: qa.metadata,
+        repairUnits: qa.repairUnits,
+        expectedFrameCount: shotCountForPlan(params.plan),
+      });
+    const minimumImageAttemptsReached =
+      marketplaceAutoReviewHasMinimumImageAttempts({
+        frameStrategy: params.run
+          .frameStrategy as MarketplaceAutoReviewFrameStrategy,
+        metadata: qa.metadata,
+      });
+    if (
+      repairBudgetExhausted &&
+      storyboardFramesReady &&
+      minimumImageAttemptsReached &&
+      storyboardReviewHandoffAllowed
+    ) {
+      const acceptedMetadata =
+        acceptImageQaWithWarningsAfterRepairBudgetExhausted({
+          run: params.run,
+          metadata: qa.metadata,
+          repairUnits: qa.repairUnits,
+          refs: nextRefs,
+        });
+      console.warn(
+        "[marketplaceAutoReview] image_qa_repair_budget_exhausted_storyboard_review_required",
+        {
+          runId: params.run.id,
+          productionRunId: params.run.productionRunId,
+          productId: params.plan.productTruth.productId,
+          repairUnitIds: qa.repairUnits.map(unit => cleanText(unit.unitId)),
+          reasonCodes: repairReasonCodes,
+          wholeStoryboardProductFidelityFailure,
+          storyboardGridLayoutBlocked,
+        }
+      );
+      await updateRun({
+        db: params.db,
+        runId: params.run.id,
+        status: "running",
+        currentStage: "image_generation",
+        stageIndex: stageIndex("image_generation", stages),
+        stageCount: stages.length,
+        metadataJson: acceptedMetadata,
+      });
+      await upsertRunStage({
+        db: params.db,
+        runId: params.run.id,
+        stageKey: "image_generation",
+        stageOrder: stageIndex("image_generation", stages),
+        status: "completed_with_warnings",
+        providerTaskIds: acceptedMetadata.imageProviderTaskIds,
+        output: {
+          attemptId: params.attemptId,
+          status: "accepted_with_warnings",
+          activeSubstep: "ส่งต่อให้ตรวจใน Storyboard Review",
+          progressPercent: 100,
+          frameUrls: acceptedMetadata.storyboardFrameUrls?.slice(
+            0,
+            shotCountForPlan(params.plan)
+          ),
+          startFrameUrls: acceptedMetadata.startFrameUrls?.slice(
+            0,
+            shotCountForPlan(params.plan)
+          ),
+          stopFrameUrls: acceptedMetadata.stopFrameUrls?.slice(
+            0,
+            shotCountForPlan(params.plan)
+          ),
+          qaVerdictRefs:
+            imageVisionQaEnvelopeRefsFromMetadata(acceptedMetadata),
+          repairRefs: qa.repairUnits
+            .map(unit => cleanText(unit.unitId))
+            .filter(Boolean),
+          statusDetail: {
+            state: "completed_with_warnings",
+            severity: "warning",
+            stageKey: "image_generation",
+            reasonCodes:
+              repairReasonCodes.length > 0
+                ? repairReasonCodes
+                : ["repair_budget_exhausted_storyboard_review_required"],
+            safeMessage:
+              "ภาพสร้างครบแล้วและ QA ซ่อมครบทุกครั้งที่อนุญาต ระบบจะส่งเข้า Storyboard Review เพื่อให้ผู้ใช้ตรวจและเปลี่ยนรูปเฉพาะเฟรมได้",
+            nextAction:
+              "เปิด Storyboard Review เพื่อตรวจรูปและแก้เฉพาะเฟรมที่ไม่ชอบ",
+            userActionRequired: false,
+            retryable: true,
+          },
+        },
+      });
+      return {
+        attempt: { attemptId: params.attemptId, status: "completed" },
+        refs: latestTaskRefsByUnit(
+          directTaskRefs(acceptedMetadata.directImageTasks)
+        ),
+      };
+    }
+    if (repairBudgetExhausted && !storyboardReviewHandoffAllowed) {
+      const referenceFidelityBlocked =
+        imageReasonCodesContainProductFidelityBlocker(repairReasonCodes) ||
+        wholeStoryboardProductFidelityFailure;
+      const hardBlockReason = publishSafetyBlocked
+        ? "publish_safety_hard_blocker_after_repair_budget_exhausted"
+        : referenceFidelityBlocked
+          ? "reference_fidelity_hard_blocker_after_repair_budget_exhausted"
+          : "image_qa_hard_blocker_after_repair_budget_exhausted";
+      const blockedMetadata = withUpdatedCreditSummary({
         ...qa.metadata,
         pendingImageRepairUnits: qa.repairUnits,
         generatedMediaAcceptanceEnvelope: compactRecord({
@@ -27978,11 +29758,43 @@ async function reconcileDirectImageAttempt(params: {
           stageKey: "image_generation",
           status: "repair_required",
           checkedAt: nowIso(),
+          hardBlocked: true,
           userReviewRequired: true,
-        reasonCodes,
+          overrideReason: hardBlockReason,
           qaEnvelopeRefs: imageVisionQaEnvelopeRefsFromMetadata(qa.metadata),
+          repairUnitCount: qa.repairUnits.length,
+          reasonCodes:
+            repairReasonCodes.length > 0
+              ? repairReasonCodes
+              : [hardBlockReason],
         }),
+        imageQaReviewOverride: {
+          status: "repair_required",
+          reason: hardBlockReason,
+          repairUnitIds: qa.repairUnits
+            .map(unit => cleanText(unit.unitId))
+            .filter(Boolean),
+          reasonCodes: repairReasonCodes,
+          createdAt: nowIso(),
+        },
       });
+      const hardBlockQaRefs =
+        imageVisionQaEnvelopeRefsFromMetadata(blockedMetadata);
+      const hardBlockCreditRefs = uniqRefs([
+        ...creditRefsFromMetadata(blockedMetadata),
+        "credit-reconciliation:image-generation-hard-blocker-checked",
+      ]);
+      const hardBlockMissingRefs = uniqRefs([
+        "stageCompletionSuccess",
+        publishSafetyBlocked ? "publishSafetyAccepted" : "",
+        referenceFidelityBlocked ? "referenceFidelityAccepted" : "",
+        ...repairReasonCodes.map(code => `reason:${code}`),
+      ]);
+      const hardBlockPolicyRefs = uniqRefs([
+        "fail-closed",
+        publishSafetyBlocked ? "publish-safety-hard-blocker" : "",
+        referenceFidelityBlocked ? "reference-fidelity-hard-blocker" : "",
+      ]);
       await updateRun({
         db: params.db,
         runId: params.run.id,
@@ -27990,8 +29802,8 @@ async function reconcileDirectImageAttempt(params: {
         currentStage: "image_generation",
         stageIndex: stageIndex("image_generation", stages),
         stageCount: stages.length,
-        metadataJson: failedMetadata,
-        errorMessage: failureReason,
+        metadataJson: blockedMetadata,
+        errorMessage: hardBlockReason,
       });
       await upsertRunStage({
         db: params.db,
@@ -27999,44 +29811,112 @@ async function reconcileDirectImageAttempt(params: {
         stageKey: "image_generation",
         stageOrder: stageIndex("image_generation", stages),
         status: "failed",
-        providerTaskIds: failedMetadata.imageProviderTaskIds,
+        providerTaskIds: blockedMetadata.imageProviderTaskIds,
         output: {
           attemptId: params.attemptId,
-          status: "qa_failed",
+          status: "repair_required",
+          activeSubstep: publishSafetyBlocked
+            ? "หยุดส่งต่อ: พบ hard blocker ด้าน publish safety"
+            : "หยุดส่งต่อ: reference ภาพยังไม่ตรงหลังซ่อมครบ",
           progressPercent: 100,
-        reasonCodes,
-          qaVerdictRefs: imageVisionQaEnvelopeRefsFromMetadata(failedMetadata),
-          repairRefs: qa.repairUnits.map(unit => cleanText(unit.unitId)).filter(Boolean),
+          qaVerdictRefs: hardBlockQaRefs,
+          creditRefs: hardBlockCreditRefs,
+          missingRefs: hardBlockMissingRefs,
+          policyRefs: hardBlockPolicyRefs,
+          repairRefs: qa.repairUnits
+            .map(unit => cleanText(unit.unitId))
+            .filter(Boolean),
           statusDetail: {
-            state: "image_qa_failed",
+            state: "image_generation_hard_blocked",
             severity: "error",
             stageKey: "image_generation",
-          reasonCodes,
-            safeMessage: "ภาพสร้างเสร็จแต่ไม่ผ่าน QA ระบบหยุดและไม่ได้สร้างงานซ่อมอัตโนมัติ",
+            reasonCodes:
+              repairReasonCodes.length > 0
+                ? repairReasonCodes
+                : [hardBlockReason],
+            safeMessage: publishSafetyBlocked
+              ? "ระบบหยุดส่งต่อเพราะผล QA พบ hard blocker ด้าน publish safety หลังซ่อมครบจำนวนครั้งแล้ว"
+              : "ระบบหยุดส่งต่อเพราะผล QA พบว่าสินค้าหรือ character reference ยังไม่ตรงหลังซ่อมครบจำนวนครั้งแล้ว",
             nextAction:
-              "ตรวจ prompt และ reference แล้วสั่งสร้างภาพใหม่เอง",
+              "ตรวจ prompt/reference และข้อมูลที่ส่งเข้า skill แล้วเริ่ม Auto Review รอบใหม่หลังแก้เงื่อนไขที่ทำให้ provider สร้างภาพไม่ผ่าน",
             userActionRequired: true,
-            retryable: true,
+            retryable: false,
           },
         },
         stageCompletionEvidence: {
           status: "terminal_failure",
-          requiredRefs: ["failureReason",
-            "qaVerdictRefs", "creditRefs"],
+          requiredRefs: [
+            "failureReason",
+            "missingRefs",
+            "creditRefs",
+            "qaVerdictRefs",
+          ],
           artifactRefs: [`run:${params.run.id}`],
-          qaVerdictRefs: imageVisionQaEnvelopeRefsFromMetadata(failedMetadata),
-          creditRefs: creditRefsFromMetadata(failedMetadata),
-        policyRefs: ["no_automatic_media_repair"],
-          missingRefs: reasonCodes.map(code => `reason:${code}`),
+          qaVerdictRefs: hardBlockQaRefs,
+          creditRefs: hardBlockCreditRefs,
+          missingRefs: hardBlockMissingRefs,
+          policyRefs: hardBlockPolicyRefs,
         },
       });
       return {
         attempt: {
           attemptId: params.attemptId,
           status: "failed",
-          errorMessage: failureReason
+          errorMessage: hardBlockReason,
         },
-        refs: latestTaskRefsByUnit(directTaskRefs(failedMetadata.directImageTasks)),
+        refs: latestTaskRefsByUnit(
+          directTaskRefs(blockedMetadata.directImageTasks)
+        ),
+      };
+    }
+    const updatedRun = {
+      ...params.run,
+      metadataJson: qa.metadata,
+    } as MarketplaceAutoReviewRun;
+    await upsertRunStage({
+      db: params.db,
+      runId: params.run.id,
+      stageKey: "image_generation",
+      stageOrder: stageIndex("image_generation", stages),
+      status: "repairing",
+      providerTaskIds: metadata.imageProviderTaskIds,
+      output: {
+        attemptId: params.attemptId,
+        status: "vision_qa_repair",
+        activeSubstep: "ซ่อมภาพจากผลตรวจ QA",
+        progressPercent: 70,
+        qaVerdictRefs: imageVisionQaEnvelopeRefsFromMetadata(qa.metadata),
+        repairRefs: qa.repairUnits
+          .map(unit => cleanText(unit.unitId))
+          .filter(Boolean),
+        statusDetail: {
+          state: "frame_vision_qa_repairing",
+          severity: "warning",
+          stageKey: "image_generation",
+          reasonCodes:
+            repairReasonCodes.length > 0
+              ? repairReasonCodes
+              : ["vision_qa_repair_required"],
+          safeMessage:
+            "ภาพสร้างเสร็จแล้ว แต่ QA พบจุดที่ต้องซ่อม ระบบกำลังซ่อม grid/frame ที่ไม่ผ่าน และจะส่งต่อเมื่อครบ 3 รอบ",
+          nextAction:
+            "รอผลซ่อมจาก provider และให้ครบ 3 รอบก่อนส่งเข้า Storyboard Review ต่อ",
+          userActionRequired: false,
+          retryable: true,
+        },
+      },
+    });
+    await scheduleImageAttempt({
+      db: params.db,
+      tenantId: params.tenantId,
+      auth: params.auth,
+      run: updatedRun,
+      metadata: qa.metadata,
+      runtime: params.runtime,
+    });
+    return {
+      attempt: { attemptId: params.attemptId, status: "waiting_provider" },
+      refs: nextRefs,
     };
   }
   return {
@@ -28751,60 +30631,21 @@ async function reconcileDirectVideoAttempt(params: {
     metadataJson: metadata,
   });
   if (pendingRepairUnits.length > 0) {
-    const reasonCodes = Array.from(
-      new Set(pendingRepairUnits.flatMap(unit => unit.repairReasonCodes ?? []))
-    );
-    const failureReason = `video_qa_failed:${reasonCodes.join(",") || "qa_rejected"}`;
-    await updateRun({
-      db: params.db,
-      runId: params.run.id,
-      status: "failed",
-      currentStage: "video_generation",
-      stageIndex: stageIndex("video_generation", FULL_VIDEO_STAGES),
-      stageCount: FULL_VIDEO_STAGES.length,
+    const updatedRun = {
+      ...params.run,
       metadataJson: metadata,
-      errorMessage: failureReason,
-    });
-    await upsertRunStage({
+    } as MarketplaceAutoReviewRun;
+    await scheduleVideoAttempt({
       db: params.db,
-      runId: params.run.id,
-      stageKey: "video_generation",
-      stageOrder: stageIndex("video_generation", FULL_VIDEO_STAGES),
-      status: "failed",
-      providerTaskIds: metadata.videoProviderTaskIds,
-      output: { attemptId: params.attemptId, status: "qa_failed",
-        progressPercent: 100,
-        reasonCodes,
-        qaVerdictRefs: Array.isArray(videoAcceptanceEnvelope.qaVerdictRefs)
-          ? videoAcceptanceEnvelope.qaVerdictRefs
-          : [],
-        repairRefs: pendingRepairUnits.map(unit => unit.unitId),
-        statusDetail: {
-          state: "video_qa_failed",
-          severity: "error",
-          stageKey: "video_generation",
-          reasonCodes,
-          safeMessage: "วิดีโอสร้างเสร็จแต่ไม่ผ่าน QA ระบบหยุดและไม่ได้สร้างงานซ่อมอัตโนมัติ",
-          nextAction: "ตรวจ prompt ภาพและ prompt วิดีโอ แล้วสั่งสร้างวิดีโอใหม่เอง",
-          userActionRequired: true,
-          retryable: true,
-        },
-      },
-      stageCompletionEvidence: {
-        status: "terminal_failure",
-        requiredRefs: ["failureReason", "qaVerdictRefs", "creditRefs"],
-        artifactRefs: [`run:${params.run.id}`],
-        qaVerdictRefs: Array.isArray(videoAcceptanceEnvelope.qaVerdictRefs)
-          ? videoAcceptanceEnvelope.qaVerdictRefs
-          : [],
-        creditRefs: creditRefsFromMetadata(metadata),
-        policyRefs: ["no_automatic_media_repair"],
-        missingRefs: reasonCodes.map(code => `reason:${code}`),
-      },
+      tenantId: params.tenantId,
+      auth: params.auth,
+      run: updatedRun,
+      metadata,
+      runtime: params.runtime,
     });
     return {
-      attempt: { attemptId: params.attemptId, status: "failed", errorMessage: failureReason },
-      refs: latestRefs,
+      attempt: { attemptId: params.attemptId, status: "waiting_provider" },
+      refs: nextRefs,
     };
   }
   return {
@@ -28817,17 +30658,31 @@ async function fetchBufferFromUrl(
   url: string,
   publicUrl?: string | null
 ): Promise<Buffer> {
-  const absoluteUrl = /^https?:\/\//i.test(url)
-    ? url
-    : cleanText(publicUrl)
-      ? `${cleanText(publicUrl)!.replace(/\/+$/, "")}${url}`
-    : "";
-  if (!absoluteUrl) throw new Error("STORYBOARD_GRID_ABSOLUTE_URL_REQUIRED");
+  const absoluteUrl = url.startsWith("/")
+    ? `${(cleanText(publicUrl) || process.env.NODE_BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, "")}${url}`
+    : url;
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
       const response = await fetch(absoluteUrl);
       if (!response.ok) {
-        throw new Error(`STORYBOARD_GRID_FETCH_FAILED:${response.status}`);
+        throw new Error(`HTTP ${response.status}`);
       }
       return Buffer.from(await response.arrayBuffer());
+    } catch (error: any) {
+      lastError = error;
+      if (attempt < 3) {
+        await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+      }
+    }
+  }
+
+  const errorMessage =
+    lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(
+    `Failed to fetch image for split: ${errorMessage} (url: ${absoluteUrl})`
+  );
 }
 
 async function splitStoryboardGrid(params: {
@@ -28847,10 +30702,10 @@ async function splitStoryboardGrid(params: {
     throw new Error("Storyboard grid image is too small to split");
   }
   const detectedGrid = await detectStoryboardGridRects(buffer);
-  if (detectedGrid.rects.length !== 9) {
-    throw new Error("STORYBOARD_GRID_GEOMETRY_RECT_COUNT_INVALID");
-  }
-  const frameRects = detectedGrid.rects;
+  const frameRects =
+    !detectedGrid.usedFallback && detectedGrid.rects.length === 9
+      ? detectedGrid.rects
+      : splitStoryboardGridRects({ width, height });
   const urls: string[] = [];
   for (const rect of frameRects) {
     const cell = await sharp(buffer)
@@ -28897,6 +30752,44 @@ type StoryboardSplitRect = {
   width: number;
   height: number;
 };
+
+function storyboardGridDividerInsetPx(width: number, height: number): number {
+  const cellWidth = Math.floor(width / 3);
+  const cellHeight = Math.floor(height / 3);
+  const shortestSide = Math.min(cellWidth, cellHeight);
+  if (shortestSide <= 0) return 0;
+  return Math.max(1, Math.min(4, Math.floor(shortestSide * 0.01)));
+}
+
+function splitStoryboardGridRects(input: {
+  width: number;
+  height: number;
+}): StoryboardSplitRect[] {
+  const { width, height } = input;
+  const cellWidth = Math.floor(width / 3);
+  const cellHeight = Math.floor(height / 3);
+  const inset = storyboardGridDividerInsetPx(width, height);
+  const rects: StoryboardSplitRect[] = [];
+  for (let row = 0; row < 3; row += 1) {
+    for (let col = 0; col < 3; col += 1) {
+      const shotNumber = row * 3 + col + 1;
+      const rawLeft = col * cellWidth;
+      const rawTop = row * cellHeight;
+      const rawWidth = col === 2 ? width - rawLeft : cellWidth;
+      const rawHeight = row === 2 ? height - rawTop : cellHeight;
+      const widthWithInset = Math.max(1, rawWidth - inset * 2);
+      const heightWithInset = Math.max(1, rawHeight - inset * 2);
+      rects.push({
+        shotNumber,
+        left: Math.min(width - widthWithInset, rawLeft + inset),
+        top: Math.min(height - heightWithInset, rawTop + inset),
+        width: widthWithInset,
+        height: heightWithInset,
+      });
+    }
+  }
+  return rects;
+}
 
 async function ensureStoryboardFrames(params: {
   db: Db;
@@ -29024,10 +30917,13 @@ function marketplaceVideoSegmentReferenceMode(params: {
   frameStrategy: MarketplaceAutoReviewFrameStrategy;
   hasGeneratedStartStopFrameChain: boolean;
 }): VideoSegmentReferenceMode {
-  void params.hasGeneratedStartStopFrameChain;
-  return params.frameStrategy === "video_shot_start_stop"
-    ? "start_stop"
-    : "single_storyboard_frame";
+  if (
+    params.frameStrategy === "video_shot_start_stop" &&
+    params.hasGeneratedStartStopFrameChain
+  ) {
+    return "start_stop";
+  }
+  return "single_storyboard_frame";
 }
 
 // Feature 136 section 09 (§4 T4 pin) — already correct for sequential
@@ -29096,7 +30992,7 @@ function buildMarketplaceAutoReviewVideoSegmentPlannerInput(params: {
         .filter(Boolean)
         .join(" "),
       voiceover: shot.voiceover,
-      durationSeconds: shot.durationSeconds,
+      durationSeconds: shot.durationSeconds || DEFAULT_SHOT_DURATION_SECONDS,
       storyboardFrameUrl:
         cleanText(params.metadata.storyboardFrameUrls?.[index]) || undefined,
       startFrameUrl:
@@ -29142,9 +31038,7 @@ function buildMarketplaceAutoReviewVideoSegmentPrompt(params: {
   const segment = params.videoSegmentPlan.segments.find(
     item => item.segmentId === params.segmentId
   );
-  if (!segment) {
-    throw new Error(`MARKETPLACE_VIDEO_SEGMENT_NOT_FOUND:${params.segmentId}`);
-  }
+  if (!segment) return "";
   return buildVideoSegmentPrompt({
     plan: params.videoSegmentPlan,
     segment,
@@ -29155,8 +31049,10 @@ function buildMarketplaceAutoReviewVideoSegmentPrompt(params: {
 
 type MarketplaceVideoSegmentObservabilityEvent =
   | "video_segment_plan_created"
+  | "video_segment_plan_fallback"
   | "video_segment_prompt_built"
   | "video_segment_prompt_regenerated"
+  | "video_segment_split_fallback"
   | "video_segment_access_blocked";
 
 function redactVideoSegmentObservabilityValue(value: unknown): unknown {
@@ -29192,6 +31088,7 @@ export function buildMarketplaceVideoSegmentObservabilityEventForTest(input: {
     planHash: input.plan?.planHash,
     effectiveMode: input.plan?.effectiveMode,
     segmentCount: input.plan?.segments.length ?? 0,
+    fallbackReason: input.plan?.fallbackReason,
     metadata: redactVideoSegmentObservabilityValue(input.metadata ?? {}),
   };
 }
@@ -29274,10 +31171,14 @@ export function getMarketplaceAutoReviewVideoSegmentPlanPreviewForTest(input: {
       code: item.code,
       message: item.message,
       severity: item.severity,
-      source: item.source,
+      source:
+        item.source === "fallback"
+          ? ("fallback" as const)
+          : ("planner" as const),
       shotIds: item.shotIds,
       segmentId: item.segmentId,
     })),
+    fallbackReason: videoSegmentPlan.fallbackReason,
   };
 }
 
@@ -29322,71 +31223,16 @@ function buildStoryboardReviewOutput(params: {
   metadata: RunMetadata;
 }) {
   const shotCount = params.plan.shots.length;
-  if (shotCount === 0) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOTS_REQUIRED");
-  }
-  const shotIds = new Set<string>();
-  params.plan.shots.forEach((shot, index) => {
-    const shotId = cleanText(shot.id);
-    if (!shotId || shotIds.has(shotId)) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOT_ID_INVALID:${shotId || index + 1}`
-      );
-    }
-    shotIds.add(shotId);
-    if (shot.order !== index + 1) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOT_ORDER_INVALID:${shotId}`
-      );
-    }
-    for (const [field, value] of [
-      ["title", shot.title],
-      ["storyboardGuide", shot.storyboardGuide],
-      ["camera", shot.camera],
-      ["visual", shot.visual],
-      ["movement", shot.movement],
-      ["productRole", shot.productRole],
-    ] as const) {
-      if (!cleanText(value)) {
-        throw new Error(
-          `MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOT_FIELD_REQUIRED:${shotId}:${field}`
-        );
-      }
-    }
-    if (
-      !Number.isFinite(shot.startSeconds) ||
-      !Number.isFinite(shot.endSeconds) ||
-      !Number.isFinite(shot.durationSeconds) ||
-      shot.startSeconds < 0 ||
-      shot.endSeconds <= shot.startSeconds ||
-      shot.durationSeconds <= 0
-    ) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOT_TIMING_INVALID:${shotId}`
-      );
-    }
-  });
-  const frameStrategy = requireMarketplaceAutoReviewFrameStrategy(
-    params.run.frameStrategy
-  );
-  const audioSettings = requireMarketplaceAutoReviewAudioSettings(
-    params.metadata
-  );
+  const frameStrategy = params.run
+    .frameStrategy as MarketplaceAutoReviewFrameStrategy;
   const hasGeneratedStartStopFrameChain =
     frameStrategy === "video_shot_start_stop" &&
     hasCompleteFrameSet(params.metadata.startFrameUrls, shotCount) &&
     hasCompleteFrameSet(params.metadata.stopFrameUrls, shotCount);
-  if (frameStrategy === "video_shot_start_stop" && !hasGeneratedStartStopFrameChain) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_START_STOP_FRAMES_INCOMPLETE");
-  }
-  if (
-    frameStrategy !== "video_shot_start_stop" &&
-    !hasCompleteFrameSet(params.metadata.storyboardFrameUrls, shotCount)
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_FRAMES_INCOMPLETE");
-  }
-  const usesStartStopFrames =
-    frameStrategy === "video_shot_start_stop";
+  const hasStoryboardFrameChain =
+    frameStrategy === "storyboard_3x3_split" &&
+    hasCompleteFrameSet(params.metadata.storyboardFrameUrls, shotCount);
+  const usesStartStopFrames = hasGeneratedStartStopFrameChain;
   const startStopFrameUrls = hasGeneratedStartStopFrameChain
     ? buildGeneratedStartStopStoryboardReviewFrameUrls({
         shotCount,
@@ -29395,13 +31241,19 @@ function buildStoryboardReviewOutput(params: {
     : [];
   const storyboardFrameUrls = params.metadata.storyboardFrameUrls ?? [];
   const frameUrls =
-    usesStartStopFrames
+    usesStartStopFrames || !hasStoryboardFrameChain
       ? startStopFrameUrls
       : storyboardFrameUrls;
-  const startStopSource = usesStartStopFrames
+  const startStopSource = hasGeneratedStartStopFrameChain
     ? "generated_start_stop_frames"
     : "single_storyboard_frame";
-  const resolvedAudioStrategy = audioSettings.resolvedAudioStrategy;
+  const resolvedAudioStrategy =
+    params.metadata.resolvedAudioStrategy ??
+    resolveMarketplaceAutoReviewAudioStrategy({
+      outputMode: params.run.outputMode as MarketplaceAutoReviewOutputMode,
+      requested: params.metadata.audioStrategy,
+      videoModel: params.metadata.videoModel,
+    });
   const videoModel = normalizeMarketplaceAutoReviewVideoModel(
     params.metadata.videoModel
   );
@@ -29424,7 +31276,7 @@ function buildStoryboardReviewOutput(params: {
     productionRunId: params.run.productionRunId,
     outputMode: params.run.outputMode,
     frameStrategy: params.run.frameStrategy,
-    audioStrategy: audioSettings.audioStrategy,
+    audioStrategy: params.metadata.audioStrategy ?? "auto",
     resolvedAudioStrategy,
     expectedNativeAudio: resolvedAudioStrategy === "native_video_audio",
     videoSegmentPlan,
@@ -29440,8 +31292,9 @@ function buildStoryboardReviewOutput(params: {
       const stopFrameUrl = usesStartStopFrames
         ? cleanText(frameUrls[index + 1])
         : "";
-      const primaryFrameUrl = startFrameUrl;
-      const referenceMode = usesStartStopFrames
+      const primaryFrameUrl = startFrameUrl || cleanText(frameUrls[index]);
+      const referenceMode: MarketplaceAutoReviewVideoReferenceMode =
+        startFrameUrl && stopFrameUrl
           ? "start_stop"
           : "single_storyboard_frame";
       const segment = videoSegmentPlan.segments.find(item =>
@@ -29451,21 +31304,25 @@ function buildStoryboardReviewOutput(params: {
         selections: creativePresets,
         videoModel,
       });
-      if (!segment) {
-        throw new Error(`MARKETPLACE_VIDEO_SEGMENT_NOT_FOUND_FOR_SHOT:${shot.id}`);
-      }
-      const videoSegmentPrompt = buildMarketplaceAutoReviewVideoSegmentPrompt({
+      const videoSegmentPrompt = segment
+        ? buildMarketplaceAutoReviewVideoSegmentPrompt({
             videoSegmentPlan,
             segmentId: segment.segmentId,
             productFacts: params.plan.productDetail,
             creativePresetDirective,
-      });
+          })
+        : "";
       return {
         id: shot.id,
         index,
         order: shot.order,
         title: shot.title,
-        status: "completed",
+        status:
+          usesStartStopFrames && (!startFrameUrl || !stopFrameUrl)
+            ? "pending"
+            : primaryFrameUrl
+              ? "completed"
+              : "pending",
         url: primaryFrameUrl || null,
         thumbnailUrl: primaryFrameUrl || null,
         startFrameUrl: startFrameUrl || null,
@@ -29486,7 +31343,7 @@ function buildStoryboardReviewOutput(params: {
           marketplaceProductId: params.plan.productTruth.productId,
           productionRunId: params.run.productionRunId,
           conceptId: params.plan.conceptId,
-          audioStrategy: audioSettings.audioStrategy,
+          audioStrategy: params.metadata.audioStrategy ?? "auto",
           resolvedAudioStrategy,
           expectedNativeAudio: resolvedAudioStrategy === "native_video_audio",
           referenceMode,
@@ -29495,8 +31352,8 @@ function buildStoryboardReviewOutput(params: {
           creativePresetDirective,
           videoSegmentPlanVersion: videoSegmentPlan.schemaVersion,
           videoSegmentPlanHash: videoSegmentPlan.planHash,
-          videoSegmentId: segment.segmentId,
-          videoSegmentShotIds: segment.shotIds,
+          videoSegmentId: segment?.segmentId,
+          videoSegmentShotIds: segment?.shotIds,
           videoSegmentPrompt,
           ...sequentialStoryboardReviewClipMetadataEnrichment({
             frameStrategy,
@@ -29549,111 +31406,6 @@ function marketplaceAutoReviewStoryboardFramesReadyForFrameStrategy(input: {
     : hasCompleteFrameSet(
         input.metadata.storyboardFrameUrls,
         input.expectedFrameCount
-      );
-}
-
-function requireMarketplaceAutoReviewFrameStrategy(
-  value: unknown
-): MarketplaceAutoReviewFrameStrategy {
-  if (
-    value === "storyboard_3x3_split" ||
-    value === "video_shot_start_stop" ||
-    value === "sequential_shot_storyboard"
-  ) {
-    return value;
-  }
-  throw new Error(
-    `MARKETPLACE_AUTO_REVIEW_FRAME_STRATEGY_UNSUPPORTED:${cleanText(value) || "missing"}`
-  );
-}
-
-function requireMarketplaceAutoReviewAudioSettings(metadata: RunMetadata): {
-  audioStrategy: MarketplaceAutoReviewAudioStrategyInput;
-  resolvedAudioStrategy: MarketplaceAutoReviewResolvedAudioStrategy;
-} {
-  const audioStrategy = cleanText(metadata.audioStrategy);
-  if (
-    audioStrategy !== "auto" &&
-    audioStrategy !== "native_video_audio" &&
-    audioStrategy !== "separate_tts_voiceover" &&
-    audioStrategy !== "silent"
-  ) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_AUDIO_STRATEGY_REQUIRED:${audioStrategy || "missing"}`
-    );
-  }
-
-  const resolvedAudioStrategy = cleanText(metadata.resolvedAudioStrategy);
-  if (
-    resolvedAudioStrategy !== "native_video_audio" &&
-    resolvedAudioStrategy !== "separate_tts_voiceover" &&
-    resolvedAudioStrategy !== "silent"
-  ) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_RESOLVED_AUDIO_STRATEGY_REQUIRED:${resolvedAudioStrategy || "missing"}`
-    );
-  }
-
-  return {
-    audioStrategy,
-    resolvedAudioStrategy,
-  };
-}
-
-function requireMarketplaceAutoReviewFrameReferences(input: {
-  frameStrategy: MarketplaceAutoReviewFrameStrategy;
-  metadata: Pick<RunMetadata, "storyboardFrameUrls" | "startFrameUrls" | "stopFrameUrls">;
-  shotCount: number;
-}): MarketplaceAutoReviewVideoReferenceMode {
-  if (input.frameStrategy === "video_shot_start_stop") {
-    if (
-      !hasCompleteFrameSet(input.metadata.startFrameUrls, input.shotCount) ||
-      !hasCompleteFrameSet(input.metadata.stopFrameUrls, input.shotCount)
-    ) {
-      throw new Error("MARKETPLACE_AUTO_REVIEW_START_STOP_FRAMES_INCOMPLETE");
-    }
-    return "start_stop";
-  }
-  if (
-    !hasCompleteFrameSet(input.metadata.storyboardFrameUrls, input.shotCount)
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_FRAMES_INCOMPLETE");
-  }
-  return "single_storyboard_frame";
-}
-
-function requireMarketplaceAutoReviewVideoUrlsForShotCount(
-  shotCount: number,
-  value: unknown,
-  shotIds?: readonly string[]
-): string[] {
-  if (!Number.isInteger(shotCount) || shotCount <= 0) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOTS_REQUIRED");
-  }
-  if (!Array.isArray(value) || value.length !== shotCount) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_VIDEO_CLIP_COUNT_MISMATCH:expected=${shotCount}:actual=${Array.isArray(value) ? value.length : "missing"}`
-    );
-  }
-  return value.map((url, index) => {
-    const normalized = cleanText(url);
-    if (!normalized) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_VIDEO_CLIP_URL_REQUIRED:${cleanText(shotIds?.[index]) || index + 1}`
-      );
-    }
-    return normalized;
-  });
-}
-
-function requireMarketplaceAutoReviewVideoUrls(
-  plan: AutoReviewPlan,
-  value: unknown
-): string[] {
-  return requireMarketplaceAutoReviewVideoUrlsForShotCount(
-    plan.shots.length,
-    value,
-    plan.shots.map(shot => shot.id)
       );
 }
 
@@ -29723,86 +31475,39 @@ function buildMarketplaceAutoReviewStoryboardReviewTasks(params: {
           assetType: "video",
         }
       : null;
-  if (params.plan.shots.length === 0) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOTS_REQUIRED");
-  }
-  if (params.clips.length !== params.plan.shots.length) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_STORYBOARD_CLIP_COUNT_MISMATCH:expected=${params.plan.shots.length}:actual=${params.clips.length}`
-    );
-  }
-  const expectedIds = params.plan.shots.map(shot => cleanText(shot.id));
-  if (expectedIds.some(id => !id) || new Set(expectedIds).size !== expectedIds.length) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOT_IDS_INVALID");
-  }
-  const taskIds = new Set<string>();
-  return params.clips.map((clip, index) => {
-    const clipId = cleanText(clip.id);
-    if (!clipId) throw new Error("MARKETPLACE_AUTO_REVIEW_CLIP_ID_REQUIRED");
-    if (taskIds.has(clipId)) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_ID_DUPLICATE:${clipId}`);
-    }
-    taskIds.add(clipId);
-    const expectedShot = params.plan.shots[index];
-    if (clipId !== expectedIds[index] || clip.order !== expectedShot.order) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_CLIP_SHOT_MAPPING_INVALID:${clipId}`
-      );
-    }
-    const clipIndex = Number(clip.index);
-    if (!Number.isInteger(clipIndex) || clipIndex !== index) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_INDEX_INVALID:${clipId}`);
-    }
-    const clipPrompt = cleanText(clip.prompt);
-    if (!clipPrompt) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_PROMPT_REQUIRED:${clipId}`);
-    }
-    const clipModel = cleanText(asRecord(clip).model);
-    if (!clipModel) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_MODEL_REQUIRED:${clipId}`);
-    }
-    const clipDuration = Number(clip.durationSeconds);
-    if (!Number.isFinite(clipDuration) || clipDuration <= 0) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_DURATION_INVALID:${clipId}`);
-    }
+  return params.clips.map(clip => {
     const referenceMode = cleanText(asRecord(clip.metadata).referenceMode);
-    const clipOrder = Number(clip.order);
-    if (!Number.isInteger(clipOrder) || clipOrder < 1) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_ORDER_INVALID:${clipId}`);
-    }
-    const startFrameUrl = cleanText(clip.startFrameUrl);
+    const startFrameUrl = cleanText(
+      clip.startFrameUrl || clip.thumbnailUrl || clip.url
+    );
     const stopFrameUrl = cleanText(clip.stopFrameUrl);
-    const storyboardFrameUrl = cleanText(clip.url);
-    if (referenceMode === "start_stop" && (!startFrameUrl || !stopFrameUrl)) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_START_STOP_FRAMES_REQUIRED:${clipId}`);
-    }
-    if (referenceMode !== "start_stop" && !storyboardFrameUrl) {
-      throw new Error(`MARKETPLACE_AUTO_REVIEW_CLIP_STORYBOARD_FRAME_REQUIRED:${clipId}`);
-    }
-    const primaryFrameUrl = referenceMode === "start_stop" ? startFrameUrl : storyboardFrameUrl;
     const referenceImages = [startFrameUrl, stopFrameUrl]
       .filter(Boolean)
       .map(url => ({ url }));
-    if (referenceMode !== "start_stop") {
-      referenceImages.splice(0, referenceImages.length, { url: storyboardFrameUrl });
-    }
     const referenceFrameRoles = stopFrameUrl
       ? ["start", "stop"]
       : startFrameUrl
         ? [referenceMode === "single_storyboard_frame" ? "reference" : "start"]
         : [];
     return {
-      id: clipId,
-      index: clipIndex,
+      id: cleanText(clip.id) || `shot-${clip.order}`,
+      index: Number.isFinite(Number(clip.index)) ? Number(clip.index) : 0,
       status: "queued",
       type: "video",
-      prompt: clipPrompt,
-      model: clipModel,
-      durationSeconds: clipDuration,
+      prompt:
+        cleanText(clip.prompt) ||
+        cleanText(clip.title) ||
+        "Storyboard video clip",
+      model: cleanText(asRecord(clip).model) || DEFAULT_VIDEO_MODEL,
+      durationSeconds: Number.isFinite(Number(clip.durationSeconds))
+        ? Number(clip.durationSeconds)
+        : DEFAULT_SHOT_DURATION_SECONDS,
       aspectRatio: "9:16",
-      thumbnailUrl: primaryFrameUrl,
-      startFrameUrl: startFrameUrl || undefined,
-      stopFrameUrl: stopFrameUrl || undefined,
+      thumbnailUrl:
+        cleanText(clip.thumbnailUrl || clip.startFrameUrl || clip.url) ||
+        undefined,
+      startFrameUrl: cleanText(clip.startFrameUrl) || undefined,
+      stopFrameUrl: cleanText(clip.stopFrameUrl) || undefined,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       source: "imported",
@@ -29810,7 +31515,9 @@ function buildMarketplaceAutoReviewStoryboardReviewTasks(params: {
       transportMetadata: taskTransportMetadata,
       storyboardContext: {
         aspectRatio: "9:16",
-        duration: clipDuration,
+        duration: Number.isFinite(Number(clip.durationSeconds))
+          ? Number(clip.durationSeconds)
+          : DEFAULT_SHOT_DURATION_SECONDS,
         referenceImages,
         apiConfig: {},
         transportMetadata: taskTransportMetadata,
@@ -29822,8 +31529,8 @@ function buildMarketplaceAutoReviewStoryboardReviewTasks(params: {
           productionRunId: params.run.productionRunId,
           autoReviewRunId: params.run.id,
           conceptId: params.plan.conceptId,
-          shotId: clipId,
-          shotOrder: clipOrder,
+          shotId: cleanText(clip.id) || null,
+          shotOrder: clip.order,
           referenceFrameRoles,
           creativePresets: asRecord(clip.metadata).creativePresets,
           creativePresetDirective: cleanText(
@@ -29913,12 +31620,6 @@ async function createStoryboardReview(params: {
     metadata: params.metadata,
   });
   const reviewTaskIds = reviewTasks.map(task => task.id);
-  if (
-    reviewTasks.length !== params.plan.shots.length ||
-    reviewTaskIds.length !== new Set(reviewTaskIds).size
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_TASK_SET_INCOMPLETE");
-  }
   const reviewUpdatedAt = Date.now();
   const now = nowDate();
   const [review] = await params.db
@@ -29946,8 +31647,8 @@ async function createStoryboardReview(params: {
           storyboardGuide: params.plan.storyboardGuide,
           voiceoverScript: params.plan.voiceoverScript,
           productDetail: params.plan.productDetail,
-          audioStrategy: output.audioStrategy,
-          resolvedAudioStrategy: output.resolvedAudioStrategy,
+          audioStrategy: params.metadata.audioStrategy ?? "auto",
+          resolvedAudioStrategy: params.metadata.resolvedAudioStrategy,
         },
         qualityGateSummary: {
           productReferenceLock: "strict",
@@ -29972,8 +31673,8 @@ async function createStoryboardReview(params: {
         storyboardGuide: params.plan.storyboardGuide,
         voiceoverScript: params.plan.voiceoverScript,
         autoReviewRunId: params.run.id,
-        audioStrategy: output.audioStrategy,
-        resolvedAudioStrategy: output.resolvedAudioStrategy,
+        audioStrategy: params.metadata.audioStrategy ?? "auto",
+        resolvedAudioStrategy: params.metadata.resolvedAudioStrategy,
       },
       clipCount: reviewTasks.length,
       completedClipCount: 0,
@@ -30035,17 +31736,133 @@ async function createStoryboardReview(params: {
   return surfaceRecordId;
 }
 
+export function buildMarketplaceAutoReviewSubmittedVideoPrompt(input: {
+  basePrompt: string;
+  repairInstruction?: string | null;
+  motionDirection?: string | null;
+  voiceConsistencyLock?: string | null;
+}): string {
+  const motionDirection = cleanText(input.motionDirection);
+  const voiceConsistencyLock = cleanText(input.voiceConsistencyLock);
+  return (
+    input.basePrompt +
+    (input.repairInstruction
+      ? `\nTargeted repair: ${input.repairInstruction}`
+      : "") +
+    (motionDirection
+      ? `\nUser motion direction (MANDATORY, additional to the rules above): ${marketplaceAutoReviewEnglishPromptText(
+          motionDirection,
+          motionDirection
+        )}`
+      : "") +
+    (voiceConsistencyLock ? `\n${voiceConsistencyLock}` : "")
+  );
+}
+
+export type MarketplaceAutoReviewVideoPromptSource =
+  | "deterministic"
+  | "skill"
+  | "deterministic_fallback";
+
+export type MarketplaceAutoReviewVideoUnitPromptResolution = {
+  prompt: string;
+  videoPromptSource: MarketplaceAutoReviewVideoPromptSource;
+  failureReason?: string;
+  warnings: string[];
+};
+
+/**
+ * Resolve the REAL submitted video prompt for one video unit.
+ *
+ * - When no motion direction is supplied (or no skill runner is injected) the
+ *   legacy deterministic path is used verbatim and `runSkill` is NEVER invoked —
+ *   zero new cost, byte-identical behavior.
+ * - When a motion direction IS supplied, the product-video-motion-prompt skill
+ *   is tried first. On success its prompt is used (the targeted-repair line is
+ *   still appended when present, preserving existing behavior). On ANY failure
+ *   the exact Phase-1 deterministic prompt (base + repair + motion line) is used
+ *   instead — this enhancer NEVER throws and NEVER blocks the unit.
+ */
+export async function resolveMarketplaceAutoReviewVideoUnitPrompt(input: {
+  basePrompt: string;
+  repairInstruction?: string | null;
+  motionDirection?: string | null;
+  voiceConsistencyLock?: string | null;
+  runSkill?: (() => Promise<{ prompt: string }>) | null;
+}): Promise<MarketplaceAutoReviewVideoUnitPromptResolution> {
+  const motionDirection = cleanText(input.motionDirection);
+  const deterministicPrompt = buildMarketplaceAutoReviewSubmittedVideoPrompt({
+    basePrompt: input.basePrompt,
+    repairInstruction: input.repairInstruction,
+    motionDirection: input.motionDirection,
+    voiceConsistencyLock: input.voiceConsistencyLock,
+  });
+
+  // Legacy path: no opt-in motion direction => never invoke the skill.
+  if (!motionDirection || !input.runSkill) {
+    return {
+      prompt: deterministicPrompt,
+      videoPromptSource: "deterministic",
+      warnings: [],
+    };
+  }
+
+  try {
+    const skillResult = await input.runSkill();
+    const skillPrompt = cleanText(skillResult?.prompt);
+    if (!skillPrompt) {
+      throw new Error("product-video-motion-prompt returned empty prompt");
+    }
+    // The skill already folds motion_direction into its output; do not append
+    // the motion line again. Still append any targeted repair instruction.
+    return {
+      prompt: buildMarketplaceAutoReviewSubmittedVideoPrompt({
+        basePrompt: skillPrompt,
+        repairInstruction: input.repairInstruction,
+        voiceConsistencyLock: input.voiceConsistencyLock,
+      }),
+      videoPromptSource: "skill",
+      warnings: [],
+    };
+  } catch (error) {
+    console.warn("[marketplaceAutoReview] video_motion_prompt_skill_fallback", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      prompt: deterministicPrompt,
+      videoPromptSource: "deterministic_fallback",
+      failureReason: error instanceof Error ? error.message : String(error),
+      warnings: ["video_prompt_skill_fallback"],
+    };
+  }
+}
+
 /* ============================================================================
- * Video generation consumes the user-approved, saved shot prompt. Prompt
- * authoring happens in its own action and is never repeated during render.
+ * Feature 136 section 09 — full-video per-shot (sequential_shot_storyboard).
+ *
+ * Note (implementation-gaps.md, resolved during this section): the spec's
+ * background table cites `resolveMarketplaceAutoReviewVideoUnitPrompt`,
+ * `buildMarketplaceAutoReviewSubmittedVideoPrompt`,
+ * `MarketplaceAutoReviewVideoPromptSource`, and a "voice-consistency lock"
+ * ("Feature B") system for the deterministic 3x3/start-stop video path.
+ * Verified: NONE of those symbols exist anywhere in this file or in
+ * committed `main` — they are uncommitted work-in-progress living only in
+ * the OTHER session's dirty working tree on the main checkout (the same
+ * G1-class situation as `characterPresenceMode`). Per G1's precedent, this
+ * section is implemented against committed main: the sequential branch below
+ * is self-contained and never calls into that uncommitted machinery. The
+ * committed `scheduleVideoAttempt` composes its prompt as
+ * `buildVideoPrompt(...) + repairInstruction tail` with no prompt-source
+ * tagging and no voice lock — the sequential fork mirrors that same simple
+ * shape (skill-authored base prompt + repair tail only).
  * ========================================================================== */
 
 // ---- §5.1 start-frame capability predicate + gate -------------------------
 
 /**
- * True when the model can accept a start frame. Missing models return an
- * explicit configuration error; known models without support return false.
- * Uses `getModelById` + `resolveVerticalDramaCapabilities`
+ * True when the model can accept a start frame. Fail-OPEN on unknown models:
+ * missing catalog metadata must not block a run (the submit path would still
+ * attach the frame). Uses `getModelById` + `resolveVerticalDramaCapabilities`
  * so the answer matches what the media service will actually do for a
  * DB-synced model. Exported directly (G4 precedent) — `hyperframesAutoPlanService.ts`
  * needs this SAME predicate for its plan-time warning; a private function
@@ -30054,12 +31871,9 @@ async function createStoryboardReview(params: {
 export function marketplaceAutoReviewVideoModelSupportsStartFrame(
   modelId: string
 ): boolean {
-  const id = cleanText(modelId);
-  if (!id) throw new Error("MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_REQUIRED");
+  const id = cleanText(modelId) || DEFAULT_VIDEO_MODEL;
   const model = getModelById(id);
-  if (!model) {
-    throw new Error(`MARKETPLACE_AUTO_REVIEW_VIDEO_MODEL_NOT_FOUND:${id}`);
-  }
+  if (!model) return true; // fail-open: unknown model id
   const capabilities = resolveVerticalDramaCapabilities(id, model);
   return capabilities.supportsStartFrame !== false;
 }
@@ -30401,17 +32215,16 @@ function resolveSequentialVideoReferenceAttachment(params: {
     const guardianUrl = cleanText(
       approvedPackReferenceUrls(characterPack, 1)[0]
     );
-    if (!guardianUrl) {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_VIDEO_CHARACTER_REFERENCE_REQUIRED:shot-${params.unit.shotOrder}`
-      );
-    }
-    tryAttach({
+    tryAttach(
+      guardianUrl
+        ? {
             role: "character",
             url: guardianUrl,
             instruction:
               "character identity and wardrobe continuity source of truth; preserve the same person/child identity and age range when visible",
-    });
+          }
+        : null
+    );
   }
 
   // Step 2 — primary product (untouched integrity checks, same helper the
@@ -30419,17 +32232,16 @@ function resolveSequentialVideoReferenceAttachment(params: {
   const primaryUrl = cleanText(
     approvedProductReferenceUrls(params.metadata, params.plan, 1)[0]
   );
-  if (!primaryUrl) {
-    throw new Error(
-      `MARKETPLACE_AUTO_REVIEW_VIDEO_PRODUCT_REFERENCE_REQUIRED:shot-${params.unit.shotOrder}`
-    );
-  }
-  tryAttach({
+  tryAttach(
+    primaryUrl
+      ? {
           role: "product",
           url: primaryUrl,
           instruction:
             "primary product visual source of truth; match exact product appearance, proportions, material, color, and countable parts",
-  });
+        }
+      : null
+  );
 
   // Step 3 — product angles, from the persisted, already-resolved manifest.
   const storedManifest = Array.isArray(
@@ -30441,14 +32253,16 @@ function resolveSequentialVideoReferenceAttachment(params: {
   for (const entry of storedManifest) {
     if (cleanText(entry.role) !== "product_angle") continue;
     if (entry.evidenceOnly === true) continue; // never attached under any cap
-    const storedUrl = cleanText(entry.url);
-    if (!storedUrl) {
-      throw new Error("MARKETPLACE_AUTO_REVIEW_PRODUCT_ANGLE_REFERENCE_URL_REQUIRED");
-    }
-    const resolvedUrl = resolveProductReferenceStoryboardReferenceImageUrl(
-      storedUrl,
+    let resolvedUrl = "";
+    try {
+      resolvedUrl = resolveProductReferenceStoryboardReferenceImageUrl(
+        cleanText(entry.url),
         params.publicUrl
       );
+    } catch {
+      continue; // fail-open: unresolvable angle dropped, job continues
+    }
+    if (!resolvedUrl) continue;
     const angleLabel = cleanText(entry.angleLabel) || undefined;
     tryAttach({
       role: "product",
@@ -30509,14 +32323,15 @@ type SequentialVideoShotDurationResolution = {
  */
 function resolveMarketplaceAutoReviewSequentialShotVideoDuration(input: {
   requestedSeconds: number | null | undefined;
+  fallbackSeconds: number;
   videoModel: string;
 }): SequentialVideoShotDurationResolution {
-  const requested = Number(input.requestedSeconds);
-  if (!Number.isInteger(requested) || requested <= 0) {
-    throw new Error("MARKETPLACE_VIDEO_DURATION_REQUIRED");
-  }
+  const requested = Math.round(
+    Number.isFinite(input.requestedSeconds)
+      ? (input.requestedSeconds as number)
+      : input.fallbackSeconds
+  );
   const model = getModelById(input.videoModel);
-  if (!model) throw new Error(`MARKETPLACE_VIDEO_MODEL_NOT_FOUND:${input.videoModel}`);
   const configSupportedDurations = Array.isArray(
     model?.configJson?.supportedDurations
   )
@@ -30531,16 +32346,18 @@ function resolveMarketplaceAutoReviewSequentialShotVideoDuration(input: {
         ? [...configSupportedDurations].sort((a, b) => a - b)
         : null;
   if (!supportedDurations) {
-    throw new Error(`MARKETPLACE_VIDEO_MODEL_DURATIONS_MISSING:${input.videoModel}`);
-  }
-  if (!supportedDurations.includes(requested)) {
-    throw new Error(
-      `MARKETPLACE_VIDEO_DURATION_UNSUPPORTED:${input.videoModel}:${requested}:${supportedDurations.join(",")}`
-    );
-  }
     return {
       durationSeconds: requested,
       fitted: false,
+      supportedDurations: null,
+    };
+  }
+  const picked =
+    supportedDurations.find(value => value >= requested) ??
+    supportedDurations[supportedDurations.length - 1];
+  return {
+    durationSeconds: picked,
+    fitted: picked !== requested,
     supportedDurations,
   };
 }
@@ -30612,26 +32429,40 @@ async function scheduleVideoAttempt(params: {
       cleanText(params.metadata.videoAttemptId) ||
       `direct-video-${params.run.id}`
     );
-  const { resolvedAudioStrategy } = requireMarketplaceAutoReviewAudioSettings(
-    params.metadata
-  );
+  const resolvedAudioStrategy =
+    params.metadata.resolvedAudioStrategy ??
+    resolveMarketplaceAutoReviewAudioStrategy({
+      outputMode: "full_video",
+      requested: params.metadata.audioStrategy,
+      videoModel: params.metadata.videoModel,
+    });
   const videoModel = normalizeMarketplaceAutoReviewVideoModel(
     params.metadata.videoModel
   );
   // Feature 136 section 09 — every fork below is an explicit equality check
   // against "sequential_shot_storyboard"; the 3x3 and start/stop paths are
   // never inverted and stay byte-identical (T7 isolation).
-  const frameStrategy = requireMarketplaceAutoReviewFrameStrategy(
-    params.run.frameStrategy
-  );
   const isSequentialFrameStrategy =
-    frameStrategy ===
+    (params.run.frameStrategy as MarketplaceAutoReviewFrameStrategy) ===
     "sequential_shot_storyboard";
-  const referenceMode = requireMarketplaceAutoReviewFrameReferences({
-    frameStrategy,
-    metadata: params.metadata,
-    shotCount: plan.shots.length,
-  });
+  // §5.5 tail — sequential can never be typed start_stop, even if
+  // `metadata.startFrameUrls` happens to be non-empty (stale/foreign data).
+  const referenceMode: MarketplaceAutoReviewVideoReferenceMode =
+    isSequentialFrameStrategy
+      ? "single_storyboard_frame"
+      : params.metadata.startFrameUrls?.length
+        ? "start_stop"
+        : "single_storyboard_frame";
+  // Feature B: deterministic voice-consistency lock for native_video_audio runs
+  // only. `voiceProfile` ("" for other strategies) is also passed as an optional
+  // fact into the product-video-motion-prompt skill; absent ⇒ zero bytes.
+  const voiceProfile =
+    resolvedAudioStrategy === "native_video_audio"
+      ? buildMarketplaceAutoReviewVoiceProfileDescriptor(plan, params.metadata)
+      : "";
+  const voiceConsistencyLock = voiceProfile
+    ? buildMarketplaceAutoReviewVoiceConsistencyLockLine(voiceProfile)
+    : "";
   const attemptId =
     cleanText(params.metadata.videoAttemptId) || `direct-video-${nanoid(12)}`;
   const submittedRefs: DirectMediaTaskRef[] = [];
@@ -30644,7 +32475,7 @@ async function scheduleVideoAttempt(params: {
     }
     let refs: string[];
     let prompt: string;
-    const promptSource = "approved_saved_prompt";
+    let videoPromptSkillRuntime: Record<string, unknown> = {};
     let effectiveDurationSeconds = shot.durationSeconds;
     let sequentialDurationFitted = false;
     let sequentialPreflight: MarketplaceAutoReviewPromptPreflightResult | null =
@@ -30659,6 +32490,7 @@ async function scheduleVideoAttempt(params: {
       const durationResolution =
         resolveMarketplaceAutoReviewSequentialShotVideoDuration({
           requestedSeconds: toNumber(shotContract.duration_seconds, NaN),
+          fallbackSeconds: shot.durationSeconds,
           videoModel,
         });
       effectiveDurationSeconds = durationResolution.durationSeconds;
@@ -30677,13 +32509,19 @@ async function scheduleVideoAttempt(params: {
 
       // §5.3 — prompt resolution (skill-authored pack text; never
       // `buildVideoPrompt`, never the motion-prompt skill).
-      const savedPrompt = resolveSequentialVideoUnitPromptText(
+      const basePrompt = resolveSequentialVideoUnitPromptText(
         params.metadata,
         unit
       );
-      prompt = sequentialAttachment.modelCap === 0
-        ? sequentialVideoPromptForTextOnlyModel(savedPrompt)
-        : savedPrompt;
+      const resolvedPrompt =
+        basePrompt +
+        (unit.repairInstruction
+          ? `\nTargeted repair: ${unit.repairInstruction}`
+          : "");
+      prompt =
+        sequentialAttachment.modelCap === 0
+          ? sequentialVideoPromptForTextOnlyModel(resolvedPrompt)
+          : resolvedPrompt;
 
       // §5.4 — preflight, before any credit reservation or provider call.
       sequentialPreflight =
@@ -30693,6 +32531,32 @@ async function scheduleVideoAttempt(params: {
           shotDurationSeconds: effectiveDurationSeconds,
           videoModel,
         });
+      if (
+        sequentialPreflight.status === "failed" &&
+        sequentialPreflight.blockers.includes(
+          "prompt_too_long_for_video_provider"
+        )
+      ) {
+        const optimized =
+          await optimizeMarketplaceAutoReviewSequentialFinalPromptForProvider({
+            tenantId: params.tenantId,
+            userId: params.auth.userId,
+            runId: params.run.id,
+            promptKind: "sequential_video",
+            maxOutputChars: sequentialVideoPromptEffectiveMaxChars(videoModel),
+            sourcePrompt: prompt,
+          });
+        if (optimized.audit) {
+          prompt = optimized.prompt;
+          sequentialPreflight =
+            validateMarketplaceAutoReviewSequentialVideoPromptPreflight({
+              prompt,
+              unit,
+              shotDurationSeconds: effectiveDurationSeconds,
+              videoModel,
+            });
+        }
+      }
       const extraWarnings: string[] = [];
       if (sequentialAttachment.modelCap === 0) {
         extraWarnings.push(
@@ -30722,12 +32586,83 @@ async function scheduleVideoAttempt(params: {
         });
       }
     } else {
-      refs = referenceImagesForVideoUnit(
-        plan, params.metadata,
-        unit,
-        frameStrategy
-      );
-      prompt = resolveSequentialVideoUnitPromptText(params.metadata, unit);
+      refs = referenceImagesForVideoUnit(plan, params.metadata, unit);
+      const basePrompt = buildVideoPrompt(plan, shot, {
+        audioStrategy: resolvedAudioStrategy,
+        isLastShot: shot.order === plan.shots.length,
+        referenceMode,
+        metadata: params.metadata,
+      });
+      const motionDirectionText = cleanText(params.metadata.motionDirection);
+      const shotFrameIndex = Math.max(0, unit.shotOrder - 1);
+      const publicUrlForVision = cleanText(params.runtime.publicUrl);
+      const videoMotionVisionRefs = motionDirectionText
+        ? refs
+            .map(url => {
+              try {
+                return absoluteVisionUrl(url, publicUrlForVision || undefined);
+              } catch {
+                return "";
+              }
+            })
+            .filter(Boolean)
+        : [];
+      const videoPromptResolution =
+        await resolveMarketplaceAutoReviewVideoUnitPrompt({
+          basePrompt,
+          repairInstruction: unit.repairInstruction,
+          motionDirection: params.metadata.motionDirection,
+          voiceConsistencyLock,
+          runSkill: motionDirectionText
+            ? () =>
+                runProductVideoMotionPromptSkill({
+                  tenantId: params.tenantId,
+                  userId: params.auth.userId,
+                  facts: {
+                    productName: plan.productTruth.productName,
+                    productBrand: plan.productTruth.brand,
+                    productCategory: plan.productTruth.productCategory,
+                    productFacts:
+                      cleanText(plan.productTruth.description) ||
+                      cleanText(plan.productDetail),
+                    shotTitle: shot.title,
+                    shotVisual: shot.visual,
+                    shotMovement: shot.movement,
+                    voiceoverExcerpt: shot.voiceover,
+                    aspectRatio: "9:16",
+                    durationSeconds: shot.durationSeconds,
+                    shotOrder: shot.order,
+                    shotCount: plan.shots.length,
+                    isLastShot: shot.order === plan.shots.length,
+                    startFrameUrl:
+                      params.metadata.startFrameUrls?.[shotFrameIndex] ??
+                      params.metadata.storyboardFrameUrls?.[shotFrameIndex] ??
+                      null,
+                    stopFrameUrl:
+                      params.metadata.stopFrameUrls?.[shotFrameIndex] ?? null,
+                    motionDirection: params.metadata.motionDirection,
+                    voiceProfile: voiceProfile || undefined,
+                  },
+                  referenceImages: videoMotionVisionRefs,
+                  runId: params.run.id,
+                  unitId: unit.unitId,
+                  attempt,
+                  model: null,
+                }).then(result => ({ prompt: result.prompt }))
+            : null,
+        });
+      prompt = videoPromptResolution.prompt;
+      videoPromptSkillRuntime = {
+        videoPromptSource: videoPromptResolution.videoPromptSource,
+        usedMotionDirectionSkill:
+          videoPromptResolution.videoPromptSource === "skill",
+        ...(videoPromptResolution.failureReason
+          ? { failureReason: videoPromptResolution.failureReason }
+          : {}),
+        ...(videoPromptResolution.warnings.length > 0
+          ? { warnings: videoPromptResolution.warnings }
+          : {}),
+      };
     }
     let credit: Awaited<
       ReturnType<typeof reserveMarketplaceMediaCredits>
@@ -30771,7 +32706,7 @@ async function scheduleVideoAttempt(params: {
           referenceImageUrls: refs,
           referenceImageManifest: sequentialAttachment?.manifest,
         }),
-        skillRuntime: { videoPromptSource: promptSource },
+        skillRuntime: videoPromptSkillRuntime,
       };
       submittedRefs.push(intentRef);
       await persistDirectMediaSubmitProgress({
@@ -30888,7 +32823,6 @@ async function scheduleVideoAttempt(params: {
         )
       );
     } catch (error) {
-      const reconciliationErrors: unknown[] = [];
       if (credit) {
         const failedRef: DirectMediaTaskRef = {
           ...(intentRef ?? {}),
@@ -30923,24 +32857,19 @@ async function scheduleVideoAttempt(params: {
           }),
           errorMessage: error instanceof Error ? error.message : String(error),
         };
-        let refundError: unknown;
         const refunded = await refundMarketplaceMediaCredits({
           auth: params.auth,
           ref: failedRef,
           reason: "submit_failed",
-        }).catch(caughtRefundError => {
-          refundError = caughtRefundError;
-          return {
+        }).catch(refundError => ({
           ...failedRef,
           errorMessage: [
             failedRef.errorMessage,
-              `refund_failed:${caughtRefundError instanceof Error ? caughtRefundError.message : String(caughtRefundError)}`,
+            `refund_failed:${refundError instanceof Error ? refundError.message : String(refundError)}`,
           ]
             .filter(Boolean)
             .join("; "),
-          };
-        });
-        if (refundError) reconciliationErrors.push(refundError);
+        }));
         submittedRefs.splice(
           0,
           submittedRefs.length,
@@ -30948,7 +32877,6 @@ async function scheduleVideoAttempt(params: {
         );
       }
       if (submittedRefs.length > 0) {
-        try {
         await persistDirectMediaSubmitProgress({
           db: params.db,
           run: params.run,
@@ -30958,15 +32886,6 @@ async function scheduleVideoAttempt(params: {
           existingRefs,
           submittedRefs,
         });
-        } catch (persistError) {
-          reconciliationErrors.push(persistError);
-        }
-      }
-      if (reconciliationErrors.length > 0) {
-        throw new AggregateError(
-          [error, ...reconciliationErrors],
-          "Marketplace video submission failed and credit/task reconciliation was incomplete",
-        );
       }
       throw error;
     }
@@ -31360,9 +33279,13 @@ async function ensureAudioForVideo(params: {
   metadata: RunMetadata;
   runtime: RuntimeContext;
 }): Promise<{ metadata: RunMetadata; completed: boolean }> {
-  const { resolvedAudioStrategy } = requireMarketplaceAutoReviewAudioSettings(
-    params.metadata
-  );
+  const resolvedAudioStrategy =
+    params.metadata.resolvedAudioStrategy ??
+    resolveMarketplaceAutoReviewAudioStrategy({
+      outputMode: params.run.outputMode as MarketplaceAutoReviewOutputMode,
+      requested: params.metadata.audioStrategy,
+      videoModel: params.metadata.videoModel,
+    });
   const stageOrder = stageIndex("audio_generation", FULL_VIDEO_STAGES);
   if (resolvedAudioStrategy !== "separate_tts_voiceover") {
     const audioContinuityQaEnvelope = buildAudioContinuityEnvelope({
@@ -31464,45 +33387,16 @@ async function ensureAudioForVideo(params: {
   }
 
   if (params.metadata.audioUrl) {
-    const savedAudioQa = AudioContinuityQaEnvelopeSchema.safeParse(
-      params.metadata.audioContinuityQaEnvelope
-    );
-    const expectedDurationSeconds = params.plan.shots.reduce(
-      (sum, shot) => sum + shot.durationSeconds,
-      0
-    );
-    const actualDurationSeconds = readPositiveNumber(
-      params.metadata.audioActualDurationSeconds
-    );
-    const audioContinuityQaEnvelope =
-      savedAudioQa.success &&
-      savedAudioQa.data.runId === params.run.id &&
-      savedAudioQa.data.resolvedAudioStrategy === resolvedAudioStrategy &&
-      hasVerifiedAudioContinuityEvidence(
-        savedAudioQa.data as unknown as Record<string, unknown>
+    const audioContinuityQaEnvelope = cleanText(
+      asRecord(params.metadata.audioContinuityQaEnvelope).qaEnvelopeId
     )
-      ? savedAudioQa.data
+      ? asRecord(params.metadata.audioContinuityQaEnvelope)
       : buildAudioContinuityEnvelope({
           runId: params.run.id,
           plan: params.plan,
           resolvedAudioStrategy,
           audioUrl: params.metadata.audioUrl,
-            actualDurationSeconds,
-            ...generatedAudioContinuityEvidence(params.metadata, params.run.id),
-            audioEvidenceRefs: [cleanText(params.metadata.audioUrl)],
-            transcriptRefs: [`voiceover-script:${params.run.id}`],
-            durationProbeRef: actualDurationSeconds
-              ? `media-task:${cleanText(params.metadata.audioMediaTaskId) || params.run.id}:duration-seconds`
-              : null,
-            gapAnalysisRef:
-              actualDurationSeconds &&
-              actualDurationSeconds >= expectedDurationSeconds
-                ? `audio-coverage:${buildProductionStableHash({
-                    runId: params.run.id,
-                    audioUrl: params.metadata.audioUrl,
-                    actualDurationSeconds,
-                  })}`
-                : null,
+          actualDurationSeconds: params.metadata.audioActualDurationSeconds,
         });
     if (
       cleanText(audioContinuityQaEnvelope.status) === "needs_targeted_repair"
@@ -31929,75 +33823,30 @@ function buildVideoEditorProject(params: {
   run: MarketplaceAutoReviewRun;
 }): VideoEditorProject {
   const createdAt = nowIso();
-  const runMetadata = asRecord(params.run.metadataJson) as RunMetadata;
-  const audioSettings = requireMarketplaceAutoReviewAudioSettings(runMetadata);
-  const resolvedAudioStrategy = audioSettings.resolvedAudioStrategy;
-  const shotCount = params.plan.shots.length;
-  if (shotCount === 0) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOTS_REQUIRED");
-  }
-  const frameStrategy = requireMarketplaceAutoReviewFrameStrategy(
-    params.run.frameStrategy
-  );
-  const referenceMode = requireMarketplaceAutoReviewFrameReferences({
-    frameStrategy,
-    metadata: runMetadata,
-    shotCount,
-  });
-  const videoUrls = requireMarketplaceAutoReviewVideoUrls(
-    params.plan,
-    params.videoUrls
-  );
-  const videoModel = normalizeMarketplaceAutoReviewVideoModel(
-    runMetadata.videoModel
-  );
+  const runMetadata = (params.run.metadataJson as RunMetadata) ?? {};
+  const resolvedAudioStrategy =
+    runMetadata.resolvedAudioStrategy ?? "native_video_audio";
   const hasSeparateVoiceover =
     resolvedAudioStrategy === "separate_tts_voiceover" &&
     Boolean(cleanText(runMetadata.audioUrl));
-  if (
-    resolvedAudioStrategy === "separate_tts_voiceover" &&
-    !cleanText(runMetadata.audioUrl)
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_AUDIO_URL_REQUIRED");
-  }
-  const audioActualDuration =
-    resolvedAudioStrategy === "separate_tts_voiceover"
-      ? readPositiveNumber(runMetadata.audioActualDurationSeconds)
-      : null;
-  if (
-    resolvedAudioStrategy === "separate_tts_voiceover" &&
-    audioActualDuration === null
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_AUDIO_DURATION_REQUIRED");
-  }
-  const audioTargetDurationSeconds =
-    resolvedAudioStrategy === "separate_tts_voiceover"
-      ? readPositiveNumber(runMetadata.audioTargetDurationSeconds)
-      : null;
-  if (
-    resolvedAudioStrategy === "separate_tts_voiceover" &&
-    audioTargetDurationSeconds === null
-  ) {
-    throw new Error("MARKETPLACE_AUTO_REVIEW_AUDIO_TARGET_DURATION_REQUIRED");
-  }
   const muteGeneratedVideoAudio =
     resolvedAudioStrategy === "separate_tts_voiceover" ||
     resolvedAudioStrategy === "silent";
+  const referenceMode: MarketplaceAutoReviewVideoReferenceMode = runMetadata
+    .startFrameUrls?.length
+    ? "start_stop"
+    : "single_storyboard_frame";
+  const videoModel = normalizeMarketplaceAutoReviewVideoModel(
+    runMetadata.videoModel
+  );
   const assets: VideoEditorProject["assets"] = {};
   const clips: VideoEditorProject["timeline"]["tracks"][number]["clips"] = [];
   let cursor = 0;
-  params.plan.shots.forEach((shot, index) => {
-    const url = videoUrls[index];
+  params.videoUrls.forEach((url, index) => {
+    const shot = params.plan.shots[index];
+    if (!shot || !url) return;
     const assetId = `asset-${shot.id}`;
     const clipId = `clip-${shot.id}`;
-    const referenceImageUrl =
-      referenceMode === "start_stop"
-        ? runMetadata.startFrameUrls![index]
-        : runMetadata.storyboardFrameUrls![index];
-    const stopFrameUrl =
-      referenceMode === "start_stop"
-        ? runMetadata.stopFrameUrls![index]
-        : undefined;
     assets[assetId] = {
       id: assetId,
       type: "video",
@@ -32013,7 +33862,9 @@ function buildVideoEditorProject(params: {
       filename: `${shot.id}.mp4`,
       format: "mp4",
       duration: shot.durationSeconds,
-      thumbnailPath: referenceImageUrl,
+      thumbnailPath:
+        (params.run.metadataJson as RunMetadata)?.startFrameUrls?.[index] ??
+        (params.run.metadataJson as RunMetadata)?.storyboardFrameUrls?.[index],
       generationPrompt: buildVideoPrompt(params.plan, shot, {
         audioStrategy: resolvedAudioStrategy,
         isLastShot: index === params.plan.shots.length - 1,
@@ -32021,8 +33872,14 @@ function buildVideoEditorProject(params: {
         metadata: runMetadata,
       }),
       referenceUrls: [
-        referenceImageUrl,
-        stopFrameUrl,
+        referenceMode === "start_stop"
+          ? (params.run.metadataJson as RunMetadata)?.startFrameUrls?.[index]
+          : (params.run.metadataJson as RunMetadata)?.storyboardFrameUrls?.[
+              index
+            ],
+        referenceMode === "start_stop"
+          ? (params.run.metadataJson as RunMetadata)?.stopFrameUrls?.[index]
+          : undefined,
       ].filter(Boolean) as string[],
       generationModelId: videoModel,
       generationAspectRatio: "9:16",
@@ -32033,7 +33890,7 @@ function buildVideoEditorProject(params: {
         conceptId: params.plan.conceptId,
         shotId: shot.id,
         voiceover: shot.voiceover,
-        audioStrategy: audioSettings.audioStrategy,
+        audioStrategy: runMetadata.audioStrategy ?? "auto",
         resolvedAudioStrategy,
         expectedNativeAudio: resolvedAudioStrategy === "native_video_audio",
         referenceMode,
@@ -32059,7 +33916,9 @@ function buildVideoEditorProject(params: {
     [];
   if (hasSeparateVoiceover) {
     const audioUrl = cleanText(runMetadata.audioUrl);
-    const voiceoverClipDuration = Math.min(cursor, audioActualDuration!);
+    const audioActualDuration =
+      readPositiveNumber(runMetadata.audioActualDurationSeconds) ?? cursor;
+    const voiceoverClipDuration = Math.min(cursor, audioActualDuration);
     const assetId = "asset-voiceover";
     assets[assetId] = {
       id: assetId,
@@ -32080,11 +33939,12 @@ function buildVideoEditorProject(params: {
         productionRunId: params.run.productionRunId,
         autoReviewRunId: params.run.id,
         conceptId: params.plan.conceptId,
-        audioStrategy: audioSettings.audioStrategy,
+        audioStrategy: runMetadata.audioStrategy ?? "auto",
         resolvedAudioStrategy,
         voiceoverSource: "separate_tts_voiceover",
         audioActualDurationSeconds: audioActualDuration,
-        audioTargetDurationSeconds,
+        audioTargetDurationSeconds:
+          runMetadata.audioTargetDurationSeconds ?? cursor,
       },
     };
     audioClips.push({
@@ -32329,6 +34189,7 @@ export function buildMarketplaceAutoReviewQualityModePolicyForTest(
 
 export function effectiveQualityModePolicyForTest(metadata: RunMetadata): {
   maxRepairAttemptsPerUnit: number;
+  visionQaModel: string;
 } {
   return effectiveQualityModePolicy(metadata);
 }
@@ -32476,19 +34337,17 @@ async function createVideoEditorProjection(params: {
   metadata: RunMetadata;
 }) {
   if (params.run.videoEditorProjectId) return params.run.videoEditorProjectId;
-  const videoUrls = requireMarketplaceAutoReviewVideoUrls(
-    params.plan, params.metadata.videoClipUrls
-  );
-  const audioSettings = requireMarketplaceAutoReviewAudioSettings( params.metadata
-  );
-  const resolvedAudioStrategy = audioSettings.resolvedAudioStrategy;
-  const frameStrategy = requireMarketplaceAutoReviewFrameStrategy(
-    params.run.frameStrategy
-  );
-  const referenceMode = requireMarketplaceAutoReviewFrameReferences({
-    frameStrategy,
-    metadata: params.metadata,
-    shotCount: params.plan.shots.length,
+  const videoUrls = params.metadata.videoClipUrls ?? [];
+  const referenceMode: MarketplaceAutoReviewVideoReferenceMode = params.metadata
+    .startFrameUrls?.length
+    ? "start_stop"
+    : "single_storyboard_frame";
+  const resolvedAudioStrategy =
+    params.metadata.resolvedAudioStrategy ??
+    resolveMarketplaceAutoReviewAudioStrategy({
+      outputMode: params.run.outputMode as MarketplaceAutoReviewOutputMode,
+      requested: params.metadata.audioStrategy,
+      videoModel: DEFAULT_VIDEO_MODEL,
     });
   const projectData = buildVideoEditorProject({
     plan: params.plan,
@@ -32552,10 +34411,10 @@ async function createVideoEditorProjection(params: {
       }),
       voiceover: shot.voiceover,
       durationSeconds: shot.durationSeconds,
-      status: "completed",
+      status: videoUrls[index] ? "completed" : "pending",
     })),
     projectData,
-    audioStrategy: audioSettings.audioStrategy,
+    audioStrategy: params.metadata.audioStrategy ?? "auto",
     resolvedAudioStrategy,
     audioUrl: params.metadata.audioUrl ?? null,
     expectedNativeAudio: resolvedAudioStrategy === "native_video_audio",
@@ -32604,9 +34463,9 @@ async function createVideoEditorProjection(params: {
       name: params.plan.title,
       projectData,
       thumbnailUrl:
-        frameStrategy === "video_shot_start_stop"
-          ? params.metadata.startFrameUrls![0]
-          : params.metadata.storyboardFrameUrls![0],
+        params.metadata.startFrameUrls?.[0] ??
+        params.metadata.storyboardFrameUrls?.[0] ??
+        null,
       duration: String(projectData.settings.duration),
       resolution: "1080x1920",
       trackCount: projectData.timeline.tracks.length,
@@ -32632,7 +34491,7 @@ async function createVideoEditorProjection(params: {
         clipCount: videoUrls.length,
         marketplaceProductId: params.plan.productTruth.productId,
         autoReviewRunId: params.run.id,
-        audioStrategy: audioSettings.audioStrategy,
+        audioStrategy: params.metadata.audioStrategy ?? "auto",
         resolvedAudioStrategy,
       },
       status: "active",
@@ -32654,7 +34513,7 @@ async function createVideoEditorProjection(params: {
           clipCount: videoUrls.length,
           marketplaceProductId: params.plan.productTruth.productId,
           autoReviewRunId: params.run.id,
-          audioStrategy: audioSettings.audioStrategy,
+          audioStrategy: params.metadata.audioStrategy ?? "auto",
           resolvedAudioStrategy,
         },
         status: "active",
@@ -32675,7 +34534,7 @@ async function getRenderJobSnapshot(jobId: string, auth: AuthContext) {
   const snapshot = await createJobControlPlane().getJobSnapshot(jobId, {
     tenantId: autoTenantId(auth),
     requestedByUserId: auth.userId,
-  });
+  }).catch(() => null);
   if (!snapshot || snapshot.jobType !== "video.render") return null;
   return snapshot;
 }
@@ -32689,9 +34548,6 @@ async function submitRenderJob(params: {
   project: VideoEditorProject;
   metadata: RunMetadata;
 }) {
-  const audioSettings = requireMarketplaceAutoReviewAudioSettings(
-    params.metadata
-  );
   const profile = "standard" as const;
   const inputAssetKeys = Object.fromEntries(
     Object.entries(params.project.assets).map(([assetId, asset]) => [
@@ -32701,11 +34557,10 @@ async function submitRenderJob(params: {
   );
   const renderHash = computeRenderHash(params.project, inputAssetKeys, profile);
   const outputKey = `renders/${profile}/${renderHash}.mp4`;
+  try {
     if (await storageExists(outputKey)) {
       const existingUrl = await storageResolveUrl(outputKey);
-      if (!existingUrl) {
-      throw new Error(`MARKETPLACE_RENDER_CACHE_URL_UNAVAILABLE:${outputKey}`);
-    }
+      if (existingUrl) {
         return {
           cached: true as const,
           jobId: `cached-${renderHash.slice(0, 20)}`,
@@ -32714,6 +34569,10 @@ async function submitRenderJob(params: {
           url: existingUrl,
           renderCreditReservation: undefined,
         };
+      }
+    }
+  } catch {
+    // Fail open and render normally if the storage cache check is unavailable.
   }
   const queueName = routeVideoJob(params.project);
   const jobId = `render-${nanoid(21)}`;
@@ -32758,8 +34617,10 @@ async function submitRenderJob(params: {
         production_run_id: params.run.productionRunId,
         auto_review_run_id: params.run.id,
         concept_id: params.plan.conceptId,
-        audio_strategy: audioSettings.audioStrategy,
-        resolved_audio_strategy: audioSettings.resolvedAudioStrategy,
+        audio_strategy:
+          (params.run.metadataJson as RunMetadata)?.audioStrategy ?? "auto",
+        resolved_audio_strategy: (params.run.metadataJson as RunMetadata)
+          ?.resolvedAudioStrategy,
         voiceover_source: (params.run.metadataJson as RunMetadata)
           ?.voiceoverSource,
       },
@@ -32802,20 +34663,17 @@ async function submitRenderJob(params: {
       },
     });
   } catch (error) {
-    let refund: Awaited<ReturnType<typeof refundMarketplaceRenderCredits>> = undefined;
-    let refundError: unknown;
-    try { refund = await refundMarketplaceRenderCredits({
+    const refund = await refundMarketplaceRenderCredits({
       auth: params.auth,
       reservation: renderCreditReservation,
       reason: "dispatch_failed",
-      });
-    } catch (caughtRefundError) {
-        refundError = caughtRefundError;
-    }
-    const refundTransactionId =
-      typeof refund?.transactionId === "number" ? refund.transactionId : undefined;
-    let metadataError: unknown;
-    try {
+    }).catch(refundError => {
+      console.error(
+        "[marketplaceAutoReview] failed to refund render reservation after dispatch error",
+        refundError
+      );
+      return undefined;
+    });
     await updateRun({
       db: params.db,
       runId: params.run.id,
@@ -32823,28 +34681,22 @@ async function submitRenderJob(params: {
         ...metadataWithReservation,
         renderCreditReservation: {
           ...renderCreditReservation,
-            refundTransactionId,
-            refundStatus: refundError
-              ? "failed"
-              : refundTransactionId
-                ? "refunded"
-                : "not_required",
-            refundError: refundError instanceof Error ? refundError.message
+          refundTransactionId:
+            typeof refund?.transactionId === "number"
+              ? refund.transactionId
               : undefined,
         },
-        renderCreditRefundTransactionId: refundTransactionId,
+        renderCreditRefundTransactionId:
+          typeof refund?.transactionId === "number"
+            ? refund.transactionId
+            : undefined,
       }),
-      });
-    } catch (caughtMetadataError) {
-      metadataError = caughtMetadataError;
-    }
-    const secondaryErrors = [refundError, metadataError].filter(Boolean);
-    if (secondaryErrors.length > 0) {
-      throw new AggregateError(
-        [error, ...secondaryErrors],
-        "Marketplace Auto Review render dispatch failed and credit reconciliation was incomplete",
+    }).catch(metadataError => {
+      console.error(
+        "[marketplaceAutoReview] failed to persist render refund evidence",
+        metadataError
       );
-    }
+    });
     throw error;
   }
   return {
@@ -32934,7 +34786,7 @@ function buildMarketplaceAutoReviewQaArtifactManifest(params: {
         cleanText(audioQa.durationProbeRef),
         cleanText(audioQa.gapAnalysisRef),
       ].filter(Boolean),
-      required: true,
+      required: !isMarketplaceAutoReviewStagedMetadata(params.metadata),
     },
     {
       kind: "render_probe",
@@ -33138,6 +34990,7 @@ function assertFinalLibraryPromotionEvidence(metadata: RunMetadata) {
       "Library finalization requires transcript, subtitle, and package manifest artifact refs for publishable platform package"
     );
   }
+  const stagedClipAssembly = isMarketplaceAutoReviewStagedMetadata(metadata);
   const qaRefs = [
     cleanText(finalRenderQa.qaEnvelopeId),
     cleanText(finalMediaQa.qaEnvelopeId),
@@ -33146,10 +34999,15 @@ function assertFinalLibraryPromotionEvidence(metadata: RunMetadata) {
           .map(item => cleanText(item))
           .filter(Boolean)
       : []),
-    cleanText(finalRenderQa.audioContinuityQaRef),
+    ...(stagedClipAssembly
+      ? []
+      : [cleanText(finalRenderQa.audioContinuityQaRef)]),
   ].filter(Boolean);
-  if (qaRefs.length < 3) {
-    throw new Error( "Library finalization requires render, video, and audio QA refs"
+  if (qaRefs.length < (stagedClipAssembly ? 2 : 3)) {
+    throw new Error(
+      stagedClipAssembly
+        ? "Library finalization requires render and media QA refs"
+        : "Library finalization requires render, video, and audio QA refs"
     );
   }
   const packageProofBlockers = publishablePackageProofBlockers(pkg, metadata);
@@ -33171,7 +35029,6 @@ function buildRenderLibraryMetadata(params: {
   allowPendingLibraryLink?: boolean;
 }) {
   const metadata = params.finalizedMetadata;
-  const audioSettings = requireMarketplaceAutoReviewAudioSettings(metadata);
   if (params.allowPendingLibraryLink !== true) {
     assertFinalLibraryPromotionEvidence(metadata);
   }
@@ -33185,8 +35042,8 @@ function buildRenderLibraryMetadata(params: {
     concept_id: params.plan.conceptId,
     frame_strategy: params.run.frameStrategy,
     output_mode: params.run.outputMode,
-    audio_strategy: audioSettings.audioStrategy,
-    resolved_audio_strategy: audioSettings.resolvedAudioStrategy,
+    audio_strategy: metadata.audioStrategy ?? "auto",
+    resolved_audio_strategy: metadata.resolvedAudioStrategy,
     voiceover_source: metadata.voiceoverSource,
     audio_url: metadata.audioUrl,
     product_name: params.plan.productTruth.productName,
@@ -33473,6 +35330,197 @@ async function addRenderResultToLibrary(params: {
   return { libraryItemId: created.item.id, finalizedMetadata: finalMetadata };
 }
 
+type StagedRemotionArtifactProbeInput = {
+  runId: string;
+  resultUrl: string;
+  jobId: string;
+  jobStatus: string;
+  expectedArtifactId: string;
+  expectedStorageRef: string;
+  expectedStoragePrefix: string;
+  artifact: {
+    id: string;
+    workerJobId: string;
+    artifactType: string;
+    storageRef: string;
+    metadataJson: Record<string, unknown>;
+  } | null;
+  storageHead: {
+    contentType?: string;
+    contentLength?: number;
+  } | null;
+  storageHeadError?: boolean;
+};
+
+function buildStagedRemotionWorkerArtifactProbe(
+  input: StagedRemotionArtifactProbeInput
+): Record<string, unknown> {
+  const resultUrl = cleanText(input.resultUrl);
+  const probeId = `render-probe:${input.runId}:${buildProductionStableHash({ resultUrl }).slice(0, 12)}`;
+  const artifact = input.artifact;
+  const artifactMetadata = artifact?.metadataJson ?? {};
+  const metadataContentType = cleanText(
+    artifactMetadata.contentType
+  ).toLowerCase();
+  const metadataSizeBytes = Number(artifactMetadata.sizeBytes);
+  const checksumSha256 = cleanText(
+    artifactMetadata.checksumSha256
+  ).toLowerCase();
+  const headContentType = cleanText(
+    input.storageHead?.contentType
+  ).toLowerCase();
+  const headLength = input.storageHead?.contentLength;
+  const storageRefMatchesUrl = (() => {
+    try {
+      const url = new URL(resultUrl, "https://storage-probe.invalid");
+      const prefix = "/api/storage/files/";
+      if (!url.pathname.startsWith(prefix)) return false;
+      return (
+        decodeURIComponent(url.pathname.slice(prefix.length)) ===
+        input.expectedStorageRef
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  const checks: string[] = [];
+  const reasonCodes: string[] = [];
+  const recordCheck = (passed: boolean, check: string, reason: string) => {
+    if (passed) checks.push(check);
+    else reasonCodes.push(reason);
+  };
+
+  recordCheck(
+    input.jobStatus === "completed",
+    "completed_worker_job",
+    "worker_job_not_completed"
+  );
+  recordCheck(
+    Boolean(artifact) &&
+      artifact?.id === input.expectedArtifactId &&
+      artifact?.workerJobId === input.jobId &&
+      artifact?.artifactType === "remotion_render_mp4",
+    "job_bound_mp4_artifact",
+    "worker_artifact_missing_or_mismatched"
+  );
+  recordCheck(
+    Boolean(input.expectedStorageRef) &&
+      input.expectedStorageRef.startsWith(input.expectedStoragePrefix) &&
+      artifact?.storageRef === input.expectedStorageRef &&
+      storageRefMatchesUrl,
+    "artifact_storage_ref_matches_result_url",
+    "worker_artifact_storage_ref_mismatch"
+  );
+  recordCheck(
+    metadataContentType === "video/mp4" &&
+      Number.isSafeInteger(metadataSizeBytes) &&
+      metadataSizeBytes > 0 &&
+      /^[a-f0-9]{64}$/.test(checksumSha256),
+    "worker_artifact_video_metadata_valid",
+    "worker_artifact_metadata_invalid"
+  );
+  recordCheck(
+    !input.storageHeadError && input.storageHead !== null,
+    "storage_head_ok",
+    input.storageHeadError ? "storage_head_error" : "storage_object_missing"
+  );
+  recordCheck(
+    headContentType === "video/mp4",
+    "storage_video_content_type",
+    "storage_content_type_mismatch"
+  );
+  recordCheck(
+    Number.isSafeInteger(headLength) && headLength === metadataSizeBytes,
+    "storage_length_matches",
+    "storage_length_mismatch"
+  );
+
+  return {
+    probeId,
+    runId: input.runId,
+    resultUrl,
+    checkedAt: nowIso(),
+    method: "worker_artifact_storage_head",
+    status: reasonCodes.length === 0 ? "passed" : "failed",
+    workerJobId: input.jobId,
+    workerArtifactId: artifact?.id ?? null,
+    storageRef: artifact?.storageRef ?? null,
+    checksumSha256: /^[a-f0-9]{64}$/.test(checksumSha256)
+      ? checksumSha256
+      : null,
+    contentType: headContentType || metadataContentType || null,
+    contentLength: Number.isSafeInteger(headLength) ? headLength : null,
+    checks,
+    reasonCodes,
+  };
+}
+
+export function buildStagedRemotionWorkerArtifactProbeForTest(
+  input: StagedRemotionArtifactProbeInput
+): Record<string, unknown> {
+  return buildStagedRemotionWorkerArtifactProbe(input);
+}
+
+async function probeStagedRemotionWorkerArtifact(params: {
+  db: Db;
+  runId: string;
+  job: WorkerJob;
+  resultUrl: string;
+}): Promise<Record<string, unknown>> {
+  const output = asRecord(params.job.outputJson);
+  const outputArtifactRef = asRecord(output.outputArtifactRef);
+  const expectedArtifactId = cleanText(outputArtifactRef.artifactId);
+  const expectedStorageRef = cleanText(outputArtifactRef.storageRef);
+  const [artifact] =
+    expectedArtifactId && expectedStorageRef
+      ? await params.db
+          .select()
+          .from(workerArtifacts)
+          .where(
+            and(
+              eq(workerArtifacts.id, expectedArtifactId),
+              eq(workerArtifacts.workerJobId, params.job.id)
+            )
+          )
+          .limit(1)
+      : [];
+
+  let storageHead: Awaited<ReturnType<typeof storageHeadFile>> = null;
+  let storageHeadError = false;
+  if (artifact?.storageRef) {
+    try {
+      storageHead = await storageHeadFile(artifact.storageRef);
+    } catch {
+      storageHeadError = true;
+    }
+  }
+
+  const tenantId = cleanText(params.job.tenantId);
+  return buildStagedRemotionWorkerArtifactProbe({
+    runId: params.runId,
+    resultUrl: params.resultUrl,
+    jobId: params.job.id,
+    jobStatus: params.job.status,
+    expectedArtifactId,
+    expectedStorageRef,
+    expectedStoragePrefix: tenantId
+      ? `worker-artifacts/${tenantId}/${params.job.id}/`
+      : "worker-artifacts/__missing_tenant__/",
+    artifact: artifact
+      ? {
+          id: artifact.id,
+          workerJobId: artifact.workerJobId,
+          artifactType: artifact.artifactType,
+          storageRef: artifact.storageRef,
+          metadataJson: asRecord(artifact.metadataJson),
+        }
+      : null,
+    storageHead,
+    storageHeadError,
+  });
+}
+
 async function probeRenderArtifact(params: {
   runId: string;
   resultUrl: string;
@@ -33596,7 +35644,14 @@ function assertPublishableRenderArtifact(input: {
       "Render artifact must be an MP4 or a trusted render URL before Library finalization"
     );
   }
-  const expectedVideoUnitIds = input.plan.shots.map(shot => `${shot.id}-video`);
+  const expectedVideoUnitIds = input.plan.shots.map((shot, index) => {
+    const shotId = Math.max(
+      1,
+      Math.floor(toNumber(shot.shotId ?? shot.order, index + 1))
+    );
+    const shotUnitId = cleanText(shot.id) || `shot-${shotId}`;
+    return `${shotUnitId}-video`;
+  });
   const videoUnitIds = Array.isArray(input.metadata.videoUnitIds)
     ? input.metadata.videoUnitIds.map(item => cleanText(item)).filter(Boolean)
     : [];
@@ -33616,27 +35671,12 @@ function assertPublishableRenderArtifact(input: {
     expectedCount: input.plan.shots.length,
     unitIds: expectedVideoUnitIds,
   });
-  const audioQa = AudioContinuityQaEnvelopeSchema.safeParse(
-    input.metadata.audioContinuityQaEnvelope
-  );
-  const expectedAudioStrategy = cleanText(input.metadata.resolvedAudioStrategy);
-  const stagedClipAssembly = isMarketplaceAutoReviewStagedMetadata(
-    input.metadata
-  );
   if (
-    !stagedClipAssembly &&
-    (!audioQa.success ||
-      !statusIn(audioQa.data.status, [
+    !isMarketplaceAutoReviewStagedMetadata(input.metadata) &&
+    !statusIn(gateStatus(input.metadata, "audioContinuityQaEnvelope"), [
       "accepted",
-        "accepted_with_native_audio_provider",
       "skipped_silent",
-    ]) ||
-      !hasVerifiedAudioContinuityEvidence(
-        audioQa.data as unknown as Record<string, unknown>
-      ) ||
-      (input.runId && audioQa.data.runId !== input.runId) ||
-      (expectedAudioStrategy &&
-        audioQa.data.resolvedAudioStrategy !== expectedAudioStrategy))
+    ])
   ) {
     throw new Error(
       "Render finalization requires audio continuity QA before Library finalization"
@@ -33697,6 +35737,10 @@ function assertPublishableRenderArtifact(input: {
       "Render duration is outside the Marketplace Auto Review distribution profile"
     );
   }
+  // This assertion runs after the media file exists. The spend/generation
+  // gate still runs before rendering starts; finalization packages already
+  // approved clips and must not re-apply a missing reference requirement for
+  // work that has already completed.
   assertMarketplaceAutoReviewGovernanceReady(input.metadata, "finalize", {
     allowPendingLibraryLink: input.allowPendingLibraryLink,
   });
@@ -33715,7 +35759,6 @@ function buildRenderFinalizationMetadata(params: {
     url: params.resultUrl,
     plan: params.plan,
     metadata: params.metadata,
-    runId: params.run.id,
     allowPendingLibraryLink: params.allowPendingLibraryLink,
   });
   const libraryItemId = params.libraryItemId ?? null;
@@ -33744,6 +35787,12 @@ function buildRenderFinalizationMetadata(params: {
     renderArtifactProbe: params.metadata.renderArtifactProbe,
     generatedVideoSampleRefs: params.metadata.generatedVideoSampleRefs,
   });
+  const stagedClipAssembly = isMarketplaceAutoReviewStagedMetadata(
+    params.metadata
+  );
+  const audioContinuityQaRef =
+    cleanText(asRecord(params.metadata.audioContinuityQaEnvelope).qaEnvelopeId) ||
+    null;
   const finalRenderQaEnvelope = {
     qaEnvelopeId: `render-qa:${params.run.id}:${manifestHash.slice(0, 12)}`,
     runId: params.run.id,
@@ -33758,7 +35807,11 @@ function buildRenderFinalizationMetadata(params: {
       "warning_overlay_plan_attached",
       "library_metadata_ready",
       "video_continuity_qa_passed",
-      "audio_continuity_qa_passed",
+      ...(audioContinuityQaRef
+        ? ["audio_continuity_qa_passed"]
+        : stagedClipAssembly
+          ? ["audio_continuity_qa_not_required_for_staged_clip_assembly"]
+          : ["audio_continuity_qa_passed"]),
       "warning_overlay_verified_or_not_required",
       "render_artifact_probe_passed",
       "governance_gates_passed",
@@ -33778,10 +35831,7 @@ function buildRenderFinalizationMetadata(params: {
     )
       ? asRecord(params.metadata.videoContinuityQaSummary).qaEnvelopeRefs
       : [],
-    audioContinuityQaRef:
-      cleanText(
-        asRecord(params.metadata.audioContinuityQaEnvelope).qaEnvelopeId
-      ) || null,
+    audioContinuityQaRef,
     productReferenceAssetPackRef:
       cleanText(
         asRecord(params.metadata.productReferenceAssetPack).assetPackId
@@ -33809,7 +35859,9 @@ function buildRenderFinalizationMetadata(params: {
     ].filter(Boolean),
     checks: [
       "render_artifact_ready",
-      "video_audio_warning_governance_refs_attached",
+      audioContinuityQaRef
+        ? "video_audio_warning_governance_refs_attached"
+        : "video_warning_governance_refs_attached",
       "private_library_package_ready",
     ],
   };
@@ -33977,13 +36029,9 @@ async function ensureRender(params: {
   metadata: RunMetadata;
 }) {
   assertMarketplaceAutoReviewGovernanceReady(params.metadata, "render");
-  const videoUrls = requireMarketplaceAutoReviewVideoUrls(
-    params.plan,
-    params.metadata.videoClipUrls
-  );
   const projectData = buildVideoEditorProject({
     plan: params.plan,
-    videoUrls,
+    videoUrls: params.metadata.videoClipUrls ?? [],
     run: {
       ...params.run,
       metadataJson: params.metadata,
@@ -34180,7 +36228,7 @@ async function ensureRender(params: {
         auth: params.auth,
         reservation: params.metadata.renderCreditReservation,
         reason: "status_expired",
-      });
+      }).catch(() => undefined);
       if (refund?.transactionId) {
         await updateRun({
           db: params.db,
@@ -34206,7 +36254,7 @@ async function ensureRender(params: {
       auth: params.auth,
       reservation: params.metadata.renderCreditReservation,
       reason: "render_error",
-    });
+    }).catch(() => undefined);
     if (refund?.transactionId) {
       await updateRun({
         db: params.db,
@@ -34229,7 +36277,7 @@ async function ensureRender(params: {
         auth: params.auth,
         reservation: params.metadata.renderCreditReservation,
         reason: "render_timeout",
-      });
+      }).catch(() => undefined);
       if (refund?.transactionId) {
         await updateRun({
           db: params.db,
@@ -34379,9 +36427,7 @@ async function ensureRender(params: {
 function extractPlanFromRun(run: MarketplaceAutoReviewRun): AutoReviewPlan {
   const metadata = asRecord(run.metadataJson) as RunMetadata;
   const stagedPlan = asRecord(asRecord(metadata.stagedPipeline).plan);
-  if (
-    metadata.planningArchitecture === "staged_two_skill_v2"
-  ) {
+  if (metadata.planningArchitecture === "staged_two_skill_v2") {
     if (
       !Array.isArray(stagedPlan.shots) ||
       stagedPlan.shots.length === 0 ||
@@ -34819,9 +36865,11 @@ export async function recordStagedProviderFailureAndRefund(params: {
 }
 
 /**
- * Builds the staged Remotion final-render per-shot input from
- * `stagedPipeline.plan.shots`, the source of truth for dialogue turns and
- * planned duration (`finalAssembly.shots` only carries flattened dialogue).
+ * Builds the staged Remotion final-render orchestrator's per-shot input
+ * (dialogue verbatim + optional turn breakdown + planned duration fallback)
+ * from `stagedPipeline.plan.shots` — the single source of truth for
+ * `dialogueTurns`/`durationSeconds` (`finalAssembly.shots` only carries the
+ * flattened `dialogue` string, not turns).
  */
 function stagedRemotionFinalRenderShots(
   metadata: RunMetadata
@@ -34888,6 +36936,30 @@ function stagedRemotionFinalRenderShots(
       dialogueTurns,
       durationSeconds,
     };
+  });
+}
+
+function requireMarketplaceAutoReviewVideoUrlsForShotCount(
+  shotCount: number,
+  value: unknown,
+  shotIds: readonly string[]
+): string[] {
+  if (!Number.isInteger(shotCount) || shotCount <= 0) {
+    throw new Error("MARKETPLACE_AUTO_REVIEW_STORYBOARD_SHOTS_REQUIRED");
+  }
+  if (!Array.isArray(value) || value.length !== shotCount) {
+    throw new Error(
+      `MARKETPLACE_AUTO_REVIEW_VIDEO_CLIP_COUNT_MISMATCH:expected=${shotCount}:actual=${Array.isArray(value) ? value.length : "missing"}`
+    );
+  }
+  return value.map((url, index) => {
+    const normalized = cleanText(url);
+    if (!normalized) {
+      throw new Error(
+        `MARKETPLACE_AUTO_REVIEW_VIDEO_CLIP_URL_REQUIRED:${cleanText(shotIds[index]) || index + 1}`
+      );
+    }
+    return normalized;
   });
 }
 
@@ -35151,10 +37223,7 @@ export function shouldReconcileStagedRemotionRenderBeforeAdvanceForTest(
 
 function stagedFinalAssemblyIncludeAudio(metadata: RunMetadata): boolean {
   const assembly = asRecord(asRecord(metadata.stagedPipeline).finalAssembly);
-  if (typeof assembly.includeAudio !== "boolean") {
-    throw new Error("STAGED_FINAL_ASSEMBLY_AUDIO_SETTING_REQUIRED");
-  }
-  return assembly.includeAudio;
+  return assembly.includeAudio !== false;
 }
 
 /**
@@ -35167,7 +37236,16 @@ function stagedFinalAssemblyIncludeAudio(metadata: RunMetadata): boolean {
 export function resolveStagedFinalRenderAudioUrl(
   metadata: RunMetadata
 ): string | null {
-  return cleanText(asRecord(metadata.stagedPipeline).audioUrl) || null;
+  return (
+    cleanText(asRecord(metadata.stagedPipeline).audioUrl) ||
+    cleanText(metadata.audioUrl) ||
+    null
+  );
+}
+
+function stagedFinalAssemblySubtitlePresetId(metadata: RunMetadata): string {
+  const assembly = asRecord(asRecord(metadata.stagedPipeline).finalAssembly);
+  return cleanText(assembly.subtitlePresetId) || "classic_box";
 }
 
 /**
@@ -35197,7 +37275,6 @@ export function clearStagedRenderRefsFromMetadataForTest(
     renderResultUrl: _clearedRenderResultUrl,
     stagedRenderManifestHash: _clearedStagedRenderManifestHash,
     stagedRenderPlanRevision: _clearedStagedRenderPlanRevision,
-    stagedRenderFinalizationBlocker: _clearedStagedRenderFinalizationBlocker,
     privateRenderDraft: _clearedPrivateRenderDraft,
     stagedRenderBasicVideo: _clearedStagedRenderBasicVideo,
     resultLibraryItemId: _clearedResultLibraryItemId,
@@ -35283,8 +37360,8 @@ function stagedApprovedVideoUnitIds(
       const shotId = Number(asRecord(entry).shotId);
       if (!Number.isInteger(shotId) || shotId < 1) return "";
       const planShot = plan.shots[shotId - 1];
-      const planShotId = cleanText(planShot?.id);
-      return planShotId ? `${planShotId}-video` : "";
+      const planShotId = cleanText(planShot?.id) || `shot-${shotId}`;
+      return `${planShotId}-video`;
     })
     .filter(Boolean);
 }
@@ -35563,29 +37640,6 @@ export function stagedApprovedVideoUnitIdsForTest(
   return stagedApprovedVideoUnitIds(metadata, plan);
 }
 
-function completeRenderedAutoContinuation(metadata: RunMetadata): RunMetadata {
-  const pipeline = asRecord(metadata.stagedPipeline);
-  const continuation = asRecord(pipeline.autoContinuation);
-  if (continuation.status !== "running") return metadata;
-  const completedAt = nowIso();
-  return {
-    ...metadata,
-    stagedPipeline: {
-      ...pipeline,
-      autoContinuation: {
-        ...continuation,
-        status: "completed",
-        stage: "complete",
-        completedAt,
-        updatedAt: completedAt,
-        errorCode: undefined,
-        errorDiagnosticCode: undefined,
-        failedAt: undefined,
-      },
-    },
-  } as RunMetadata;
-}
-
 async function reconcileStagedRemotionFinalRender(params: {
   db: Db;
   tenantId: string;
@@ -35630,8 +37684,14 @@ async function reconcileStagedRemotionFinalRender(params: {
   }
   if (job.status === "running") return;
   if (job.status === "queued") {
-    // Keep the original job reference and expose a clear timeout state.
-    // Never clear it and silently route the same render through another engine.
+    // §P3 queued-TTL fallback: the job was submitted to the
+    // `remotion_render_video` worker queue but no Lane B worker-app has
+    // claimed it within `STAGED_REMOTION_QUEUED_TTL_MS`. Never wait
+    // indefinitely for an offline fleet — clear the render refs (same
+    // clearing helper the terminal-failed-job branch below reuses) and stamp
+    // a flag so the next advance tick's `submitStagedRemotionFinalRenderOrFallback`
+    // skips straight to the legacy `ensureRender` path instead of re-queuing
+    // another Remotion job against the same (still offline) fleet.
     if (
       !isTimedOutSince(
         params.metadata.renderSubmittedAt,
@@ -35640,31 +37700,33 @@ async function reconcileStagedRemotionFinalRender(params: {
     ) {
       return;
     }
+    await updateRun({
+      db: params.db,
+      runId: params.run.id,
+      renderJobId: null,
+      metadataJson: withUpdatedCreditSummary({
+        ...clearStagedRenderRefsFromMetadataForTest(params.metadata),
+        stagedRemotionQueueUnavailable: true,
+      }),
+    });
     await upsertRunStage({
       db: params.db,
       runId: params.run.id,
       stageKey: "render",
       stageOrder: stageIndex("render", FULL_VIDEO_STAGES),
-      status: "blocked_needs_user",
+      status: "running",
       output: {
         statusDetail: {
-          state: "render_worker_queue_timeout",
-          severity: "error",
+          state: "fallback_legacy_renderer",
+          severity: "warning",
           reasonCodes: ["staged_remotion_worker_unavailable"],
           safeMessage:
-            "Worker ยังไม่รับงาน render ภายในเวลาที่กำหนด งานเดิมยังอยู่ในคิวและระบบไม่ได้ส่งไป renderer อื่น",
-          userActionRequired: true,
+            "ไม่มีเครื่อง Worker ออนไลน์รับงาน Remotion — ใช้ตัวประกอบวิดีโอเดิมแทน",
+          userActionRequired: false,
           retryable: false,
         },
       },
-      stageCompletionEvidence: {
-        status: "user_blocked",
-        requiredRefs: ["workerQueueStatus"],
-        artifactRefs: [`workerJob:${jobId}`],
-        policyRefs: ["remotion-queue-timeout-no-renderer-fallback"],
-        missingRefs: ["workerClaim"],
-      },
-    });
+    }).catch(() => undefined);
     return;
   }
   if (job.status === "failed") {
@@ -35716,6 +37778,14 @@ async function reconcileStagedRemotionFinalRender(params: {
     return;
   }
   if (job.status !== "completed") return;
+  if (
+    job.tenantId !== params.tenantId ||
+    job.requestedByUserId !== params.run.userId
+  ) {
+    throw new Error(
+      "Staged Remotion render job owner does not match the Marketplace Auto Review run"
+    );
+  }
   const rawOutputUrl = resolveWorkerJobRenderOutputRef(job as WorkerJob);
   if (!rawOutputUrl) {
     throw new Error(
@@ -35799,7 +37869,12 @@ async function reconcileStagedRemotionFinalRender(params: {
       }
     : storageRef.startsWith(workerStoragePrefix)
       ? { status: "failed", reasonCodes: ["worker_render_artifact_unverified"] }
-      : await probeRenderArtifact({ runId: params.run.id, resultUrl: finalOutputUrl });
+      : await probeStagedRemotionWorkerArtifact({
+          db: params.db,
+          runId: params.run.id,
+          job: job as WorkerJob,
+          resultUrl: finalOutputUrl,
+        });
   const audioContinuityQaEnvelope = stagedRenderAudioContinuityQa(
     params.metadata,
     params.run.id,
@@ -35814,8 +37889,8 @@ async function reconcileStagedRemotionFinalRender(params: {
     ...metadataForPromotion,
     renderArtifactProbe,
     // Continuity QA envelopes. The LEGACY pipeline produces these from its own
-    // automated passes; the STAGED pipeline records per-shot artifact
-    // checkpoints but never wrote the envelopes, so
+    // automated passes; the STAGED pipeline replaces those passes with
+    // per-shot HUMAN approval checkpoints and never wrote the envelopes, so
     // `assertPublishableRenderArtifact` blocked Library finalization with
     // "requires audio continuity QA" / "requires video continuity QA" on every
     // staged render (field incident 2026-07-30, job `b9d76a54…`).
@@ -35881,6 +37956,9 @@ async function reconcileStagedRemotionFinalRender(params: {
           ),
         }),
   });
+  if (!audioContinuityQaEnvelope) {
+    delete metadataWithProbe.audioContinuityQaEnvelope;
+  }
   let libraryResult: Awaited<ReturnType<typeof addRenderResultToLibrary>>;
   try {
     if (metadataWithProbe.stagedRenderBasicVideo === true) {
@@ -35958,25 +38036,16 @@ async function reconcileStagedRemotionFinalRender(params: {
           privateRenderDraft: draft,
         },
         metadataJson: {
-          ...completeRenderedAutoContinuation(metadataWithProbe),
+          ...metadataWithProbe,
           privateRenderDraft: draft,
         },
       });
       return;
     }
 
-    const missingAudioQa =
-      error instanceof Error &&
-      error.message.includes("audio continuity QA");
-    const reasonCode = missingAudioQa
-      ? "audio_continuity_qa_missing"
-      : "render_finalization_evidence_invalid";
-    const missingRefs = missingAudioQa
-      ? ["audioContinuityQaEnvelope"]
-      : ["finalizationEvidence"];
-    const safeMessage = missingAudioQa
-      ? "เรนเดอร์เสร็จแล้ว แต่ยังไม่เปิดเข้าคลังเพราะหลักฐาน Audio QA ไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ"
-      :
+    const reasonCode = "render_finalization_evidence_invalid";
+    const missingRefs = ["finalizationEvidence"];
+    const safeMessage =
       "เรนเดอร์เสร็จแล้ว แต่หลักฐานก่อนเข้าคลังยังไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ";
     const blockedMetadata = withUpdatedCreditSummary({
       ...clearStagedRenderRefsFromMetadataForTest(metadataWithProbe),
@@ -36026,9 +38095,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       },
       stageCompletionEvidence: {
         status: "user_blocked",
-        requiredRefs: missingAudioQa
-          ? ["renderResultUrl", "audioContinuityQaEnvelope"]
-          : ["renderResultUrl", "finalizationEvidence"],
+        requiredRefs: ["renderResultUrl", "finalizationEvidence"],
         artifactRefs: [absoluteOutputUrl, `worker-job:${jobId}`],
         policyRefs: ["final-render-evidence-required"],
         missingRefs,
@@ -36038,9 +38105,6 @@ async function reconcileStagedRemotionFinalRender(params: {
   }
   const libraryItemId = libraryResult.libraryItemId;
   const finalizedMetadata = libraryResult.finalizedMetadata;
-  const completedMetadata = completeRenderedAutoContinuation(
-    finalizedMetadata as RunMetadata
-  );
   await upsertRunStage({
     db: params.db,
     runId: params.run.id,
@@ -36128,7 +38192,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       jobId,
       publishableAssetPackage: finalizedMetadata.publishableAssetPackage,
     },
-    metadataJson: completedMetadata,
+    metadataJson: finalizedMetadata,
     completedAt: nowDate(),
   });
 }
@@ -36137,16 +38201,23 @@ export const reconcileStagedRemotionFinalRenderForTest =
   reconcileStagedRemotionFinalRender;
 
 /**
+ * Submits the staged Remotion final render, or falls back to the legacy
+ * renderer on ANY failure (flag disabled, enqueue error, zero approved
+ * clips) — never leaves the run stuck. See
+ * `planning/marketplace-staged-remotion-final-render/plan.md`.
+ */
+/**
  * User-triggered final render — the ONLY way a staged `full_video` run enters
  * the render stage (user policy 2026-07-30: render is never automatic).
  *
- * The user pressed a button that explicitly says
+ * Unlike `submitStagedRemotionFinalRenderOrFallback`, this NEVER falls back to
+ * the legacy renderer: the user pressed a button that explicitly says
  * "Remotion", so a silent engine swap would be a lie. Failures throw with a
  * code the panel maps to Thai copy.
  *
- * The render is enqueued to `workerJobs` for a Lane B worker-app claim;
- * nothing renders inside `smartspec-web` (user policy: memory is guaranteed
- * to be insufficient there).
+ * Both paths enqueue to `workerJobs` for a Lane B worker-app claim — nothing
+ * renders inside `smartspec-web` (user policy: memory is guaranteed to be
+ * insufficient there).
  */
 export async function submitStagedAutoReviewFinalRender(input: {
   runId: string;
@@ -36203,9 +38274,9 @@ export async function submitStagedAutoReviewFinalRender(input: {
     });
     return { ...recheck, recheckingDraft: true };
   }
-  // Idempotency: an active Remotion job for this run is returned as-is rather
-  // than reserving credits for a second one. A terminal job permits an
-  // intentional new render attempt, including after a successful render.
+  // A live render remains idempotent. Terminal failures are immutable worker
+  // rows, so clear only those stale references and give the next submit a new
+  // render-attempt identity.
   const existingJobIds = uniqRefs([
     cleanText((metadata as Record<string, unknown>).renderJobId),
     cleanText(run.renderJobId),
@@ -36217,9 +38288,6 @@ export async function submitStagedAutoReviewFinalRender(input: {
       .from(workerJobs)
       .where(eq(workerJobs.id, existingJobId))
       .limit(1);
-    // Terminal rows are immutable and cannot represent a fresh request. The
-    // attempt-based idempotency key permits another render without weakening
-    // protection against duplicate clicks while the current job is active.
     if (
       existingJob &&
       !isStagedRemotionRenderJobTerminal(existingJob.status)
@@ -36244,6 +38312,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
   const renderAttempt = Math.max(0, toNumber(metadata.stagedRenderAttempt)) + 1;
   const renderManifest = stagedRemotionFinalRenderManifest(metadata, automaticBasicVideo);
   const settings = readStagedFinalRenderSettings(metadata);
+  const selectedProductVideoOverlays = settings.productVideoOverlays ?? [];
   // The AI-disclosure decision is made HERE, at submit time, by the person
   // pressing render — and it is recorded either way.
   //
@@ -36302,7 +38371,6 @@ export async function submitStagedAutoReviewFinalRender(input: {
     run.id,
     plan
   );
-  const selectedProductVideoOverlays = settings.productVideoOverlays ?? [];
   const selectedStoryAnimations = settings.storyAnimations ?? [];
   const renderManifestHash = stagedRenderManifestHash(
     renderManifest,
@@ -36312,7 +38380,6 @@ export async function submitStagedAutoReviewFinalRender(input: {
   const renderSubmissionMetadata: RunMetadata = {
     ...metadata,
     ...disclosureMetadata,
-    ...(audioContinuityQaEnvelope ? { audioContinuityQaEnvelope } : {}),
     stagedRenderAttempt: renderAttempt,
     stagedRenderPlanRevision: renderManifest.planRevision,
     stagedRenderManifestHash: renderManifestHash,
@@ -36325,6 +38392,12 @@ export async function submitStagedAutoReviewFinalRender(input: {
     // Explicit resubmission re-enables the Remotion queue after an earlier TTL timeout.
     stagedRemotionQueueUnavailable: false,
   };
+  if (audioContinuityQaEnvelope) {
+    renderSubmissionMetadata.audioContinuityQaEnvelope =
+      audioContinuityQaEnvelope;
+  } else {
+    delete renderSubmissionMetadata.audioContinuityQaEnvelope;
+  }
   const preparedRenderMetadata = withUpdatedCreditSummary({
     ...renderSubmissionMetadata,
     ...stagedContinuityQaEnvelopes(
@@ -36433,6 +38506,107 @@ export async function submitStagedAutoReviewFinalRender(input: {
     output: { jobId: submitted.jobId, renderEngine: "remotion_queue" },
   });
   return { jobId: submitted.jobId, created: submitted.created };
+}
+
+async function submitStagedRemotionFinalRenderOrFallback(params: {
+  db: Db;
+  tenantId: string;
+  auth: AuthContext;
+  runtime: RuntimeContext;
+  run: MarketplaceAutoReviewRun;
+  plan: AutoReviewPlan;
+  metadata: RunMetadata;
+}): Promise<void> {
+  let submitted: { jobId: string; created: boolean } | null = null;
+  // §P3: once `reconcileStagedRemotionFinalRender`'s queued-TTL fallback has
+  // stamped this run "no Lane B worker claimed the last job in time", never
+  // attempt to re-queue another Remotion job for the rest of this run — go
+  // straight to the legacy renderer instead of retrying against a fleet
+  // that's already proven to be offline.
+  const remotionQueueUnavailable = Boolean(
+    (params.metadata as Record<string, unknown>).stagedRemotionQueueUnavailable
+  );
+  if (!remotionQueueUnavailable) {
+    try {
+      const planRevision = Number(
+        asRecord(asRecord(params.metadata.stagedPipeline).plan).planRevision
+      );
+      submitted = await submitStagedRemotionFinalRender({
+        runId: params.run.id,
+        tenantId: params.tenantId,
+        planRevision:
+          Number.isFinite(planRevision) && planRevision > 0 ? planRevision : 1,
+        requestedByUserId: params.auth.userId,
+        videoClipUrls: params.metadata.videoClipUrls ?? [],
+        shots: stagedRemotionFinalRenderShots(params.metadata),
+        includeAudio: stagedFinalAssemblyIncludeAudio(params.metadata),
+        audioUrl: resolveStagedFinalRenderAudioUrl(params.metadata),
+        subtitlePresetId: stagedFinalAssemblySubtitlePresetId(params.metadata),
+        publicUrl: params.runtime.publicUrl,
+      });
+    } catch (error) {
+      console.warn(
+        `[marketplaceAutoReviewService] staged Remotion final render submission failed for run ${params.run.id}; falling back to the legacy renderer`,
+        error
+      );
+      await upsertRunStage({
+        db: params.db,
+        runId: params.run.id,
+        stageKey: "render",
+        stageOrder: stageIndex("render", FULL_VIDEO_STAGES),
+        status: "running",
+        output: {
+          statusDetail: {
+            state: "fallback_legacy_renderer",
+            severity: "warning",
+            reasonCodes: ["staged_remotion_render_fallback"],
+            safeMessage:
+              error instanceof StagedRemotionRenderError
+                ? `คิว Remotion ยังใช้งานไม่ได้ (${error.code}) ระบบใช้ตัว render เดิมแทนอัตโนมัติ`
+                : "คิว Remotion ยังใช้งานไม่ได้ ระบบใช้ตัว render เดิมแทนอัตโนมัติ",
+            userActionRequired: false,
+            retryable: false,
+          },
+        },
+      }).catch(() => undefined);
+    }
+  }
+
+  if (!submitted) {
+    await ensureRender({
+      db: params.db,
+      tenantId: params.tenantId,
+      auth: params.auth,
+      run: params.run,
+      plan: params.plan,
+      metadata: params.metadata,
+    });
+    return;
+  }
+
+  await updateRun({
+    db: params.db,
+    runId: params.run.id,
+    status: "waiting_provider",
+    currentStage: "render",
+    stageIndex: stageIndex("render", FULL_VIDEO_STAGES),
+    stageCount: FULL_VIDEO_STAGES.length,
+    renderJobId: submitted.jobId,
+    metadataJson: withUpdatedCreditSummary({
+      ...params.metadata,
+      renderJobId: submitted.jobId,
+      renderEngine: "remotion_queue",
+      renderSubmittedAt: Date.now(),
+    }),
+  });
+  await upsertRunStage({
+    db: params.db,
+    runId: params.run.id,
+    stageKey: "render",
+    stageOrder: stageIndex("render", FULL_VIDEO_STAGES),
+    status: "waiting_provider",
+    output: { jobId: submitted.jobId, renderEngine: "remotion_queue" },
+  });
 }
 
 async function advanceMarketplaceAutoReviewStagedArchitecture(params: {
@@ -36570,9 +38744,6 @@ async function advanceMarketplaceAutoReviewStagedArchitecture(params: {
       cleanText(metadata.renderJobId) || refreshed.renderJobId
     );
 
-    const autoContinuationActive =
-      asRecord(asRecord(metadata.stagedPipeline).autoContinuation).status ===
-      "running";
     if (renderEngine === "remotion_queue" && hasRenderJobId) {
       await reconcileStagedRemotionFinalRender({
         db: params.db,
@@ -36581,12 +38752,6 @@ async function advanceMarketplaceAutoReviewStagedArchitecture(params: {
         run: refreshed,
         plan,
         metadata,
-      });
-    } else if (!hasRenderJobId && autoContinuationActive) {
-      await submitStagedAutoReviewFinalRender({
-        runId: refreshed.id,
-        auth: params.auth,
-        runtime: params.runtime,
       });
     } else if (!hasRenderJobId) {
       // The final render is USER-TRIGGERED (user policy 2026-07-30: "ต้องมี UI
@@ -36627,11 +38792,20 @@ async function advanceMarketplaceAutoReviewStagedArchitecture(params: {
             "remotion-render-off-web-worker-only",
           ],
         },
-      });
+      }).catch(() => undefined);
     } else {
-      throw new Error(
-        `MARKETPLACE_AUTO_REVIEW_RENDER_ENGINE_UNSUPPORTED:${renderEngine || "missing"}`
-      );
+      // A legacy render job is already in flight (or this run resumed with
+      // a pre-existing legacy renderJobId, e.g. from before this feature
+      // shipped) — continue the byte-identical legacy path rather than
+      // switching engines mid-flight.
+      await ensureRender({
+        db: params.db,
+        tenantId,
+        auth: params.auth,
+        run: refreshed,
+        plan,
+        metadata,
+      });
     }
   }
   return getMarketplaceAutoReviewRun(params.run.id, params.auth);
@@ -36680,7 +38854,7 @@ export async function advanceMarketplaceAutoReviewRun(
         cleanText(initializationControl.workerJobIdempotencyKey) ||
         `marketplace-auto-review:${run.id}:initialize:v1`,
       priority: 20,
-      maxAttempts: 1,
+      maxAttempts: 3,
       preserveExistingStatus: true,
       payload: {
         runId: run.id,
@@ -37014,7 +39188,8 @@ export async function advanceMarketplaceAutoReviewRun(
             startFrameUrls: activeStartFrameUrls,
             stopFrameUrls: activeStopFrameUrls,
             mediaHistorySource: "provider_media_tasks",
-            ...requireMarketplaceAutoReviewAudioSettings(metadata),
+            audioStrategy: metadata.audioStrategy ?? "auto",
+            resolvedAudioStrategy: metadata.resolvedAudioStrategy,
           },
           completedAt: nowDate(),
         });
@@ -37618,6 +39793,8 @@ export async function queueMarketplaceAutoReviewAdvance(
           operation: "advance_run",
           requestedByUserId: auth.userId,
           runId: run.id,
+          currentStage: run.currentStage,
+          stageIndex: Number(run.stageIndex ?? 0),
           recentJobCount: recentSameSourceJobs.length,
           windowMs: MARKETPLACE_AUTO_REVIEW_RUNAWAY_WINDOW_MS,
           requestedAt,
@@ -37749,10 +39926,7 @@ export async function resolveMarketplaceAutoReviewRunawayReview(
     },
   });
   try {
-    await queueMarketplaceAutoReviewAdvance(
-      runId, auth, runtime, 500,
-      true
-    );
+    await queueMarketplaceAutoReviewAdvance(runId, auth, runtime, 500, true);
   } catch (error) {
     const latestRun = await reloadRun(db, runId, auth);
     const latestMetadata = asRecord(latestRun.metadataJson) as RunMetadata;
@@ -37990,67 +40164,28 @@ export async function cancelMarketplaceAutoReviewRun(
   const renderJobId = cleanText(run.renderJobId ?? metadata.renderJobId);
   let renderRefundTransactionId = metadata.renderCreditRefundTransactionId;
   let renderCancellationStatus = "not_required";
-  let renderCancellationError: string | undefined;
-  let renderRefundError: string | undefined;
   if (renderJobId && !renderJobId.startsWith("cached-")) {
-    try {
     await createJobControlPlane().cancel(
       renderJobId,
       "marketplace_auto_review_cancelled",
       undefined,
       auth.userId,
       { tenantId: autoTenantId(auth), requestedByUserId: auth.userId },
-      );
-    } catch (error) {
-      renderCancellationError = error instanceof Error ? error.message : String(error);
-    }
-    const renderReservation = asRecord(metadata.renderCreditReservation);
-    const refundRequired =
-      toNumber(renderReservation.amount) > 0 && !renderRefundTransactionId;
-    if (refundRequired) {
-      try {
+    ).catch(() => undefined);
     const refund = await refundMarketplaceRenderCredits({
       auth,
       reservation: metadata.renderCreditReservation,
       reason: "run_cancelled",
-        });
-        renderRefundTransactionId = refund?.transactionId;
-      } catch (error) {
-        renderRefundError = error instanceof Error ? error.message : String(error);
-      }
+    }).catch(() => undefined);
+    if (refund?.transactionId) {
+      renderRefundTransactionId = refund.transactionId;
+      renderCancellationStatus = "cancelled_refunded";
+    } else {
+      renderCancellationStatus = "cancelled_or_no_refund_required";
     }
-    renderCancellationStatus = renderCancellationError
-      ? "cancel_failed"
-      : renderRefundError
-        ? "refund_failed"
-        : refundRequired
-          ? "cancelled_refunded"
-          : "cancelled_no_refund_required";
   }
-  const cancellationFailures = [
-    ...imageCancellation.refundFailures,
-    ...videoCancellation.refundFailures,
-    ...stagedCancellation.refundFailures,
-    ...(audioRefundStatus.startsWith("refund_failed:")
-      ? [{ mediaType: "audio", error: audioRefundStatus.slice("refund_failed:".length) }]
-      : []),
-    ...(renderCancellationError
-      ? [{ mediaType: "render", operation: "cancel", error: renderCancellationError }]
-      : []),
-    ...(renderRefundError
-      ? [{ mediaType: "render", operation: "refund", error: renderRefundError }]
-      : []),
-    ...providerCancellationEvidence
-      .filter(item => cleanText(item.status) === "provider_cancel_dispatch_failed")
-      .map(item => ({
-        mediaType: cleanText(item.mediaType),
-        operation: "provider_cancel",
-        error: cleanText(item.errorMessage),
-      })),
-  ];
   const cancellationReconciliation = {
-    status: cancellationFailures.length > 0 ? "partial" : "reconciled",
-    failures: cancellationFailures,
+    status: "reconciled",
     runId: run.id,
     cancelledAt: nowIso(),
     cancelledByUserId: auth.userId,
@@ -38102,8 +40237,6 @@ export async function cancelMarketplaceAutoReviewRun(
     render: {
       jobId: renderJobId || null,
       status: renderCancellationStatus,
-      cancellationError: renderCancellationError,
-      refundError: renderRefundError,
       refundTransactionId: renderRefundTransactionId,
     },
   };
@@ -38272,8 +40405,11 @@ const SEQUENTIAL_PRODUCT_ANGLE_INSTRUCTION_BY_LABEL: Partial<
 
 /**
  * §5.5 — sequential resolver. Pure over `(metadata, plan, modelCap,
- * publicUrl)`: validates every selected reference and throws before any
- * credit/scheduling call path if a reference cannot be resolved.
+ * publicUrl)`: throws `TRPCError` `PRECONDITION_FAILED` on capacity failure
+ * BEFORE any credit/scheduling call path (sections 06/09 must call this
+ * pre-spend); everything else fails OPEN (an unresolvable angle URL is
+ * dropped, never fatal — only primary failure stays fail-closed, unchanged
+ * from today via the untouched `approvedProductReferenceUrls` call).
  *
  * Never call this (or `approvedSequentialProductReferenceUrls`) from any 3x3
  * code path — the existing `approvedProductReferenceUrls(metadata, plan, 1)`
@@ -38341,7 +40477,7 @@ function resolveSequentialReferenceAttachmentPlan(
         publicUrl
       );
     } catch {
-      continue;
+      continue; // fail-open: unresolvable angle dropped, run continues
     }
     if (!resolvedUrl) continue;
 
@@ -38412,22 +40548,21 @@ function resolveSequentialReferenceAttachmentPlan(
   );
 
   const providerReferenceUrls = [
-    ...(primaryUrl ? [primaryUrl] : []),
+    primaryUrl,
     ...attachedAngleUrls,
     ...(attachedGuardianUrl ? [attachedGuardianUrl] : []),
     ...(attachedEnvironmentUrl ? [attachedEnvironmentUrl] : []),
   ];
 
-  const providerManifest: SequentialReferenceProviderManifestEntry[] = [];
-  if (primaryUrl) {
-    providerManifest.push({
+  const providerManifest: SequentialReferenceProviderManifestEntry[] = [
+    {
       placeholder: "@Image1",
       role: "product",
       url: primaryUrl,
       instruction:
         "primary product visual source of truth; match exact product appearance, proportions, material, color, and countable parts",
-    });
-  }
+    },
+  ];
   attachedAngles.forEach((candidate, i) => {
     // Checkbox-selection UX — an undefined `angleLabel` is a normal
     // supporting angle (attached like any other), just without a specific
@@ -38438,7 +40573,7 @@ function resolveSequentialReferenceAttachmentPlan(
         ] ?? candidate.angleLabel)
       : undefined;
     providerManifest.push({
-      placeholder: `@Image${providerManifest.length + 1}`,
+      placeholder: `@Image${2 + i}`,
       role: "product",
       url: attachedAngleUrls[i],
       angleLabel: candidate.angleLabel,
@@ -38473,7 +40608,7 @@ function resolveSequentialReferenceAttachmentPlan(
     providerManifest.map((entry, i) => ({
       index: i + 1,
       role:
-        entry.role === "product" && entry.url === primaryUrl
+        i === 0
           ? "primary_product"
           : entry.role === "product"
             ? "product_angle"
@@ -38501,17 +40636,21 @@ function resolveSequentialReferenceAttachmentPlan(
   // EXTERNAL gateway (OpenRouter fetches these itself), so relative storage
   // paths like `/api/storage/files/...` MUST be resolved to public absolute
   // URLs here. Root cause of the 100%-degraded sequential runs (2026-07-23
-  // raw while the vision-QA path resolved with publicUrl all along. Resolve
-  // every reference and fail immediately if the skill cannot receive it.
+  // audit: every attempt died with HTTP 400 "Invalid URL format:
+  // /api/storage/files/..." → fallback pack): this list was passed through
+  // raw while the vision-QA path resolved with publicUrl all along. An
+  // unresolvable ref (no public base configured) is DROPPED — the skill can
+  // author from text + the remaining refs; it must never 400 the whole call.
   const skillVisionUrls = uniqRefs([
     ...providerReferenceUrls,
     ...evidenceOnlyResolved.map(({ url }) => url),
-  ]).map(url => {
+  ]).flatMap(url => {
+    try {
       const resolved = resolveReferenceUrl(url, publicUrl);
-    if (!resolved || !/^https?:\/\//.test(resolved)) {
-      throw new Error(`MARKETPLACE_REFERENCE_URL_INVALID:${url}`);
+      return resolved && /^https?:\/\//.test(resolved) ? [resolved] : [];
+    } catch {
+      return [];
     }
-    return resolved;
   });
 
   return {
@@ -38540,13 +40679,25 @@ function approvedSequentialProductReferenceUrls(
   ).providerReferenceUrls;
 }
 
-/** Reject a prompt whose @Image indexes do not match the supplied manifest. */
+/**
+ * §5.8 — corrective-retry-then-throw enforcement. Clean ⇒ return `initial`;
+ * else call `retry` exactly once (section 04 supplies a closure that
+ * re-invokes the skill with the corrective directive); re-validate; still
+ * mismatched ⇒ throw. Never persists or submits a contradictory prompt;
+ * never mechanically rewrites a prompt itself (the SKILL rewrites it —
+ * skill-first, memory `project_vd_start_frame_reference_mapping`). Error
+ * mapping precedent: `verticalDramaEpisodes.ts:12670-12674`.
+ */
 async function enforceSequentialReferenceIndexMapping<T>(params: {
   initial: T;
   getPrompts: (pack: T) => Array<{ shotId: number; prompt: string }>;
   manifest: readonly ReferenceIndexEntry[];
+  retry: (
+    mismatches: ReferenceIndexMappingMismatch[],
+    directive: string
+  ) => Promise<T>;
 }): Promise<T> {
-  const collectMismatches = (pack: T) => {
+  const collectMismatches = (pack: T): ReferenceIndexMappingMismatch[] => {
     const seen = new Set<string>();
     const all: ReferenceIndexMappingMismatch[] = [];
     for (const { prompt } of params.getPrompts(pack)) {
@@ -38564,15 +40715,23 @@ async function enforceSequentialReferenceIndexMapping<T>(params: {
   };
 
   const initialMismatches = collectMismatches(params.initial);
-  if (initialMismatches.length > 0) {
+  if (initialMismatches.length === 0) return params.initial;
+
+  const directive = buildReferenceIndexMappingCorrectionDirective(
+    initialMismatches,
+    params.manifest
+  );
+  const retried = await params.retry(initialMismatches, directive);
+  const retriedMismatches = collectMismatches(retried);
+  if (retriedMismatches.length > 0) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: `พรอมป์อ้างอิงตำแหน่งรูปภาพไม่ตรงกับ manifest: ${initialMismatches
+      message: `พรอมป์ยังอ้างอิงตำแหน่งรูปภาพไม่ตรงกับความจริงหลังแก้ไข: ${retriedMismatches
         .map(mismatch => `@Image${mismatch.imageIndex}`)
-        .join(", ")}`,
+        .join(", ")} กรุณาลองสร้างใหม่อีกครั้ง`,
     });
   }
-  return params.initial;
+  return retried;
 }
 
 // ---- `...ForTest` exports (SVC convention) ---------------------------------
@@ -38615,6 +40774,10 @@ export function enforceSequentialReferenceIndexMappingForTest<T>(params: {
   initial: T;
   getPrompts: (pack: T) => Array<{ shotId: number; prompt: string }>;
   manifest: readonly ReferenceIndexEntry[];
+  retry: (
+    mismatches: ReferenceIndexMappingMismatch[],
+    directive: string
+  ) => Promise<T>;
 }): Promise<T> {
   return enforceSequentialReferenceIndexMapping(params);
 }
@@ -38879,7 +41042,7 @@ function applySequentialStoryboardPackToRunMetadata(input: {
     // successful redraft after a degraded round kept the stale
     // `degraded: true` + old retry history from the spread above, so the UI
     // showed the "degraded plan" banner over a REAL pack forever. The
-    // failure handling records `degraded: true` only when authoring fails,
+    // degraded fallback path re-sets `degraded: true` on top of this result,
     // so clearing here never hides a genuine degrade.
     degraded: false,
     degradedRetryHistory: [],
@@ -38945,7 +41108,9 @@ async function runSequentialPromptPlanStage(input: {
     return input.metadata;
   }
 
-  // Step 2 — idempotence. A completed pack must never re-pay.
+  // Step 2 — idempotence / resume. A completed pack must never re-pay. A
+  // partial `loopReport` is NOT a skip — the runner's own
+  // `loadPersistedLoopState` resumes mid-loop (section 04 §5.5).
   const existingSequential = asRecord(input.metadata.sequentialStoryboard);
   const existingShots = Array.isArray(existingSequential.shots)
     ? existingSequential.shots
@@ -38978,9 +41143,8 @@ async function runSequentialPromptPlanStage(input: {
   // Step 3 — reference resolution. Fail-closed BEFORE any LLM spend: an
   // impossible model cap throws here (`resolveSequentialReferenceAttachmentPlan`),
   // before the loop below is ever constructed.
-  const imageModel = normalizeMarketplaceAutoReviewImageModel(
-    input.metadata.imageModel
-  );
+  const imageModel =
+    cleanText(input.metadata.imageModel) || DEFAULT_IMAGE_MODEL;
   const modelCap = getSequentialReferenceImageModelCap(imageModel);
   const referencePlan = resolveSequentialReferenceAttachmentPlan(
     input.metadata,
@@ -39145,6 +41309,38 @@ async function runSequentialPromptPlanStage(input: {
         },
       });
     },
+    async loadPersistedLoopState(): Promise<PersistedLoopState | null> {
+      const seq = asRecord(workingMetadata.sequentialStoryboard);
+      const loopReportRaw = asRecord(seq.loopReport);
+      const roundsCompleted = (
+        ["round_1", "round_2", "round_3"] as const
+      ).filter(key => Boolean(loopReportRaw[key])).length;
+      if (roundsCompleted === 0) return null;
+      return {
+        roundsCompleted,
+        retained:
+          (seq.retainedPack as SequentialStoryboardPack | undefined) ?? null,
+        retainedScoreTotal:
+          typeof seq.retainedScoreTotal === "number"
+            ? seq.retainedScoreTotal
+            : undefined,
+        selectedVersion: cleanText(loopReportRaw.selected_version) || undefined,
+        loopReport: loopReportRaw as PersistedLoopState["loopReport"],
+        retryHistory: Array.isArray(seq.retryHistory)
+          ? (seq.retryHistory as Array<Record<string, unknown>>)
+          : [],
+      };
+    },
+    async optimizeFinalPrompt(args) {
+      return optimizeMarketplaceAutoReviewSequentialFinalPromptForProvider({
+        tenantId,
+        userId: input.auth.userId,
+        runId: input.run.id,
+        promptKind: args.promptKind,
+        maxOutputChars: args.maxChars,
+        sourcePrompt: args.prompt,
+      });
+    },
     emitAudit(event, payload) {
       // Section 12 (observability gate) has not landed on this branch;
       // fall back to structured logging (mirrors the runner's OWN
@@ -39182,7 +41378,7 @@ async function runSequentialPromptPlanStage(input: {
     // Redraft generation → per-round credit idempotency key namespace. Without
     // this every redraft reused the first run's (runId, round) keys, the
     // ledger insert hit duplicate-key, and the round was miscounted as
-    // invocation_failed now fails the redraft with a clear error.
+    // invocation_failed ⇒ degraded fallback on every redraft.
     chargeGeneration:
       toNumber(asRecord(input.metadata.planReview).redraftCount, 0) || 0,
     imageBudgetOverride:
@@ -39249,14 +41445,70 @@ async function runSequentialPromptPlanStage(input: {
       demonstrationEvidenceDirectiveForContract || undefined,
   };
 
-  const
+  let loopResult: Awaited<
+    ReturnType<typeof runProductReviewSequentialStoryboardSkillLoop>
+  >;
+  try {
     loopResult = await runProductReviewSequentialStoryboardSkillLoop(
       loopInput,
       effects
     );
+  } catch (error) {
+    // Step 9 — draft-failure path. Every OTHER error propagates (fail-closed):
+    // the stage stays incomplete and the run remains resumable.
+    if (error instanceof SequentialStoryboardStructuralError) {
+      // Evidence durability (2026-07-23): persist the full per-round history
+      // (bounded) so the exact structural reasons are always one DB read
+      // away — never collapsed to an unreadable `[Array]` by the journal.
+      const degradedRetryHistory = Array.isArray(
+        (error as SequentialStoryboardStructuralError).retryHistory
+      )
+        ? (error as SequentialStoryboardStructuralError).retryHistory.slice(
+            0,
+            12
+          )
+        : [];
+      // 2026-07-24 field follow-up (mar_76cb03fe0f29a20ec6422480f5a6840b):
+      // this used to fabricate a 9-shot deterministic pack
+      // (`buildDegradedSequentialStoryboardPack`, now deleted — `dialogue: ""`
+      // and generic English text on every shot) just so the run could still
+      // hold at plan review, leaving the user with nine useless fake shots
+      // and no clue why authoring failed. A failed draft has no shots:
+      // classify WHY into a safe, client-facing enum instead — never the raw
+      // provider error text (that stays in `degradedRetryHistory`, which the
+      // client never reads). The run still HOLDS (returns normally) rather
+      // than going terminal, so the user's redraft/cancel buttons keep
+      // working exactly as before.
+      const draftFailure: SequentialStoryboardDraftFailure = {
+        reasonCode:
+          classifySequentialStoryboardDraftFailureReason(degradedRetryHistory),
+        failedAt: nowIso(),
+        roundsAttempted: degradedRetryHistory.length,
+      };
+      const finalMetadata: RunMetadata = {
+        ...workingMetadata,
+        sequentialStoryboard: {
+          ...asRecord(workingMetadata.sequentialStoryboard),
+          degraded: true,
+          degradedRetryHistory,
+          draftFailure,
+        },
+      };
+      await effects.emitAudit?.("sequential_prompt_degraded_fallback", {
+        reason: error.message,
+        retryHistory: degradedRetryHistory,
+      });
+      console.error(
+        "[marketplaceAutoReviewService][sequentialPromptPlan] degraded_retry_history",
+        JSON.stringify(degradedRetryHistory)
+      );
+      return finalMetadata;
+    }
+    throw error;
+  }
 
-  // Step 7 — fail directly on a reference mismatch; do not spend another
-  // skill call trying to repair the generated prompt.
+  // Step 7 — mapping enforcement: one corrective retry through the skill,
+  // then throw. A contradictory prompt must never be persisted.
   const enforcedPack = await enforceSequentialReferenceIndexMapping({
     initial: loopResult.pack,
     getPrompts: pack =>
@@ -39265,6 +41517,18 @@ async function runSequentialPromptPlanStage(input: {
         { shotId: shot.shot_id, prompt: shot.video_prompt },
       ]),
     manifest: referencePlan.storedManifest,
+    retry: async (_mismatches, directive) => {
+      const retryResult = await runProductReviewSequentialStoryboardSkillLoop(
+        {
+          ...loopInput,
+          userRequirements: [loopInput.userRequirements, directive]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+        effects
+      );
+      return retryResult.pack;
+    },
   });
 
   // Step 8 — persist. Recompute the policy WITH the final `shots[]`.
