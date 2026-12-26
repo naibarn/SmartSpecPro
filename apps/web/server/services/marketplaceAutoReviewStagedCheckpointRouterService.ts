@@ -1536,6 +1536,7 @@ async function getStagedMetadataInitializationStatus(
         : null,
       nextRetryAt,
       lastProgressAt,
+      ...(status === "failed" ? { manualRetryAttempts, retryAvailable } : {}),
     };
   }
 
@@ -10071,6 +10072,9 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
                     : {}),
                   ...(storyAnimationChange.templateParams
                     ? { templateParams: storyAnimationChange.templateParams }
+                    : {}),
+                  ...(storyAnimationChange.previewConfig
+                    ? { previewConfig: storyAnimationChange.previewConfig }
                     : {}),
                   ...(storyAnimationChange.motion
                     ? { motion: storyAnimationChange.motion }
