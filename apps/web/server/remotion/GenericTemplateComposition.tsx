@@ -538,9 +538,10 @@ export const GenericTemplateComposition: React.FC<
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: "#070b14",
-        backgroundImage:
-          "radial-gradient(circle at 16% 12%, rgba(59, 130, 246, 0.16), transparent 34%), radial-gradient(circle at 88% 82%, rgba(168, 85, 247, 0.12), transparent 38%), linear-gradient(135deg, #0b1220 0%, #05070d 58%, #111827 100%)",
+        backgroundColor: props.previewBackgroundTransparent ? "transparent" : "#070b14",
+        backgroundImage: props.previewBackgroundTransparent
+          ? "none"
+          : "radial-gradient(circle at 16% 12%, rgba(59, 130, 246, 0.16), transparent 34%), radial-gradient(circle at 88% 82%, rgba(168, 85, 247, 0.12), transparent 38%), linear-gradient(135deg, #0b1220 0%, #05070d 58%, #111827 100%)",
       }}
     >
       <DocumentFontLoaders layers={props.layers} />

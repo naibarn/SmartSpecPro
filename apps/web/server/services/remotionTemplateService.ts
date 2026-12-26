@@ -20,6 +20,8 @@ export interface GenericTemplateInputProps extends RemotionTemplateConfig {
   // real fields above (inherited from `RemotionTemplateConfig`) remain
   // concretely typed for consumers.
   [key: string]: unknown;
+  /** Browser preview only: let a sibling HTML video show through the canvas. */
+  previewBackgroundTransparent?: boolean;
 }
 
 export function buildGenericTemplateInputProps(

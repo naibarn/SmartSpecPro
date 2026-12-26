@@ -38,21 +38,29 @@ import type { RemotionTemplateConfig } from "@shared/remotion/layerTemplateSchem
 
 type SegmentedTemplateInputProps = {
   parts: GenericTemplateInputProps[];
+  previewBackgroundTransparent?: boolean;
   [key: string]: unknown;
 };
 
 /** Concatenates compiler parts while keeping the same composition per part. */
-export const SegmentedTemplateComposition: FC<SegmentedTemplateInputProps> = ({ parts }) => {
+export const SegmentedTemplateComposition: FC<SegmentedTemplateInputProps> = ({ parts, previewBackgroundTransparent }) => {
   let offset = 0;
   return (
-    <AbsoluteFill style={{ backgroundColor: "#000000" }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: previewBackgroundTransparent ? "transparent" : "#000000",
+      }}
+    >
       {parts.map((part, index) => {
         const durationInFrames = Math.max(1, part.durationInFrames);
         const from = offset;
         offset += durationInFrames;
         return (
           <Sequence key={`${part.id}-${index}`} from={from} durationInFrames={durationInFrames} layout="none">
-            <GenericTemplateComposition {...part} />
+            <GenericTemplateComposition
+              {...part}
+              previewBackgroundTransparent={previewBackgroundTransparent}
+            />
           </Sequence>
         );
       })}
@@ -68,6 +76,7 @@ export function RemotionProjectPreview({
   loop = true,
   autoPlay = false,
   compact = false,
+  backgroundVideoUrl,
 }: {
   config: RemotionTemplateConfig | RemotionTemplateConfig[];
   className?: string;
@@ -84,6 +93,8 @@ export function RemotionProjectPreview({
   /** Opt-in autoplay for compact, comparison-only motion previews. */
   autoPlay?: boolean;
   compact?: boolean;
+  /** Optional shot footage shown behind the transparent animation composition. */
+  backgroundVideoUrl?: string;
 }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -91,9 +102,18 @@ export function RemotionProjectPreview({
   const firstConfig = configs[0];
   const isSegmented = configs.length > 1;
   const inputProps = useMemo(() => {
-    if (isSegmented) return { parts: configs.map(buildGenericTemplateInputProps) } satisfies SegmentedTemplateInputProps;
-    return buildGenericTemplateInputProps(firstConfig);
-  }, [configs, firstConfig, isSegmented]);
+    const previewBackgroundTransparent = Boolean(backgroundVideoUrl);
+    if (isSegmented) {
+      return {
+        parts: configs.map(buildGenericTemplateInputProps),
+        previewBackgroundTransparent,
+      } satisfies SegmentedTemplateInputProps;
+    }
+    return {
+      ...buildGenericTemplateInputProps(firstConfig),
+      previewBackgroundTransparent,
+    };
+  }, [backgroundVideoUrl, configs, firstConfig, isSegmented]);
   const durationInFrames = Math.max(1, configs.reduce((total, item) => total + Math.max(1, item.durationInFrames), 0));
   const composition = (isSegmented ? SegmentedTemplateComposition : GenericTemplateComposition) as ComponentType<Record<string, unknown>>;
 
@@ -153,8 +173,33 @@ export function RemotionProjectPreview({
         controls={controls}
         loop={loop}
         autoPlay={autoPlay}
-        style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
+        style={{
+          position: backgroundVideoUrl ? "absolute" : undefined,
+          inset: backgroundVideoUrl ? 0 : undefined,
+          zIndex: backgroundVideoUrl ? 1 : undefined,
+          width: "100%",
+          height: "100%",
+          backgroundColor: "transparent",
+        }}
       />
+      {backgroundVideoUrl ? (
+        <video
+          src={backgroundVideoUrl}
+          muted
+          playsInline
+          autoPlay
+          loop
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+          }}
+        />
+      ) : null}
       <Button
         type="button"
         variant="secondary"
