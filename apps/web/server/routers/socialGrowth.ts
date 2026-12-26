@@ -33,6 +33,7 @@ import {
   approveSocialGrowthDailyPlanDay,
   getSocialGrowthAutomationSettings,
   saveSocialGrowthAutomationSettings,
+  startSocialGrowthDailyPlanAutoReviews,
 } from "../services/socialGrowth/automation";
 import { resolveSocialGrowthAutoReviewContext } from "../services/socialGrowth/autoReviewContext";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
@@ -140,6 +141,23 @@ export const socialGrowthRouter = router({
     .output(socialGrowthDailyPlanDayApprovalResultSchema)
     .mutation(({ ctx, input }) =>
       approveSocialGrowthDailyPlanDay({ tenantId: ctx.tenantId, userId: ctx.user.id, ...input })
+    ),
+
+  startDailyPlanAutoReviews: socialGrowthProcedure
+    .input(z.object({
+      pageId: z.number().int().positive(),
+      planId: z.string().uuid(),
+      actionIds: z.array(z.string().uuid()).min(1).max(30).refine(
+        actionIds => new Set(actionIds).size === actionIds.length,
+        "Selected action IDs must be unique",
+      ),
+    }))
+    .mutation(({ ctx, input }) =>
+      startSocialGrowthDailyPlanAutoReviews({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
     ),
 
   updateDailyAction: socialGrowthProcedure

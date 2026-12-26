@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, RefreshCw, Square, TrendingUp } from "lucide-react";
 import { useLocation } from "wouter";
+import { useConfirm } from "@/components/ui/confirm/ConfirmProvider";
 
 import { Button } from "@astryxdesign/core/Button";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -249,6 +250,7 @@ function emptyStrategy(): SocialGrowthStrategy {
 }
 
 export default function SocialGrowth() {
+  const { confirm } = useConfirm();
   const { t, locale } = useScopedTranslation("social");
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
@@ -564,6 +566,8 @@ export default function SocialGrowth() {
           t("growth.dailyPlan.dayApprovalFailed")
         ),
     });
+  const startDailyPlanAutoReviewsMutation =
+    trpc.socialGrowth.startDailyPlanAutoReviews.useMutation();
   const keywordEvidenceQuery = trpc.socialGrowth.keywordEvidence.useQuery(
     { pageId, productId: selectedProductId || undefined },
     { enabled: pageId > 0 && Boolean(selectedProductId) }
@@ -1380,6 +1384,53 @@ export default function SocialGrowth() {
           reasons: reasonSummary,
         })}${failedRequests ? ` · ${t("growth.dailyPlan.creationRequestFailed", { count: failedRequests })}` : ""}`
       );
+    } finally {
+      setIsPreparingAutoReview(false);
+    }
+  }
+
+  async function startSelectedAutoReviewsAutomatically() {
+    if (!dailyPlan || !autoReviewTargetActions.length || isPreparingAutoReview) {
+      return;
+    }
+    const confirmed = await confirm({
+      title: t("growth.dailyPlan.confirmAutomaticTitle"),
+      description: t("growth.dailyPlan.confirmAutomaticDescription", {
+        count: autoReviewTargetActions.length,
+      }),
+    });
+    if (!confirmed) return;
+
+    setIsPreparingAutoReview(true);
+    setDailyPlanApprovalDrafts([]);
+    try {
+      const result = await startDailyPlanAutoReviewsMutation.mutateAsync({
+        pageId,
+        planId: dailyPlan.id,
+        actionIds: autoReviewTargetActions.map(action => action.id),
+      });
+      const startedActionIds = new Set(
+        result.results
+          .filter(item => item.state === "started")
+          .map(item => item.actionId)
+      );
+      setSelectedDailyPlanActionIds(current => {
+        const next = new Set(current);
+        startedActionIds.forEach(actionId => next.delete(actionId));
+        return next;
+      });
+      const blockedCount = result.results.filter(
+        item => item.state === "blocked"
+      ).length;
+      setDailyPlanMessage(
+        t("growth.dailyPlan.automaticStarted", {
+          started: startedActionIds.size,
+          blocked: blockedCount,
+        })
+      );
+      void Promise.allSettled([dailyPlanQuery.refetch(), pageQuery.refetch()]);
+    } catch {
+      setDailyPlanMessage(t("growth.dailyPlan.automaticStartFailed"));
     } finally {
       setIsPreparingAutoReview(false);
     }
@@ -4925,6 +4976,24 @@ export default function SocialGrowth() {
                                         }
                                         onClick={() => {
                                           void saveAndPrepareAutoReview();
+                                        }}
+                                      />
+                                      <Button
+                                        label={t(
+                                          "growth.dailyPlan.startAutomaticAutoReviews",
+                                          { count: autoReviewTargetActions.length }
+                                        )}
+                                        variant="primary"
+                                        isLoading={
+                                          startDailyPlanAutoReviewsMutation.isPending
+                                        }
+                                        isDisabled={
+                                          !autoReviewTargetActions.length ||
+                                          isPreparingAutoReview ||
+                                          startDailyPlanAutoReviewsMutation.isPending
+                                        }
+                                        onClick={() => {
+                                          void startSelectedAutoReviewsAutomatically();
                                         }}
                                       />
                                       <Button

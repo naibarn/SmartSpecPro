@@ -607,6 +607,151 @@ export async function approveSocialGrowthDailyPlanDay(input: {
   return { localDate: input.localDate, prepared, drafts, blocked };
 }
 
+export async function startSocialGrowthDailyPlanAutoReviews(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  planId: string;
+  actionIds: string[];
+}) {
+  const db = requireDb();
+  await getSocialGrowthPage({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    pageId: input.pageId,
+  });
+  const actions = await db
+    .select()
+    .from(socialGrowthDailyActions)
+    .where(and(
+      eq(socialGrowthDailyActions.tenantId, input.tenantId),
+      eq(socialGrowthDailyActions.pageId, input.pageId),
+      eq(socialGrowthDailyActions.planId, input.planId),
+    ));
+  const selected = input.actionIds.map(actionId => {
+    const action = actions.find(item => item.id === actionId);
+    if (!action) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "One or more selected plan actions were not found.",
+      });
+    }
+    return action;
+  });
+  const opportunities = await listSocialGrowthProductOpportunities({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    pageId: input.pageId,
+  });
+
+  const results: Array<{
+    actionId: string;
+    productId: string | null;
+    runId: string | null;
+    state: "started" | "blocked";
+    reason: string | null;
+  }> = [];
+  for (const action of selected) {
+    if (
+      action.actionType !== "create_content" ||
+      !action.productId ||
+      !["recommended", "accepted", "overridden"].includes(action.state)
+    ) {
+      results.push({
+        actionId: action.id,
+        productId: action.productId,
+        runId: null,
+        state: "blocked",
+        reason: "action_not_eligible",
+      });
+      continue;
+    }
+    const product = opportunities.find(item => item.productId === action.productId);
+    if (
+      !product ||
+      product.suitability !== "strong_match" ||
+      !product.matchingPageTerms?.length ||
+      product.control.state !== "active" ||
+      !["try_new_product", "rotate_content_angle"].includes(product.recommendation) ||
+      ["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)
+    ) {
+      results.push({
+        actionId: action.id,
+        productId: action.productId,
+        runId: null,
+        state: "blocked",
+        reason: "product_not_eligible",
+      });
+      continue;
+    }
+    try {
+      const context = await resolveSocialGrowthAutoReviewContext({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        dailyActionId: action.id,
+        productId: action.productId,
+        allowRecommended: true,
+      });
+      const auth = { userId: input.userId, tenantId: input.tenantId };
+      const autoPlan = await getHyperframesAutoStoryboardReviewPlan({
+        productId: action.productId,
+        auth,
+      });
+      if (!autoPlan.canStart) {
+        results.push({
+          actionId: action.id,
+          productId: action.productId,
+          runId: null,
+          state: "blocked",
+          reason: "auto_review_unavailable",
+        });
+        continue;
+      }
+      const startResult = await startAutoStoryboardReviewForApi({
+        productId: action.productId,
+        auth,
+        expectedPlanHash: autoPlan.planHash,
+        idempotencyKey: `social-growth:${action.id}`,
+        socialGrowthContext: context,
+        additionalIdeaGuidance: formatSocialGrowthAutoReviewGuidance(context),
+        generateVideo: false,
+      });
+      const runId = typeof startResult.run?.id === "string"
+        ? startResult.run.id
+        : null;
+      if (runId) {
+        await linkSocialGrowthPreparedAutoReviewRun({
+          tenantId: input.tenantId,
+          userId: input.userId,
+          dailyActionId: action.id,
+          requestId: deterministicUuid(`social-growth-link:${action.id}:${runId}`),
+          autoReviewRunId: runId,
+          actorType: "user",
+        });
+      }
+      results.push({
+        actionId: action.id,
+        productId: action.productId,
+        runId,
+        state: runId ? "started" : "blocked",
+        reason: runId ? null : "preparation_not_started",
+      });
+    } catch (error) {
+      if (error instanceof TRPCError && ["FORBIDDEN", "NOT_FOUND"].includes(error.code)) {
+        throw error;
+      }
+      results.push({
+        actionId: action.id,
+        productId: action.productId,
+        runId: null,
+        state: "blocked",
+        reason: "preparation_failed",
+      });
+    }
+  }
+  return { results };
+}
+
 function addLocalDays(date: string, days: number) {
   const result = new Date(`${date}T12:00:00.000Z`);
   result.setUTCDate(result.getUTCDate() + days);
