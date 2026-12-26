@@ -33,6 +33,8 @@ import {
   type MotionTemplateMeta,
 } from "../../../shared/videoIntelligence/motionTemplates";
 
+import { storyOverlayParamsSchema } from "../../../shared/marketplaceAutoReview/storyOverlays";
+import { buildStoryOverlay } from "./story_overlay";
 import { buildProductHero, productHeroParamsSchema } from "./product_hero";
 import {
   buildGlassFeatureCards,
@@ -143,6 +145,11 @@ export const MOTION_TEMPLATE_REGISTRY: Record<MotionTemplateId, MotionTemplate> 
     meta: MOTION_TEMPLATE_META.glowing_sphere,
     paramsSchema: glowingSphereParamsSchema,
     build: buildGlowingSphere,
+  },
+  story_overlay: {
+    meta: MOTION_TEMPLATE_META.story_overlay,
+    paramsSchema: storyOverlayParamsSchema,
+    build: buildStoryOverlay,
   },
   chat_conversation: {
     meta: MOTION_TEMPLATE_META.chat_conversation,

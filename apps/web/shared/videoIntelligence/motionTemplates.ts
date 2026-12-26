@@ -28,6 +28,7 @@ export const MOTION_TEMPLATE_IDS = [
   "network_graph",
   "glowing_sphere",
   "chat_conversation",
+  "story_overlay",
 ] as const;
 export type MotionTemplateId = (typeof MOTION_TEMPLATE_IDS)[number];
 
@@ -198,6 +199,17 @@ export const MOTION_TEMPLATE_META: Record<MotionTemplateId, MotionTemplateMeta> 
     renderCost: "high",
     supportedAspectRatios: ALL_ASPECT_RATIOS,
     brandTokens: ["primaryColor", "accentColor", "font"],
+  },
+  story_overlay: {
+    id: "story_overlay",
+    kind: "layer_pack",
+    categories: ["explainer", "typography", "social", "commerce"],
+    minDurationMs: 3000,
+    maxDurationMs: 20000,
+    maxItems: 3,
+    renderCost: "low",
+    supportedAspectRatios: ["9:16"],
+    brandTokens: [],
   },
   chat_conversation: {
     id: "chat_conversation",

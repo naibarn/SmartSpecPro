@@ -301,7 +301,11 @@ const SvgLayerContent: React.FC<{ layer: RemotionSvgLayer }> = ({
   }
   return (
     <div
-      style={{ width: "100%", height: "100%", opacity, transform }}
+      style={{
+        width: "100%", height: "100%", opacity, transform,
+        // Drive inline SVG from the local Sequence frame, including seeks and parallel renders.
+        "--remotion-progress": frame / Math.max(1, layer.durationFrames - 1),
+      } as React.CSSProperties}
       // eslint-disable-next-line react/no-danger -- markup is validated by
       // `isSafeInlineSvgMarkup` (RemotionSvgLayerSchema) before this
       // component ever receives it; see that schema's doc comment.

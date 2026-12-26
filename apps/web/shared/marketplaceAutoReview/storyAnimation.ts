@@ -13,6 +13,7 @@ export const MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS = [
   "network_graph",
   "glowing_sphere",
   "chat_conversation",
+  "story_overlay",
 ] as const;
 
 export const marketplaceStoryAnimationCandidateSchema = z

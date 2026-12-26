@@ -52,6 +52,7 @@ import {
 } from "../services/marketplaceProductVideoService";
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
 import { generateMarketplaceStoryAnimationOptions, suggestMarketplaceAnimationInstruction } from "../services/marketplaceAutoReviewStoryAnimationDirector";
+import { storyOverlaySchema } from "../../shared/marketplaceAutoReview/storyOverlays";
 import { MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS } from "../../shared/marketplaceAutoReview/storyAnimation";
 import {
   attachMarketplaceAutoReviewJobPreviews,
@@ -3591,6 +3592,7 @@ export const marketplaceCaptureRouter = router({
         runId: z.string().min(1).max(64),
         shotId: z.number().int().positive(),
         instruction: z.string().trim().min(1).max(1200),
+        preset: storyOverlaySchema.optional(),
       }).strict()
     )
     .output(z.any())

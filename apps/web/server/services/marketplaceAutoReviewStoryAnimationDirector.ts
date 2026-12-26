@@ -1,4 +1,7 @@
 import { editorialFinishes, titleDirection, type EditorialFinish } from "../../shared/marketplaceAutoReview/editorialTitles";
+import {
+  overlayLines, storyOverlayParamsSchema, storyOverlays, type StoryOverlay,
+} from "../../shared/marketplaceAutoReview/storyOverlays";
 import { storageReadBuffer } from "../storage";
 import { readStagedFinalRenderSettings } from "./marketplaceAutoReviewStagedRemotionRender";
 import { z } from "zod";
@@ -211,6 +214,7 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
   runId: string;
   shotId: number;
   instruction: string;
+  preset?: StoryOverlay;
   auth: { userId: number; tenantId?: string };
 }): Promise<{
   skillSlug: string;
@@ -226,7 +230,37 @@ export async function generateMarketplaceStoryAnimationOptions(input: {
   const { shot } = await loadAnimationShot(input);
   const durationSeconds = boundedDurationSeconds(shot.durationSeconds);
   const fps = 30;
+  // Preset requests still pass through the same tenant and shot checks.
+  // Only placement and palette change between previews.
+  if (input.preset) {
+    const preset = input.preset;
+    const lines = overlayLines(instruction);
+    const sides = preset === "pointer" ? ["left", "right"] : [undefined];
+    const positions = ["lower", "upper"].flatMap(placement =>
+      sides.map(side => ({ placement, side }))
+    );
+    const options = positions.map(({ placement, side }) => {
+      const parsed = storyOverlayParamsSchema.safeParse({ preset, lines, placement, ...(side ? { side } : {}) });
+      if (!parsed.success) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "ตรวจสอบข้อความตามรูปแบบที่เลือก" });
+      }
+      const candidate = marketplaceStoryAnimationCandidateSchema.parse({
+        templateId: "story_overlay",
+        templateParams: parsed.data,
+        motion: { intensity: "medium", camera: "static" },
+        label: storyOverlays[preset].label,
+        rationale: (placement === "lower" ? "ด้านล่าง · ฟ้ามินต์" : "ด้านบน · ส้มพีช")
+          + (side ? (side === "left" ? " · ชี้ซ้าย" : " · ชี้ขวา") : ""),
+      });
+      return {
+        ...candidate,
+        previewConfig: buildMarketplaceStoryAnimationPreviewConfig({ ...candidate, durationSeconds, fps }),
+      };
+    });
+    return { skillSlug: "story-overlay", options };
+  }
   const allowedTemplates = buildAvailableTemplates().filter(template =>
+    template.id !== "story_overlay" &&
     (MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS as readonly string[]).includes(
       template.id
     )

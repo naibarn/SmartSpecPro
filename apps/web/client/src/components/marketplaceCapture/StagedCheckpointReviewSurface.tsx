@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { putMarketplaceShotMediaToR2 } from "@/lib/marketplaceShotMediaUpload";
+import type { StoryOverlay } from "@shared/marketplaceAutoReview/storyOverlays";
 import type { MarketplaceStoryAnimationSettingData } from "@shared/marketplaceAutoReview/storyAnimation";
 import {
   StagedCheckpointReviewPanel,
@@ -758,6 +759,7 @@ export function StagedCheckpointReviewSurface(props: {
     saveRenderSettingsMutation.mutate(request);
   };
   const onGenerateStoryAnimationOptions = async (input: {
+    preset?: StoryOverlay;
     shotId: number;
     instruction: string;
   }) => {

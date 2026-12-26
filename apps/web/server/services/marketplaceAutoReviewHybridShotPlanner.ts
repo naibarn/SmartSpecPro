@@ -293,6 +293,7 @@ export function planHybridShots(input: {
           const boundedStart = Math.min(Math.max(0, localStart), clip.durationFrames - 1);
           return {
             ...layer,
+            id: animationOverride.templateId === "story_overlay" ? `${layer.id}-${shot.shotId}` : layer.id,
             startFrame: clip.startFrame + boundedStart,
             durationFrames: Math.max(1, Math.min(layer.durationFrames, clip.durationFrames - boundedStart)),
           } as RemotionLayer;

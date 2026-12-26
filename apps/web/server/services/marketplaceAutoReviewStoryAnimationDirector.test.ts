@@ -1,5 +1,9 @@
+import { storyOverlays, type StoryOverlay } from "../../shared/marketplaceAutoReview/storyOverlays";
+import { RemotionTemplateConfigSchema } from "../../shared/remotion/layerTemplateSchemas";
+import { planHybridShots } from "./marketplaceAutoReviewHybridShotPlanner";
+
 import { editorialFinishIds } from "../../shared/marketplaceAutoReview/editorialTitles";
-import { marketplaceStoryAnimationCandidateSchema } from "../../shared/marketplaceAutoReview/storyAnimation";
+import { marketplaceStoryAnimationCandidateSchema, marketplaceStoryAnimationSettingSchema } from "../../shared/marketplaceAutoReview/storyAnimation";
 import { buildMarketplaceStoryAnimationLayers, buildMarketplaceStoryAnimationPreviewConfig } from "./marketplaceAutoReviewStoryAnimationTemplates";
 import sharp from "sharp";
 import { storageReadBuffer } from "../storage";
@@ -132,4 +136,73 @@ it.each(editorialFinishIds)("renders the %s preview with identical final shot ti
   expect(markup).toContain("&lt;b&gt;ดำ &amp; งาช้าง&lt;/b&gt;");
   expect(markup).not.toContain("<b>");
   expect(markup.replace(/<[^>]+>/g, "").replace(/\s/g, "")).toContain("แต่ยังเห็นเดรสข้างในชัดอยู่");
+});
+
+const examples: Record<StoryOverlay, string[]> = {
+  quiz: ["กว้างแค่ไหน?", "20 ซม."],
+  countdown: ["เปิดกล่องกัน"],
+  pointer: ["ด้ามไม้"],
+  speaker: ["มะลิ", "นักออกแบบ"],
+  timeline: ["ออกแบบ", "ทดลอง", "ส่งมอบ"],
+  orbit: ["แสงเหนือ"],
+  bloom: ["ฤดูผลิบาน"],
+  equation: ["3 × 4", "= 12"],
+  stack: ["เบา", "พกง่าย", "ไปด้วยกัน"],
+  route: ["เชียงใหม่", "ลำปาง", "น่าน"],
+  gauge: ["72.50%", "ความคืบหน้า"],
+  sms: ["ไปไหนกันดี", "ทะเลไหม"],
+  ticket: ["แก้วน้ำ", "฿1,200"],
+  checklist: ["ขนาด", "สี", "จำนวน"],
+  measure: ["20 ซม.", "12 ซม."],
+};
+
+it.each(Object.keys(storyOverlays) as StoryOverlay[])("previews and compiles %s without AI or rewrites", async preset => {
+  const instruction = examples[preset].join("\n");
+  const calls = vi.mocked(callLLMStructured).mock.calls.length;
+  const { options } = await generateMarketplaceStoryAnimationOptions({ ...request, instruction, preset });
+  expect(callLLMStructured).toHaveBeenCalledTimes(calls);
+  expect(options.map(option => option.templateParams.placement)).toEqual(
+    preset === "pointer" ? ["lower", "lower", "upper", "upper"] : ["lower", "upper"]
+  );
+  expect(new Set(options.map(option => JSON.stringify(option.previewConfig.layers))).size).toBe(options.length);
+  for (const { previewConfig, ...option } of options) {
+    expect(option.templateParams.lines).toEqual(examples[preset]);
+    expect(previewConfig.layers).toHaveLength(1);
+    const layer = previewConfig.layers[0];
+    if (layer.type !== "svg") throw new Error("missing overlay");
+    expect(layer.markup).toContain("--remotion-progress");
+    for (const line of examples[preset]) expect(layer.markup).toContain(`>${line}</text>`);
+    const saved = marketplaceStoryAnimationSettingSchema.parse({
+      enabled: true, shotId: 2, instruction, text: option.label,
+      templateId: option.templateId, templateParams: option.templateParams,
+    });
+    const template = RemotionTemplateConfigSchema.parse({
+      ...previewConfig, durationInFrames: 600,
+      layers: [0, 300].map(startFrame => ({
+        id: `clip-${startFrame}`, type: "video", startFrame, durationFrames: 300,
+        x: 0, y: 0, width: 100, height: 100, src: "https://example.com/shot.mp4",
+      })),
+    });
+    const result = planHybridShots({
+      shots: [2, 3].map(shotId => ({ shotId, dialogue: "", durationSeconds: 10 })),
+      template, revision: 1, hashes: ["a", "b"], occupied: new Set(), layerLimit: 4,
+      storyAnimations: [saved, { ...saved, shotId: 3 }],
+    });
+    expect(result.layers).toEqual([2, 3].map((shotId, index) => ({
+      ...layer, startFrame: index * 300, id: `${layer.id}-${shotId}`,
+    })));
+  }
+});
+
+it("escapes display copy and rejects invalid structured facts without fallback", async () => {
+  const { options } = await generateMarketplaceStoryAnimationOptions({
+    ...request, preset: "speaker", instruction: "<b> & ชื่อ",
+  });
+  expect(JSON.stringify(options[0].previewConfig)).toContain("&lt;b&gt; &amp; ชื่อ");
+  for (const instruction of ["101%\nยอด", "NaN%\nยอด", "50%", "50%\nยอด\nเกิน"]) {
+    await expect(generateMarketplaceStoryAnimationOptions({ ...request, preset: "gauge", instruction }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+  await expect(generateMarketplaceStoryAnimationOptions({ ...request, preset: "orbit", auth: { userId: 1 } }))
+    .rejects.toMatchObject({ code: "FORBIDDEN" });
 });
