@@ -6,6 +6,7 @@ import type {
 import type { StagedRemotionRenderShotInput } from "./marketplaceAutoReviewStagedRemotionRender";
 import type { StagedStoryAnimationSetting } from "./marketplaceAutoReviewStagedRemotionRender";
 import { buildMarketplaceStoryAnimationLayers } from "./marketplaceAutoReviewStoryAnimationTemplates";
+import { applyStoryAnimationLayerLayout } from "../../shared/marketplaceAutoReview/storyAnimationLayout";
 import {
   AUTO_REVIEW_MASCOT_VISUAL_LANGUAGE_VERSION,
   buildAutoReviewMascotSvg,
@@ -295,12 +296,13 @@ export function planHybridShots(input: {
         }).map(layer => {
           const localStart = layer.startFrame - clip.startFrame;
           const boundedStart = Math.min(Math.max(0, localStart), clip.durationFrames - 1);
-          return {
+          const normalized = {
             ...layer,
             id: animationOverride.templateId === "story_overlay" ? `${layer.id}-${shot.shotId}` : layer.id,
             startFrame: clip.startFrame + boundedStart,
             durationFrames: Math.max(1, Math.min(layer.durationFrames, clip.durationFrames - boundedStart)),
           } as RemotionLayer;
+          return applyStoryAnimationLayerLayout(normalized, animationOverride.layout);
         });
       } catch {
         return {

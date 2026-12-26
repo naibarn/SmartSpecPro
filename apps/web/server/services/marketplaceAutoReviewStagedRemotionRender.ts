@@ -389,6 +389,9 @@ function normalizeStagedStoryAnimations(value: unknown): StagedStoryAnimationSet
       ...(item.previewConfig && typeof item.previewConfig === "object" && !Array.isArray(item.previewConfig)
         ? { previewConfig: item.previewConfig }
         : {}),
+      ...(item.layout && typeof item.layout === "object" && !Array.isArray(item.layout)
+        ? { layout: item.layout }
+        : {}),
       ...(item.motion && typeof item.motion === "object" ? { motion: item.motion } : {}),
       ...(typeof item.skillSlug === "string" ? { skillSlug: item.skillSlug.slice(0, 100) } : {}),
     });

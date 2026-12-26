@@ -52,6 +52,12 @@ import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharacterPickerDialog";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { RemotionProjectPreview } from "@/components/videoStudio/RemotionProjectPreview";
+import { Slider } from "@astryxdesign/core/Slider";
+import {
+  DEFAULT_STORY_ANIMATION_LAYOUT,
+  type StoryAnimationLayout,
+} from "@shared/marketplaceAutoReview/storyAnimation";
+import { applyStoryAnimationLayout } from "@shared/marketplaceAutoReview/storyAnimationLayout";
 import {
   buildEditorialTitles,
   editorialFinishes,
@@ -2480,6 +2486,7 @@ export function StagedCheckpointReviewPanel(props: {
     const text = shot.storyAnimation?.text ?? plan?.label ?? "";
     return {
       ...shot.storyAnimation,
+      layout: shot.storyAnimation?.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
       style: savedAnimationStyle(shot.storyAnimation),
       enabled,
       text,
@@ -2500,18 +2507,52 @@ export function StagedCheckpointReviewPanel(props: {
       draft.templateId !== saved.templateId ||
       JSON.stringify(draft.templateParams ?? null) !== JSON.stringify(saved.templateParams ?? null) ||
       JSON.stringify(draft.previewConfig ?? null) !== JSON.stringify(saved.previewConfig ?? null) ||
+      JSON.stringify(draft.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT) !== JSON.stringify(saved.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT) ||
       JSON.stringify(draft.motion ?? null) !== JSON.stringify(saved.motion ?? null) ||
       draft.skillSlug !== saved.skillSlug;
   };
   const updateAnimationInstruction = (shot: StagedReviewState["shots"][number], instruction: string, style?: string) => {
+    const current = storyAnimationValue(shot);
+    const preserveSelection = style === undefined || style === current.style;
     setStoryAnimationDrafts(values => ({
       ...values,
-      [shot.shotId]: { enabled: true, text: storyAnimationValue(shot).text, instruction, style },
+      [shot.shotId]: {
+        ...current,
+        enabled: true,
+        instruction,
+        style: style ?? current.style,
+        ...(preserveSelection ? {} : {
+          templateId: undefined,
+          templateParams: undefined,
+          previewConfig: undefined,
+          motion: undefined,
+          skillSlug: undefined,
+        }),
+      },
     }));
     setStoryAnimationOptions(values => {
       const next = { ...values };
       delete next[shot.shotId];
       return next;
+    });
+  };
+  const updateAnimationLayout = (
+    shot: StagedReviewState["shots"][number],
+    key: keyof StoryAnimationLayout,
+    value: number,
+  ) => {
+    setStoryAnimationDrafts(values => {
+      const current = values[shot.shotId] ?? initialAnimation(shot);
+      return {
+        ...values,
+        [shot.shotId]: {
+          ...current,
+          layout: {
+            ...(current.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT),
+            [key]: value,
+          },
+        },
+      };
     });
   };
   const suggestAnimation = async (shot: StagedReviewState["shots"][number]) => {
@@ -2544,6 +2585,7 @@ export function StagedCheckpointReviewPanel(props: {
         ...(value.templateId ? { templateId: value.templateId } : {}),
         ...(value.templateParams ? { templateParams: value.templateParams } : {}),
         ...(value.previewConfig ? { previewConfig: value.previewConfig } : {}),
+        ...(value.layout ? { layout: value.layout } : {}),
         ...(value.motion ? { motion: value.motion } : {}),
         ...(value.skillSlug ? { skillSlug: value.skillSlug } : {}),
       },
@@ -3634,6 +3676,55 @@ export function StagedCheckpointReviewPanel(props: {
                   isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
                   onChange={instruction => updateAnimationInstruction(shot, instruction, animation.style)}
                 />
+                <VStack gap={2} aria-label={`ปรับตำแหน่งและขนาด Animation ช็อตที่ ${shot.shotId}`}>
+                  <Text type="label" color="primary">ขนาดและตำแหน่ง Animation</Text>
+                  <Slider
+                    label="ขนาด Animation"
+                    description="100% คือขนาดต้นฉบับของรูปแบบที่เลือก"
+                    min={50}
+                    max={200}
+                    step={5}
+                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).scalePercent}
+                    valueDisplay="text"
+                    formatValue={value => `${value}%`}
+                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                    onChange={value => updateAnimationLayout(shot, "scalePercent", value)}
+                  />
+                  <Slider
+                    label="เลื่อนแนวนอน · ซ้าย / ขวา"
+                    description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).xOffsetPercent}
+                    valueDisplay="text"
+                    formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
+                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                    onChange={value => updateAnimationLayout(shot, "xOffsetPercent", value)}
+                  />
+                  <Slider
+                    label="เลื่อนแนวตั้ง · ขึ้น / ลง"
+                    description="0% คงตำแหน่งเดิมของรูปแบบที่เลือก"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    value={(animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT).yOffsetPercent}
+                    valueDisplay="text"
+                    formatValue={value => `${value > 0 ? "+" : ""}${value}%`}
+                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                    onChange={value => updateAnimationLayout(shot, "yOffsetPercent", value)}
+                  />
+                  <Button
+                    label="รีเซ็ตขนาดและตำแหน่ง"
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={renderSettingsLocked || suggestingShot !== null || storyAnimationGeneratingShotId !== null}
+                    onClick={() => setStoryAnimationDrafts(values => ({
+                      ...values,
+                      [shot.shotId]: { ...(values[shot.shotId] ?? animation), layout: DEFAULT_STORY_ANIMATION_LAYOUT },
+                    }))}
+                  />
+                </VStack>
                 <Button
                   label="สร้าง Preview Animation"
                   variant="primary"
@@ -3677,7 +3768,10 @@ export function StagedCheckpointReviewPanel(props: {
                               )}
                               {option.rationale ? <Text type="supporting" color="secondary">{option.rationale}</Text> : null}
                               <RemotionProjectPreview
-                                config={option.previewConfig}
+                                config={applyStoryAnimationLayout(
+                                  option.previewConfig as RemotionTemplateConfig,
+                                  animation.layout ?? DEFAULT_STORY_ANIMATION_LAYOUT,
+                                )}
                                 compact
                                 controls={false}
                                 loop

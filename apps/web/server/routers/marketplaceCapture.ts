@@ -57,7 +57,10 @@ import {
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
 import { generateMarketplaceStoryAnimationOptions, suggestMarketplaceAnimationInstruction } from "../services/marketplaceAutoReviewStoryAnimationDirector";
 import { storyOverlaySchema } from "../../shared/marketplaceAutoReview/storyOverlays";
-import { MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS } from "../../shared/marketplaceAutoReview/storyAnimation";
+import {
+  MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS,
+  storyAnimationLayoutSchema,
+} from "../../shared/marketplaceAutoReview/storyAnimation";
 import {
   attachMarketplaceAutoReviewJobPreviews,
   listMarketplaceAutoReviewRunPages,
@@ -3567,6 +3570,7 @@ export const marketplaceCaptureRouter = router({
             templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
             templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
             previewConfig: z.record(z.string(), z.unknown()).optional(),
+            layout: storyAnimationLayoutSchema.optional(),
             motion: z.object({
               intensity: z.enum(["low", "medium", "high"]),
               camera: z.string().trim().min(1).max(80),
@@ -3593,6 +3597,7 @@ export const marketplaceCaptureRouter = router({
             templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
             templateParams: MARKETPLACE_STORY_ANIMATION_PARAMS_SCHEMA.optional(),
             previewConfig: z.record(z.string(), z.unknown()).optional(),
+            layout: storyAnimationLayoutSchema.optional(),
             motion: z.object({
               intensity: z.enum(["low", "medium", "high"]),
               camera: z.string().trim().min(1).max(80),

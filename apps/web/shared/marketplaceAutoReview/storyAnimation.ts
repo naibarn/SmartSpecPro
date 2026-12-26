@@ -1,5 +1,19 @@
 import { z } from "zod";
 
+export const storyAnimationLayoutSchema = z.object({
+  scalePercent: z.number().min(50).max(200),
+  xOffsetPercent: z.number().min(-50).max(50),
+  yOffsetPercent: z.number().min(-50).max(50),
+}).strict();
+
+export const DEFAULT_STORY_ANIMATION_LAYOUT = {
+  scalePercent: 100,
+  xOffsetPercent: 0,
+  yOffsetPercent: 0,
+} as const;
+
+export type StoryAnimationLayout = z.infer<typeof storyAnimationLayoutSchema>;
+
 export const MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS = [
   "glass_feature_cards",
   "how_to_steps",
@@ -51,6 +65,7 @@ export const marketplaceStoryAnimationSettingSchema = z
     templateId: z.enum(MARKETPLACE_STORY_ANIMATION_TEMPLATE_IDS).optional(),
     templateParams: z.record(z.string(), z.unknown()).optional(),
     previewConfig: z.record(z.string(), z.unknown()).optional(),
+    layout: storyAnimationLayoutSchema.optional(),
     motion: z
       .object({
         intensity: z.enum(["low", "medium", "high"]),

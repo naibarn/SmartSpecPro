@@ -10076,6 +10076,9 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
                   ...(storyAnimationChange.previewConfig
                     ? { previewConfig: storyAnimationChange.previewConfig }
                     : {}),
+                  ...(storyAnimationChange.layout
+                    ? { layout: storyAnimationChange.layout }
+                    : {}),
                   ...(storyAnimationChange.motion
                     ? { motion: storyAnimationChange.motion }
                     : {}),
