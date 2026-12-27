@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 
@@ -143,7 +144,7 @@ export type MarketplaceSocialPostImageResult = {
   promptModel: string;
   promptProvider: string;
   adCopy: MarketplaceSocialPostAdCopy;
-  brandReview: { status: "not_run"; reason: string };
+  brandReview: { status: "not_run" | "pass"; reason: string };
 };
 
 export type MarketplaceSocialPostAdCopy = {
@@ -193,6 +194,7 @@ export type MarketplaceSocialPostImageFailureStage =
   | "prompt_generation"
   | "provider_submission"
   | "provider_polling"
+  | "brand_review"
   | "output_persistence"
   | "unknown";
 
@@ -640,18 +642,12 @@ function reportVariantProgress(input: {
   });
 }
 
-async function storePreparedVideoOverlay(input: {
-  tenantId: string;
-  runId: string;
-  batchId: string;
-  variant: MarketplaceSocialImageVariant;
-  sourceStorageKey: string;
-}) {
-  const source = await storageStreamFile(input.sourceStorageKey);
+async function readSocialImage(key: string, pngOnly: boolean) {
+  const source = await storageStreamFile(key);
   if (
     !source ||
     source.isPartial ||
-    source.contentType !== "image/png" ||
+    (pngOnly ? source.contentType !== "image/png" : !source.contentType.startsWith("image/")) ||
     (source.totalLength !== undefined && source.totalLength > 10 * 1024 * 1024)
   ) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
@@ -672,7 +668,50 @@ async function storePreparedVideoOverlay(input: {
   if (!byteCount || (source.totalLength !== undefined && byteCount !== source.totalLength)) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
   }
-  const sourcePng = Buffer.concat(chunks);
+  return Buffer.concat(chunks);
+}
+
+// Fill only small isolated marks on smooth backgrounds. Never touch the product.
+async function clearExternalMarks(key: string, marks: number[][], products: number[][]) {
+  if (!marks.length || !products.length) return null;
+  const { data, info: { width, height } } = await sharp(await readSocialImage(key, false), {
+    limitInputPixels: 20_000_000,
+  }).rotate().toColourspace("srgb").removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (const [l, t, r, b] of [...products, ...marks]) {
+    if (l >= r || t >= b) return null;
+  }
+  for (const [l, t, r, b] of marks) {
+    if (products.some(([x, y, u, v]) => l < u + 20 && r > x - 20 && t < v + 20 && b > y - 20)) return null;
+    const left = Math.floor((l - 4) * width / 1000);
+    const right = Math.ceil((r + 4) * width / 1000);
+    const top = Math.floor((t - 4) * height / 1000);
+    const bottom = Math.ceil((b + 4) * height / 1000);
+    if (left < 0 || right >= width || top < 1 || bottom >= height - 1 || b - t > 120) return null;
+    for (let x = left; x <= right; x++) {
+      for (let c = 0; c < 3; c++) {
+        const above = data[((top - 1) * width + x) * 3 + c];
+        const below = data[((bottom + 1) * width + x) * 3 + c];
+        if (Math.abs(above - below) > 45) return null;
+        for (let y = top; y <= bottom; y++) {
+          data[(y * width + x) * 3 + c] = Math.round(above + (below - above) * (y - top + 1) / (bottom - top + 2));
+        }
+      }
+    }
+  }
+  const png = await sharp(data, { raw: { width, height, channels: 3 } }).png().toBuffer();
+  const digest = createHash("sha256").update(png).digest("hex");
+  const stored = await storagePut(key.replace(/\.[^/.]+$/, "") + "-clean-" + digest + ".png", png, "image/png");
+  return { storageKey: stored.key, durableUrl: "/api/storage/files/" + stored.key.split("/").map(encodeURIComponent).join("/") };
+}
+
+async function storePreparedVideoOverlay(input: {
+  tenantId: string;
+  runId: string;
+  batchId: string;
+  variant: MarketplaceSocialImageVariant;
+  sourceStorageKey: string;
+}) {
+  const sourcePng = await readSocialImage(input.sourceStorageKey, true);
   let png = sourcePng;
   let transparencyVerified = false;
   let transparencyErrorCode: string | undefined;
@@ -816,6 +855,7 @@ function ensureProductBrandFidelity(
   const fixedInstructions = [
     transparentOverlay ? "" : "PRODUCT LABEL LOCK: Keep all printed product and packaging labels exactly as shown in the reference image. Do not rewrite, replace, remove, invent, or change any label text, graphics, colors, or placement.",
     productReferenceLock,
+    "Treat every reference as a photo cutout of the physical subject only. Discard the surrounding poster, store header, campaign art, badges, symbols and promotional text. Never duplicate printed details outside their original label. Outside the item use only plain, unbranded typography and a newly composed scene. Omit brand names even in supplied copy.",
     transparentOverlay
       ? MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE
       : MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
@@ -1033,7 +1073,7 @@ export async function generateMarketplaceSocialPostImage(
       : basePrompt;
     const imagePromptWithBrandLock = ensureProductBrandFidelity(
       prompt.imagePrompt,
-      input.sources,
+      promptSources,
       input.transparentOverlay,
       input.transparentOverlay
         ? ""
@@ -1147,6 +1187,55 @@ export async function generateMarketplaceSocialPostImage(
           transparencyVerified: undefined,
           transparencyErrorCode: undefined,
         };
+    let brandReview: MarketplaceSocialPostImageResult["brandReview"] = {
+      status: "not_run",
+      reason: "Video overlay",
+    };
+    if (!input.transparentOverlay) {
+      failureStage = "brand_review";
+      let review;
+      try {
+        const reviewInput = {
+          userId: input.userId,
+          tenantId: input.tenantId,
+          publicUrl: input.publicUrl,
+          runId: input.runId,
+          requestIdempotencyKey: input.requestIdempotencyKey,
+          variant: input.variant,
+          generatedImageUrl: finalImage.durableUrl,
+          productReferenceUrls: promptSources
+            .filter(source => source.roles?.includes("product_reference"))
+            .map(source => source.imageUrl),
+          productBrand: input.productBrand,
+        };
+        review = await reviewMarketplaceSocialPostImageBrandMarks(reviewInput);
+        if (review.status === "reject" && review.externalMarks?.length && review.protectedProducts?.length) {
+          promptCreditsUsed += review.creditsUsed;
+          const cleaned = await clearExternalMarks(finalImage.storageKey, review.externalMarks, review.protectedProducts);
+          if (cleaned) {
+            review = await reviewMarketplaceSocialPostImageBrandMarks({
+              ...reviewInput,
+              requestIdempotencyKey: input.requestIdempotencyKey + ":clean",
+              generatedImageUrl: cleaned.durableUrl,
+            });
+            if (review.status === "pass") Object.assign(finalImage, cleaned);
+          } else {
+            review = { ...review, creditsUsed: 0 };
+          }
+        }
+      } catch (error) {
+        const used = Number((error as { creditsUsed?: number } | null)?.creditsUsed);
+        if (Number.isFinite(used) && used > 0) promptCreditsUsed += used;
+        throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE");
+      }
+      promptCreditsUsed += review.creditsUsed;
+      if (review.status !== "pass") {
+        throw new Error(review.status === "reject"
+          ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED"
+          : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN");
+      }
+      brandReview = { status: "pass", reason: review.reason };
+    }
     generatedArtifact = {
       imageStorageKey: finalImage.storageKey,
       transparencyVerified: finalImage.transparencyVerified,
@@ -1161,7 +1250,7 @@ export async function generateMarketplaceSocialPostImage(
       promptModel: prompt.model,
       promptProvider: prompt.provider,
       adCopy,
-      brandReviewStatus: "not_run",
+      brandReviewStatus: brandReview.status,
     };
     await reportVariantProgress({
       request: input,
@@ -1182,10 +1271,7 @@ export async function generateMarketplaceSocialPostImage(
       promptModel: prompt.model,
       promptProvider: prompt.provider,
       adCopy,
-      brandReview: {
-        status: "not_run",
-        reason: "ภาพสร้างเสร็จแล้ว ให้ผู้ใช้ตรวจและเลือกว่าจะใช้หรือสร้างใหม่",
-      },
+      brandReview,
     };
   } catch (error) {
     if (

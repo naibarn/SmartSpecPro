@@ -842,7 +842,7 @@ function stagedSocialCaptionProjection(
           : [];
       })
     ),
-    postImages: stagedSocialPostImagesProjection(caption.postImages, scope),
+    postImages: stagedSocialPostImagesProjection(caption.postImages, scope, true),
     videoOverlays: stagedSocialPostImagesProjection(caption.videoOverlays, scope),
     photoCaptions: stagedSocialPhotoCaptionsProjection(caption.photoCaptions),
   };
@@ -901,6 +901,7 @@ const STAGED_SOCIAL_IMAGE_FAILURE_STAGES = new Set([
   "provider_submission",
   "provider_polling",
   "output_persistence",
+  "brand_review",
   "unknown",
 ]);
 
@@ -956,7 +957,8 @@ function savedCarouselSize(images: Record<string, any>): 4 | 5 | 6 | null {
 
 function stagedSocialPostImagesProjection(
   value: unknown,
-  scope?: { tenantId: string; runId: string }
+  scope?: { tenantId: string; runId: string },
+  requireReview = false
 ) {
   const postImages = record(value);
   if (!stagedTextOrEmpty(postImages.batchId)) return null;
@@ -1025,14 +1027,17 @@ function stagedSocialPostImagesProjection(
             imageUrl &&
             (status === "pending" || status === "running")
         );
-        const projectedStatus = repairInProgressWithPreviousImage
+        const withheld = requireReview && entry.brandReviewPassed !== true &&
+          (status === "completed" || repairInProgressWithPreviousImage);
+        const projectedStatus = withheld ? "failed" : repairInProgressWithPreviousImage
           ? "completed"
           : reviewInProgressWithImage
             ? "review_required"
             : status;
         const completedImageMissing =
           (status === "completed" || status === "review_required") && !imageUrl;
-        const rawErrorCode = stagedTextOrEmpty(entry.errorCode);
+        const rawErrorCode = stagedTextOrEmpty(entry.errorCode) ||
+          (withheld ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN" : "");
         const rawLastRepairErrorCode = stagedTextOrEmpty(
           entry.lastRepairErrorCode
         );
@@ -2725,7 +2730,7 @@ function resolveStagedSocialPhotoCaptionContexts(input: {
       variant,
       value: image.imageStorageKey,
     });
-    if (image.status !== "completed" || !imageStorageKey) {
+    if (image.status !== "completed" || image.brandReviewPassed !== true || !imageStorageKey) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",
         message: `staged_social_photo_image_unavailable:${variant}`,
@@ -3911,6 +3916,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           variants.some(
             variant =>
               record(previousVariants[variant]).status === "completed" &&
+              (imageSet === "video_overlay" || record(previousVariants[variant]).brandReviewPassed === true) &&
               safeSocialPostImageStorageKey({
                 tenantId,
                 runId: lockedRun.id,
@@ -4215,6 +4221,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     const previousVariant = record(record(postImages.variants)[variant]);
     if (
       previousVariant.status === "completed" &&
+      (imageSet === "video_overlay" || previousVariant.brandReviewPassed === true) &&
       storedSocialPostImageUrl(previousVariant.imageStorageKey)
     ) {
       finalVariantStates[variant] = previousVariant;
@@ -4278,7 +4285,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN";
         const nextVariant = {
           ...previousVariant,
-          status: "completed",
+          status: reviewPassed ? "completed" : "failed",
           progress: 100,
           imageStorageKey,
           brandReviewPassed: reviewPassed,
@@ -4300,7 +4307,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             stage: "brand_review",
             message: reviewPassed
               ? "ตรวจแบรนด์ PNG แล้ว ภาพพร้อมใช้งาน"
-              : "มีคำแนะนำจากการตรวจแบรนด์ ผู้ใช้เลือกได้ว่าจะใช้ภาพเดิมหรือสร้างใหม่",
+              : "ภาพไม่ผ่านการตรวจ กรุณาสร้างใหม่",
           });
         } catch {
           // Progress delivery is advisory; the stored review result is authoritative.
@@ -4325,7 +4332,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE";
         const nextVariant = {
           ...previousVariant,
-          status: "completed",
+          status: "review_required",
+          brandReviewPassed: false,
           progress: 100,
           imageStorageKey,
           reviewRequested: false,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
 
@@ -248,8 +249,8 @@ describe("marketplace social post image generation billing", () => {
       modelId: "image-model-a",
       aspectRatio: "4:5",
       imageCreditsUsed: 30,
-      promptCreditsUsed: 12,
-      brandReview: { status: "not_run" },
+      promptCreditsUsed: 15,
+      brandReview: { status: "pass" },
     });
     expect(mocks.hasEnoughCredits).toHaveBeenCalledWith(7, 30);
     expect(mocks.deductCredits).toHaveBeenCalledWith(
@@ -294,7 +295,7 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
       "PRODUCT LABEL LOCK: Keep all printed product and packaging labels exactly as shown in the reference image"
     );
-    expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).not.toHaveBeenCalled();
+    expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).toHaveBeenCalledOnce();
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
 
@@ -612,9 +613,7 @@ describe("marketplace social post image generation billing", () => {
   });
 
   it("does not run automatic brand review before returning a generated overlay", async () => {
-    mocks.reviewMarketplaceSocialPostImageBrandMarks.mockRejectedValueOnce(
-      new Error("vision provider connection reset")
-    );
+
 
     const result = await generateMarketplaceSocialPostImage({
       ...params,
@@ -651,7 +650,7 @@ describe("marketplace social post image generation billing", () => {
       reusablePrompt,
     });
 
-    expect(result.promptCreditsUsed).toBe(12);
+    expect(result.promptCreditsUsed).toBe(15);
     expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
     expect(mocks.generateImageAsync).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -724,22 +723,38 @@ describe("marketplace social post image generation billing", () => {
     expect(request.negativePrompt).toContain("altered product labels");
   });
 
-  it("returns a generated image without asking an automatic reviewer to decide whether it is usable", async () => {
+  it("clears an isolated mark, preserves product pixels and reviews the cleaned file", async () => {
+    const data = Buffer.alloc(100 * 100 * 3, 200);
+    data.fill(0, 10 * 300, 14 * 300);
+    data.fill(42, 60 * 300);
+    const png = await sharp(data, { raw: { width: 100, height: 100, channels: 3 } }).png().toBuffer();
+    mocks.storageStreamFile.mockResolvedValueOnce({ stream: Readable.from([png]), contentType: "image/png" });
+    mocks.storagePut.mockImplementationOnce(async key => ({ key }));
     mocks.reviewMarketplaceSocialPostImageBrandMarks.mockResolvedValueOnce({
-      status: "reject",
-      reason: "An extra logo is visible in the header.",
-      creditsUsed: 3,
+      status: "reject", creditsUsed: 3, externalMarks: [[100, 100, 300, 140]],
+      protectedProducts: [[300, 600, 900, 990]],
     });
-
     const result = await generateMarketplaceSocialPostImage(params);
+    expect(result.imageStorageKey).toContain("-clean-");
+    expect(result.promptCreditsUsed).toBe(18);
+    expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).toHaveBeenCalledTimes(2);
+    const pixels = await sharp(mocks.storagePut.mock.calls[0][1]).raw().toBuffer();
+    expect(pixels[11 * 300 + 60]).toBe(200);
+    expect(pixels.subarray(60 * 300)).toEqual(data.subarray(60 * 300));
+  });
 
-    expect(result).toMatchObject({
-      imageStorageKey: "marketplace-auto-review/generated.jpg",
-      promptCreditsUsed: 12,
+  it.each(["reject", "uncertain", "unavailable"])("withholds the image when review returns %s", async status => {
+    if (status === "unavailable") {
+      mocks.reviewMarketplaceSocialPostImageBrandMarks.mockRejectedValueOnce(new Error("offline"));
+    } else {
+      mocks.reviewMarketplaceSocialPostImageBrandMarks.mockResolvedValueOnce({ status, creditsUsed: 3 });
+    }
+    await expect(generateMarketplaceSocialPostImage(params)).rejects.toMatchObject({
+      failureStage: "brand_review",
+      generatedArtifact: null,
+      promptCreditsUsed: status === "unavailable" ? 12 : 15,
       imageCreditsUsed: 30,
-      brandReview: { status: "not_run" },
     });
-    expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).not.toHaveBeenCalled();
   });
 
   it("maps an unsupported portrait ratio to the nearest ratio listed by the selected model", async () => {
