@@ -320,6 +320,20 @@ For every product-review tone, use only supplied facts and visible
 demonstrations. Do not claim an outcome that the available evidence cannot
 support, and do not fabricate a before/after result.
 
+For every `product_review` tone and format, including `drama_tie_in`, the
+product's supported value must remain a central reason to watch. Across the
+full storyboard, present at least two distinct, evidence-backed features or
+label facts and explain why each is useful to consider. In a four-shot video,
+introduce the product by shot 2 and give at least two shots a clear product
+value purpose. Relationship chemistry and story action can carry the hook, but
+must continue around the product instead of replacing its review. A tone such
+as “sophisticated” controls delivery and detail; it does not reduce product
+focus or make the speaker hesitant. State supplied features confidently, using
+“ฉลากระบุ...” for seller or package facts when useful. Never put internal
+evidence limits, compliance caveats, or uncertainty about the product in
+dialogue. Silently omit unsupported outcomes and continue with a supported
+ingredient, package detail, usage direction, observable feature, or fit.
+
 ### Absolute medical and skincare-claim ban
 
 Never claim or imply that a product treats, cures, prevents, or diagnoses a
@@ -394,11 +408,12 @@ Do not force the host to ask a review question and the guest to answer with
 product details in every beat. Either lead may initiate or respond; keep the
 conversation centered on their situation and chemistry until the story
 naturally turns to the product.
-Keep the opening focused on the couple's interaction before the story turns
-toward the product; aim for roughly 3–4 opening shots, but let the actual
-story beat and a believable in-scene reason determine when the product enters.
-Never start mentioning or showing the product just because a particular shot
-number has been reached.
+Keep one short opening beat focused on the couple's interaction before the
+story turns toward the product. In a four-shot video, introduce it by shot 2.
+The transition still needs a believable in-scene reason, but relationship
+chemistry and story action should continue while the product's supported
+features, use, and fit are presented. Never let the opening interaction use
+most of the video or replace product value.
 
 Before the story has naturally turned to the product, do not mention its name
 or details, demonstrate it, show it in frame, set `productInShot: true`, or
