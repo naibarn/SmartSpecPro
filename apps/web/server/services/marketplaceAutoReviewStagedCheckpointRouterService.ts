@@ -7,6 +7,8 @@ import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import { getDefaultModel } from "./modelRegistry";
 import { getAppRuntimeConfig } from "./appRuntimeConfig";
+import { enhanceMarketplaceProductDescription } from "./marketplaceInsightService";
+import { getMarketplaceProductWithAccess } from "./marketplaceProductService";
 
 import {
   readStagedFinalRenderSettings,
@@ -3402,6 +3404,15 @@ async function queueStagedSocialPostImageAutoRetry(input: {
   });
 }
 
+const MIN_PRODUCT_DESCRIPTION_FACT_CHARACTERS_FOR_IMAGE_COPY = 180;
+
+function isSparseProductDescriptionForImageCopy(value: unknown): boolean {
+  const normalized = stagedTextOrEmpty(value).normalize("NFKC");
+  const factCharacters = normalized.replace(/[^\p{L}\p{N}]/gu, "");
+  return Array.from(factCharacters).length <
+    MIN_PRODUCT_DESCRIPTION_FACT_CHARACTERS_FOR_IMAGE_COPY;
+}
+
 export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   runId: string;
   expectedStateDigest: string;
@@ -3453,8 +3464,67 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
       message: "staged_social_product_reference_required",
     });
   }
+  const savedSocialCaption = record(
+    record(record(run.metadataJson).stagedPipeline).socialCaption
+  );
+  let productForCopy = context.product;
+  let productBrandForCopy = context.productBrand ?? null;
+  let enhancedDescriptionForCopy: string | null = null;
+  let productDescriptionWasEnriched = false;
+  if (run.productId && !isMarketplaceAutoReviewNoProductId(run.productId)) {
+    const currentProductBundle = await getMarketplaceProductWithAccess(
+      run.productId,
+      input.auth
+    );
+    const currentProduct = record(currentProductBundle.product);
+    productDescriptionWasEnriched = Boolean(
+      stagedTextOrEmpty(
+        record(currentProduct.platformRawJson).descriptionEnrichedAt
+      )
+    );
+    productForCopy = {
+      ...context.product,
+      productName:
+        stagedTextOrEmpty(currentProduct.productName) ||
+        context.product.productName,
+      description:
+        stagedTextOrEmpty(currentProduct.descriptionText) ||
+        context.product.description,
+      specs: {
+        ...record(context.product.specs),
+        ...record(currentProduct.specsJson),
+      },
+    };
+    productBrandForCopy =
+      stagedTextOrEmpty(currentProduct.brand) || productBrandForCopy;
+  }
+  const descriptionAlreadyEnhanced = Boolean(
+    stagedTextOrEmpty(savedSocialCaption.imageAdCopyDescriptionEnrichedAt) ||
+      productDescriptionWasEnriched
+  );
+  if (
+    !descriptionAlreadyEnhanced &&
+    run.productId &&
+    !isMarketplaceAutoReviewNoProductId(run.productId) &&
+    isSparseProductDescriptionForImageCopy(productForCopy.description)
+  ) {
+    const enrichment = await enhanceMarketplaceProductDescription(
+      run.productId,
+      input.auth
+    );
+    const enhancedDescription = enrichment.descriptionText.trim();
+    if (enhancedDescription) {
+      enhancedDescriptionForCopy = enhancedDescription;
+      productForCopy = { ...productForCopy, description: enhancedDescription };
+    }
+  }
+  const requestHash = buildProductionStableHash({
+    sourceRequestHash: context.requestHash,
+    product: productForCopy,
+    productBrand: productBrandForCopy,
+  });
   const requestIdempotencyKey = `facebook-image-copy:${createHash("sha256")
-    .update(`${run.id}\n${input.expectedStateDigest}\n${context.requestHash}`)
+    .update(`${run.id}\n${input.expectedStateDigest}\n${requestHash}`)
     .digest("hex")}`;
   const appRuntime = await getAppRuntimeConfig();
   const generated = await generateMarketplaceSocialCaption({
@@ -3469,8 +3539,8 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     writingMode: "facebook_image_ad_copy",
     captionAngle:
       "Create three meaningfully different Facebook image copy variants: story-led, character-with-product context, and product-detail-led. Focus on clear, concrete product information.",
-    product: context.product,
-    productBrand: context.productBrand,
+    product: productForCopy,
+    productBrand: productBrandForCopy,
     source: {
       type: "product",
       label: productReference.label,
@@ -3495,8 +3565,8 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
         variant: marketplaceSocialImageBaseVariant(variant),
         language: context.language,
         caption: context.caption,
-        product: context.product,
-        productBrand: context.productBrand,
+        product: productForCopy,
+        productBrand: productBrandForCopy,
       });
       if (!isMarketplaceSocialPostAdCopySafe(fallbackCopy)) {
         throw new Error("MARKETPLACE_SKILL_AD_COPY_UNSAFE:social-commerce-caption");
@@ -3527,16 +3597,43 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     const raw = record(lockedRun.metadataJson);
     const pipeline = record(raw.stagedPipeline);
     const socialCaption = record(pipeline.socialCaption);
+    const plan = record(pipeline.plan);
+    const planProduct = record(plan.product);
     const savedCopies = record(socialCaption.postImageAdCopyByVariant);
     await tx
       .update(marketplaceAutoReviewRuns)
       .set({
         metadataJson: {
           ...raw,
+          ...(enhancedDescriptionForCopy
+            ? {
+                productTruth: {
+                  ...record(raw.productTruth),
+                  description: enhancedDescriptionForCopy,
+                },
+              }
+            : {}),
           stagedPipeline: {
             ...pipeline,
+            ...(enhancedDescriptionForCopy
+              ? {
+                  plan: {
+                    ...plan,
+                    product: {
+                      ...planProduct,
+                      description: enhancedDescriptionForCopy,
+                    },
+                  },
+                }
+              : {}),
             socialCaption: {
               ...socialCaption,
+              ...(enhancedDescriptionForCopy
+                ? {
+                    imageAdCopyDescriptionEnrichedAt:
+                      new Date().toISOString(),
+                  }
+                : {}),
               postImageAdCopyByVariant: { ...savedCopies, ...adCopyByVariant },
             },
           },
