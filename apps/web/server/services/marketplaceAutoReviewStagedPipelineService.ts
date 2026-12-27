@@ -326,6 +326,30 @@ export function isAwaitingStagedStoryConceptSelection(
   );
 }
 
+export function resolveStagedProductCategoryFromTruth(
+  truth: Record<string, unknown>
+): string | null {
+  const categoryPath = Array.isArray(truth.categoryPath)
+    ? truth.categoryPath.map(text).filter(Boolean).join(" > ")
+    : "";
+  const marketplaceCategory = `${categoryPath} ${text(truth.categoryText)}`.toLowerCase();
+  const categoryFromListing = /mother\s*(?:and|&|-)?\s*baby|แม่และเด็ก|baby care/i.test(
+    marketplaceCategory
+  )
+    ? "mother_baby"
+    : /beauty|hair\s*care|haircare|hair oils?|skin\s*care|skincare|cosmetic|แชมพู|สกินแคร์/i.test(
+          marketplaceCategory
+        )
+      ? "cosmetics"
+      : "";
+  const productCategory =
+    categoryFromListing ||
+    [text(truth.productCategory), text(truth.categoryText), categoryPath].find(
+      value => value && value.toLowerCase() !== "auto"
+    ) || "";
+  return productCategory || null;
+}
+
 function buildProductFromMetadata(
   run: MarketplaceAutoReviewRun,
   metadata: Record<string, any>
@@ -347,14 +371,7 @@ function buildProductFromMetadata(
   if ((!productless && urls.length === 0) || urls.length > 5) {
     throw new Error(`STAGED_PRODUCT_IMAGE_URL_COUNT_INVALID:${urls.length}`);
   }
-  const categoryPath = Array.isArray(truth.categoryPath)
-    ? truth.categoryPath.map(text).filter(Boolean).join(" > ")
-    : "";
-  const productCategory = [
-    text(truth.productCategory),
-    text(truth.categoryText),
-    categoryPath,
-  ].find(value => value && value.toLowerCase() !== "auto") ?? "";
+  const productCategory = resolveStagedProductCategoryFromTruth(truth);
   const specs = { ...record(truth.specs) };
   if (productCategory) {
     specs.productCategory = productCategory;

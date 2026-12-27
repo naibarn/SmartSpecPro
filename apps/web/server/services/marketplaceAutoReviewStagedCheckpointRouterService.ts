@@ -54,7 +54,10 @@ import {
 } from "../../shared/verticalDramaSeries/characterVoiceProfile";
 import { deriveAssemblyDocumentationFromProductTruth } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
 import { isMarketplaceAutoReviewNoProductId } from "../../shared/marketplaceAutoReview/productContext";
-import { deriveStagedCastFromManifest } from "./marketplaceAutoReviewStagedPipelineService";
+import {
+  deriveStagedCastFromManifest,
+  resolveStagedProductCategoryFromTruth,
+} from "./marketplaceAutoReviewStagedPipelineService";
 import {
   buildStagedCheckpoint,
   buildStagedImagePrompt,
@@ -8017,10 +8020,7 @@ export function buildStagedSingleShotRefreshInput(input: {
     },
     blockedClaims: [],
     forbiddenClaims: [],
-    productCategory:
-      typeof productTruth.productCategory === "string"
-        ? productTruth.productCategory
-        : null,
+    productCategory: resolveStagedProductCategoryFromTruth(productTruth),
     guardianPresenceDirective: guardianPresenceDirective || undefined,
     demonstrationEvidenceDirective: demonstrationEvidenceDirective || undefined,
     userInstruction,
