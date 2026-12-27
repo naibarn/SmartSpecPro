@@ -306,6 +306,27 @@ button, input, textarea, select {
   margin-top: 12px;
 }
 
+.production-video-product-reference {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.production-video-product-reference > strong {
+  font-size: 13px;
+}
+
+.production-video-product-reference-copy {
+  margin: 0;
+}
+
 .production-shot-assets.compact-shot-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -388,6 +388,7 @@ interface AutoReviewShot {
   state: string;
   castInShot?: string[] | null;
   characterReferenceIndices?: number[];
+  productReferenceUrls?: string[] | null;
 }
 
 interface AutoReviewReferenceImage {
@@ -427,6 +428,13 @@ function autoReviewShotReferences(
 ): AutoReviewReferenceImage[] {
   const references = project.referenceImages.filter((image) => image.role === role && image.active);
   if (role === "product") {
+    if (Array.isArray(shot.productReferenceUrls)) {
+      const referencesByUrl = new Map(references.map((image) => [image.url, image]));
+      return shot.productReferenceUrls
+        .map((url) => url.trim())
+        .filter(Boolean)
+        .map((url) => referencesByUrl.get(url) ?? { url, role, label: null, active: true });
+    }
     return references.length > 0
       ? references
       : project.productImageUrl
@@ -450,6 +458,13 @@ function autoReviewShotReferences(
   // Older runs may store cast-1 style IDs without an identity link on their
   // reference entries. Keep their available character references usable.
   return matchingReferences.length > 0 ? matchingReferences : references;
+}
+
+function videoPromptReferencesProductImage(prompt: string | null | undefined): boolean {
+  const text = prompt?.trim() ?? "";
+  if (!text) return false;
+
+  return /\bproduct\b.{0,100}\b(?:image|reference|photo|visual)\b|\b(?:image|reference|photo|visual)\b.{0,100}\bproduct\b|@image\s*\d+\s*(?:is|=|:)\s*[^\n.]{0,60}\bproduct\b|(?:ภาพ(?:อ้างอิง)?สินค้า|อ้างอิงสินค้า|สินค้า.{0,80}(?:ภาพ|อ้างอิง)|(?:ภาพ|อ้างอิง).{0,80}สินค้า|ล็อกสินค้า)/i.test(text);
 }
 
 interface ProductionMediaFileEntry {
@@ -488,7 +503,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.173";
+const EXTENSION_VERSION = "0.1.174";
 const EXTENSION_BUILD_LABEL = "2026-12-21";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -6970,18 +6985,11 @@ export default function App() {
                         </p>
                       </section>
                       {(() => {
-                        const shotProducts = autoReviewShotReferences(selectedAutoReviewProject, shot, "product");
                         const shotCharacters = autoReviewShotReferences(selectedAutoReviewProject, shot, "character");
-                        return shotProducts.length > 0 || shotCharacters.length > 0 || shot.imageArtifactUrl ? (
+                        return shotCharacters.length > 0 || shot.imageArtifactUrl ? (
                           <div className="production-review-references">
                             <strong>Shot images · drag to another website</strong>
                             <div className="production-shot-assets compact-shot-grid">
-                              {shotProducts.map((image, index) => productionMediaCard({
-                                label: `Product image${image.label ? ` · ${image.label}` : ""}`,
-                                url: image.url,
-                                urls: [image.url],
-                                title: `auto-review-shot-${shot.shotId}-product-reference-${index + 1}`,
-                              }))}
                               {shotCharacters.map((image, index) => productionMediaCard({
                                 label: `Character${image.characterName || image.label ? ` · ${image.characterName || image.label}` : ""}`,
                                 url: image.url,
@@ -7010,6 +7018,23 @@ export default function App() {
                         </div>
                       ) : null}
                       {productionPromptBox("Image prompt", shot.imagePrompt ?? undefined, "No image prompt saved for this shot yet.", true)}
+                      {(() => {
+                        const shotProducts = autoReviewShotReferences(selectedAutoReviewProject, shot, "product");
+                        return videoPromptReferencesProductImage(shot.videoPrompt) && shotProducts.length > 0 ? (
+                          <aside className="production-video-product-reference" aria-label={`Product image to attach for shot ${shot.shotId}`}>
+                            <strong>ต้องแนบภาพสินค้านี้ตอนสร้างวิดีโอ</strong>
+                            <p className="production-video-product-reference-copy">ลากภาพนี้ไปแนบเป็นภาพอ้างอิงตอนสร้างวิดีโอ</p>
+                            <section className="production-shot-assets compact-shot-grid" aria-label="Product reference images">
+                              {shotProducts.map((image, index) => productionMediaCard({
+                                label: `Product image${image.label ? ` · ${image.label}` : ""}`,
+                                url: image.url,
+                                urls: [image.url],
+                                title: `auto-review-shot-${shot.shotId}-product-reference-${index + 1}`,
+                              }))}
+                            </section>
+                          </aside>
+                        ) : null;
+                      })()}
                       {productionPromptBox("Video prompt", shot.videoPrompt ?? undefined, "No video prompt saved for this shot yet.")}
                     </div>
                   )) : (

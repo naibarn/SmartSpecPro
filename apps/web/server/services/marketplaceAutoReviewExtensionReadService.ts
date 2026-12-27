@@ -288,6 +288,7 @@ export interface AutoReviewShot {
   state: string;
   castInShot?: string[] | null;
   characterReferenceIndices?: number[];
+  productReferenceUrls?: string[];
 }
 
 export interface AutoReviewProjectDetail {
@@ -404,6 +405,9 @@ export async function getMarketplaceAutoReviewProjectForExtension(
       state: String(shot.state),
       castInShot,
       characterReferenceIndices,
+      productReferenceUrls: Array.isArray(shot.productReferenceUrls)
+        ? shot.productReferenceUrls.filter((url): url is string => typeof url === "string" && url.trim().length > 0)
+        : [],
     };
   });
 
