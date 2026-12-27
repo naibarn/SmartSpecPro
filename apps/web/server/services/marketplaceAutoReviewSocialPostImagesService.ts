@@ -855,7 +855,7 @@ function ensureProductBrandFidelity(
   const fixedInstructions = [
     transparentOverlay ? "" : "PRODUCT LABEL LOCK: Keep all printed product and packaging labels exactly as shown in the reference image. Do not rewrite, replace, remove, invent, or change any label text, graphics, colors, or placement.",
     productReferenceLock,
-    "Treat every reference as a photo cutout of the physical subject only. Discard the surrounding poster, store header, campaign art, badges, symbols and promotional text. Never duplicate printed details outside their original label. Outside the item use only plain, unbranded typography and a newly composed scene. Omit brand names even in supplied copy.",
+    "Treat every reference as a photo cutout of the physical subject only. Discard the surrounding poster, store header, campaign art, badges, symbols and promotional text. Never duplicate printed details outside their original label. Render every approved line exactly once in ordinary typography. Keep product names inline in the same font as the sentence. Do not extract them as standalone marks.",
     transparentOverlay
       ? MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE
       : MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
@@ -1203,6 +1203,7 @@ export async function generateMarketplaceSocialPostImage(
           requestIdempotencyKey: input.requestIdempotencyKey,
           variant: input.variant,
           generatedImageUrl: finalImage.durableUrl,
+          approvedCopy: [adCopy.headline, adCopy.supporting, ...adCopy.points, adCopy.cta],
           productReferenceUrls: promptSources
             .filter(source => source.roles?.includes("product_reference"))
             .map(source => source.imageUrl),
