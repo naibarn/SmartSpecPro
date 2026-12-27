@@ -3223,7 +3223,7 @@ function App() {
                 </span>
               </label>
               <label>
-                Max concurrent jobs
+                Max concurrent render/media jobs
                 <input
                   type="number"
                   min={1}
@@ -3235,6 +3235,9 @@ function App() {
                     })
                   }
                 />
+                <span className="field-help">
+                  Higher values use more CPU and memory. Hermes media jobs use a separate slot.
+                </span>
               </label>
               <label className="toggle-row">
                 <input

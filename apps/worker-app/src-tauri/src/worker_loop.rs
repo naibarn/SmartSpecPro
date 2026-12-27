@@ -8,7 +8,7 @@ use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
     Arc, Mutex,
 };
 use std::time::{Duration, Instant, SystemTime};
@@ -677,6 +677,31 @@ pub fn can_claim_render_job(render_jobs_active: u32, max_concurrent_jobs: u32) -
     render_jobs_active < max_concurrent_jobs.max(1)
 }
 
+fn worker_claim_interval(render_jobs_active: u32, max_concurrent_jobs: u32) -> Duration {
+    if render_jobs_active > 0 && can_claim_render_job(render_jobs_active, max_concurrent_jobs) {
+        ACTIVE_RENDER_CLAIM_INTERVAL
+    } else {
+        IDLE_CLAIM_INTERVAL
+    }
+}
+
+/// Counts active work in the shared render/media lane. The guard makes slot
+/// release panic-safe for detached async jobs as well as ordinary completion.
+struct RenderActivityGuard(Arc<AtomicU32>);
+
+impl RenderActivityGuard {
+    fn acquire(active_jobs: Arc<AtomicU32>) -> Self {
+        active_jobs.fetch_add(1, Ordering::AcqRel);
+        Self(active_jobs)
+    }
+}
+
+impl Drop for RenderActivityGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 /// Feature 135 §11 FIX 1 — resolves the hermes doctor (python present,
 /// `hermes --version` == pin, profile root writable) from the app data dir
 /// and folds it into the claim `capability_hints`, in ONE call so the
@@ -750,6 +775,7 @@ fn hermes_doctor_cached(
 }
 
 const IDLE_CLAIM_INTERVAL: Duration = Duration::from_secs(10);
+const ACTIVE_RENDER_CLAIM_INTERVAL: Duration = Duration::from_secs(2);
 const ACTIVE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
 const CLAIM_WATCHDOG_TIMEOUT: Duration = Duration::from_secs(20);
 const FAILURE_LOG_SIGNAL_LINES: usize = 20;
@@ -1204,13 +1230,13 @@ async fn run_worker_loop(
     )));
     let mut hermes_doctor_cache: Option<HermesDoctorCache> = None;
     let mut runtime_doctor_cache: Option<RuntimeDoctorCache> = None;
-    // FIX E — independent render/hermes "a job of this kind is in flight"
-    // flags. Job execution is SPAWNED (not awaited inline in the tick — see
-    // `worker_loop_tick`'s dispatch below), so a hermes job running under
-    // `hermes_active` never blocks a render claim (gated only by
-    // `render_active`) and vice versa. `can_claim_hermes_media_job`/
-    // `can_claim_render_job` read these flags every tick.
-    let render_active = Arc::new(AtomicBool::new(false));
+    // FIX E — independent render/hermes active-job accounting. Render jobs
+    // use a count so max_concurrent_jobs can open multiple render slots;
+    // Hermes retains its separate one-job lane.
+    // Job execution is spawned rather than awaited inline, so a Hermes job
+    // never blocks a render claim and vice versa. Each tick checks the
+    // active render count against the configured slot limit.
+    let render_active = Arc::new(AtomicU32::new(0));
     let hermes_active = Arc::new(AtomicBool::new(false));
     // Since job execution is now spawned rather than awaited inline, a
     // terminal error (revoked token, stale lease) surfacing INSIDE a
@@ -1257,7 +1283,16 @@ async fn run_worker_loop(
                 break;
             }
         }
-        sleep_cancelable(IDLE_CLAIM_INTERVAL, &cancel).await;
+        let claim_interval = settings
+            .lock()
+            .map(|current| {
+                worker_claim_interval(
+                    render_active.load(Ordering::Acquire),
+                    current.max_concurrent_jobs as u32,
+                )
+            })
+            .unwrap_or(IDLE_CLAIM_INTERVAL);
+        sleep_cancelable(claim_interval, &cancel).await;
     }
     if !stopped_for_terminal_error {
         set_executor_idle(&executor, "Worker loop stopped.");
@@ -1337,7 +1372,7 @@ async fn worker_loop_tick(
     hermes_profiles: &Arc<Mutex<HermesProfileStore>>,
     hermes_doctor_cache: &mut Option<HermesDoctorCache>,
     runtime_doctor_cache: &mut Option<RuntimeDoctorCache>,
-    render_active: &Arc<AtomicBool>,
+    render_active: &Arc<AtomicU32>,
     hermes_active: &Arc<AtomicBool>,
     terminal_error: &Arc<Mutex<Option<String>>>,
 ) -> Result<(), String> {
@@ -1400,7 +1435,8 @@ async fn worker_loop_tick(
         fresh_doctor
     };
     let render_ready = render_runtime_ready(&doctor);
-    let render_active_now = render_active.load(Ordering::Relaxed);
+    let render_jobs_active = render_active.load(Ordering::Acquire);
+    let render_active_now = render_jobs_active > 0;
 
     // Feature 135 §11 FIX 1/A — hermes doctor probed (cached, see
     // `HERMES_DOCTOR_REFRESH_INTERVAL`) and folded into the heartbeat's
@@ -1554,7 +1590,7 @@ async fn worker_loop_tick(
         &doctor,
         accepts_jobs,
         Some((&hermes_doctor, hermes_version.as_deref())),
-        render_active_now,
+        render_jobs_active,
         hermes_active_now,
         (!render_active_now).then_some(&heartbeat_comfy_readiness),
         (!render_active_now).then_some(media_ready || editor_media_ready),
@@ -1584,26 +1620,22 @@ async fn worker_loop_tick(
     // Runtime version freshness is advisory. Only the doctor capability state
     // determines whether a render lane can claim work; an older compatible
     // runtime must not pause the queue until a user chooses to update it.
-    let can_claim_render =
-        render_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
+    let can_claim_render = render_ready && can_claim_render_job(render_jobs_active, max_jobs);
     let can_claim_hermes =
         hermes_ready && can_claim_hermes_media_job(if hermes_active_now { 1 } else { 0 });
-    let can_claim_comfy =
-        comfy_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
-    let can_claim_media =
-        media_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
+    let can_claim_comfy = comfy_ready && can_claim_render_job(render_jobs_active, max_jobs);
+    let can_claim_media = media_ready && can_claim_render_job(render_jobs_active, max_jobs);
     let can_claim_editor_media =
-        editor_media_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
-    let can_claim_mcp =
-        mcp_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
-    let can_claim_audio = (media_ready || audio_runtime_ready)
-        && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
+        editor_media_ready && can_claim_render_job(render_jobs_active, max_jobs);
+    let can_claim_mcp = mcp_ready && can_claim_render_job(render_jobs_active, max_jobs);
+    let can_claim_audio =
+        (media_ready || audio_runtime_ready) && can_claim_render_job(render_jobs_active, max_jobs);
     let can_claim_unified_audio =
-        tts_runtime_ready && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
-    let can_claim_speaker_aware = speaker_aware_runtime_ready
-        && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
-    let can_claim_content_protection = content_protection_ready
-        && can_claim_render_job(if render_active_now { 1 } else { 0 }, max_jobs);
+        tts_runtime_ready && can_claim_render_job(render_jobs_active, max_jobs);
+    let can_claim_speaker_aware =
+        speaker_aware_runtime_ready && can_claim_render_job(render_jobs_active, max_jobs);
+    let can_claim_content_protection =
+        content_protection_ready && can_claim_render_job(render_jobs_active, max_jobs);
 
     if !can_claim_render
         && !can_claim_hermes
@@ -1724,16 +1756,16 @@ async fn worker_loop_tick(
             // as a successful publish until the provider command has emitted
             // a self-detection result and the uploaded artifact hash is
             // accepted by the control plane.
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let resource_dir_owned = resource_dir.to_path_buf();
             let connection = connection.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_content_protection_job(
                     &executor,
                     &app_data_dir_owned,
@@ -1744,13 +1776,12 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
         }
         WorkerJobKind::Hyperframes => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let resource_dir_owned = resource_dir.to_path_buf();
             let app_data_dir_owned = app_data_dir.to_path_buf();
@@ -1758,7 +1789,6 @@ async fn worker_loop_tick(
             let doctor_owned = doctor.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             let monitored_executor = executor.clone();
             let monitored_connection = connection.clone();
@@ -1769,10 +1799,10 @@ async fn worker_loop_tick(
             // Windows terminate the process under memory pressure.
             let monitored_job = job_failure_report_view(&job);
             let monitored_app_data_dir = app_data_dir.to_path_buf();
-            let monitored_render_active = render_active.clone();
             // FIX E — spawned (not awaited inline) so a render job in
             // flight never blocks a hermes claim on the NEXT tick.
             let task = tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_hyperframes_job(
                     &executor,
                     &resource_dir_owned,
@@ -1784,7 +1814,6 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             let monitored_job_id = monitored_job.id.clone();
@@ -1795,7 +1824,6 @@ async fn worker_loop_tick(
             );
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = task.await {
-                    monitored_render_active.store(false, Ordering::Relaxed);
                     report_render_task_failure(
                         &monitored_executor,
                         &monitored_connection,
@@ -1813,42 +1841,8 @@ async fn worker_loop_tick(
             // `planning/worker-app-remotion-render-video/plan.md` P2 —
             // shares the render concurrency slot with HyperFrames (both are
             // Chromium/ffmpeg-heavy and draw on the same runtime-pack
-            // binaries), so it participates in the same `render_active`
-            // accounting `can_claim_render_job` gates on.
-            render_active.store(true, Ordering::Relaxed);
-            // Remotion owns the worker's only Chromium/FFmpeg lane. Keep this
-            // job on the loop's awaited path so a failure during dispatch,
-            // workspace preparation, WSL startup, or sidecar monitoring cannot
-            // disappear with an unobserved detached task. The sidecar runner
-            // emits its own active heartbeats while this call is in flight.
-            let render_job_id = job.id.clone();
-            append_diagnostic_event(
-                app_data_dir,
-                "job.render.inline_started",
-                json!({ "jobId": render_job_id.clone(), "jobType": REMOTION_RENDER_VIDEO_JOB_TYPE }),
-            );
-            let result = execute_remotion_render_video_job(
-                executor,
-                resource_dir,
-                app_data_dir,
-                connection,
-                job,
-                &doctor,
-                &settings_snapshot,
-                cancel,
-            )
-            .await;
-            render_active.store(false, Ordering::Relaxed);
-            record_terminal_error_if_needed(terminal_error, result);
-            append_diagnostic_event(
-                app_data_dir,
-                "job.render.inline_finished",
-                json!({ "jobId": render_job_id, "jobType": REMOTION_RENDER_VIDEO_JOB_TYPE }),
-            );
-            Ok(())
-        }
-        WorkerJobKind::VerticalDramaFootageRender => {
-            render_active.store(true, Ordering::Relaxed);
+            // binaries), so it uses the shared render slot accounting.
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let resource_dir_owned = resource_dir.to_path_buf();
             let app_data_dir_owned = app_data_dir.to_path_buf();
@@ -1856,9 +1850,61 @@ async fn worker_loop_tick(
             let doctor_owned = doctor.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
+            let terminal_error = terminal_error.clone();
+            let monitored_executor = executor.clone();
+            let monitored_connection = connection.clone();
+            let monitored_job = job_failure_report_view(&job);
+            let monitored_app_data_dir = app_data_dir.to_path_buf();
+            let task = tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
+                let result = execute_remotion_render_video_job(
+                    &executor,
+                    &resource_dir_owned,
+                    &app_data_dir_owned,
+                    &connection,
+                    job,
+                    &doctor_owned,
+                    &settings_owned,
+                    &cancel,
+                )
+                .await;
+                record_terminal_error_if_needed(&terminal_error, result);
+            });
+            append_diagnostic_event(
+                app_data_dir,
+                "job.render.task_spawned",
+                json!({
+                    "jobId": monitored_job.id.clone(),
+                    "jobType": REMOTION_RENDER_VIDEO_JOB_TYPE,
+                }),
+            );
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = task.await {
+                    report_render_task_failure(
+                        &monitored_executor,
+                        &monitored_connection,
+                        &monitored_app_data_dir,
+                        &monitored_job,
+                        REMOTION_RENDER_VIDEO_JOB_TYPE,
+                        error.to_string(),
+                    )
+                    .await;
+                }
+            });
+            Ok(())
+        }
+        WorkerJobKind::VerticalDramaFootageRender => {
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
+            let executor = executor.clone();
+            let resource_dir_owned = resource_dir.to_path_buf();
+            let app_data_dir_owned = app_data_dir.to_path_buf();
+            let connection = connection.clone();
+            let doctor_owned = doctor.clone();
+            let settings_owned = settings_snapshot.clone();
+            let cancel = cancel.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_footage_broll_render_job(
                     &executor,
                     &resource_dir_owned,
@@ -1870,7 +1916,6 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
@@ -1878,16 +1923,16 @@ async fn worker_loop_tick(
         WorkerJobKind::ComfyImageGeneration
         | WorkerJobKind::ComfyVideoGeneration
         | WorkerJobKind::ComfyWorkflowRun => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let resource_dir_owned = resource_dir.to_path_buf();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let connection = connection.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_comfy_job(
                     &executor,
                     &resource_dir_owned,
@@ -1898,22 +1943,21 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
         }
         WorkerJobKind::VerticalDramaMedia => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let resource_dir_owned = resource_dir.to_path_buf();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let connection = connection.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_vertical_drama_media_job(
                     &executor,
                     &resource_dir_owned,
@@ -1924,22 +1968,21 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
         }
         WorkerJobKind::VerticalDramaAudioScoring => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let connection = connection.clone();
             let resource_dir_owned = resource_dir.to_path_buf();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_vertical_drama_audio_job(
                     &executor,
                     &resource_dir_owned,
@@ -1961,20 +2004,19 @@ async fn worker_loop_tick(
                         send_event_with_refresh(&app_data_dir_owned, &connection, &job.id, failure)
                             .await;
                 }
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
         }
         WorkerJobKind::VerticalDramaSpeakerAware => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let connection = connection.clone();
             let job_owned = job.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_speaker_aware_job(
                     &app_data_dir_owned,
                     &connection,
@@ -1997,21 +2039,20 @@ async fn worker_loop_tick(
                     )
                     .await;
                 }
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
         }
         WorkerJobKind::UnifiedAudio => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let connection = connection.clone();
             let job_owned = job.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_unified_audio_job(
                     &executor,
                     &app_data_dir_owned,
@@ -2035,7 +2076,6 @@ async fn worker_loop_tick(
                     )
                     .await;
                 }
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
@@ -2089,16 +2129,16 @@ async fn worker_loop_tick(
             Ok(())
         }
         WorkerJobKind::EditorMedia => {
-            render_active.store(true, Ordering::Relaxed);
+            let render_guard = RenderActivityGuard::acquire(render_active.clone());
             let executor = executor.clone();
             let app_data_dir_owned = app_data_dir.to_path_buf();
             let resource_dir_owned = resource_dir.to_path_buf();
             let connection = connection.clone();
             let settings_owned = settings_snapshot.clone();
             let cancel = cancel.clone();
-            let render_active = render_active.clone();
             let terminal_error = terminal_error.clone();
             tauri::async_runtime::spawn(async move {
+                let _render_guard = render_guard;
                 let result = execute_editor_media_job(
                     &executor,
                     &app_data_dir_owned,
@@ -2109,7 +2149,6 @@ async fn worker_loop_tick(
                     &cancel,
                 )
                 .await;
-                render_active.store(false, Ordering::Relaxed);
                 record_terminal_error_if_needed(&terminal_error, result);
             });
             Ok(())
@@ -3173,7 +3212,7 @@ async fn heartbeat(
     doctor: &DoctorSummary,
     accepts_jobs: bool,
     hermes_info: Option<(&DoctorSummary, Option<&str>)>,
-    render_active: bool,
+    render_active: u32,
     hermes_active: bool,
     comfy_readiness: Option<&comfy_executor::ComfyReadiness>,
     media_ready: Option<bool>,
@@ -3181,9 +3220,13 @@ async fn heartbeat(
     audio_status: Option<&AudioRuntimeStatus>,
     tts_runtime_ready: Option<bool>,
 ) -> Result<(), String> {
-    let current_job_count =
-        active_worker_job_count(has_active_job(executor)?, render_active, hermes_active);
     let active_job_ids = active_worker_job_ids(executor)?;
+    let current_job_count = active_worker_job_count(
+        has_active_job(executor)?,
+        active_job_ids.len() as u32,
+        render_active,
+        hermes_active,
+    );
     let status = if doctor.status == "ready" || accepts_jobs {
         "online"
     } else {
@@ -3292,11 +3335,14 @@ fn active_worker_job_ids(executor: &Arc<Mutex<ExecutorState>>) -> Result<Vec<Str
 
 fn active_worker_job_count(
     executor_running: bool,
-    render_active: bool,
+    executor_active_jobs: u32,
+    render_active: u32,
     hermes_active: bool,
 ) -> u32 {
-    let active_slots = u32::from(render_active) + u32::from(hermes_active);
-    active_slots.max(u32::from(executor_running))
+    let active_slots = render_active + u32::from(hermes_active);
+    active_slots
+        .max(executor_active_jobs)
+        .max(u32::from(executor_running))
 }
 
 /// Feature 135 §11 FIX 4 — surfaces the server's `hermes_worker_min_version`
@@ -7654,7 +7700,7 @@ async fn execute_hyperframes_job_inner(
             doctor,
             true,
             None,
-            true,
+            1,
             false,
             None,
             None,
@@ -8304,7 +8350,7 @@ async fn run_remotion_sidecar_and_collect(
                 doctor,
                 true,
                 None,
-                true,
+                1,
                 false,
                 None,
                 None,
@@ -8517,7 +8563,7 @@ async fn stage_hyperframes_source_videos(
             doctor,
             true,
             None,
-            true,
+            1,
             false,
             None,
             None,
@@ -8973,7 +9019,7 @@ async fn run_sidecar_with_active_heartbeat(
                 doctor,
                 true,
                 None,
-                true,
+                1,
                 false,
                 None,
                 None,
@@ -10624,20 +10670,37 @@ mod tests {
         assert!(can_claim_render_job(0, 1));
         assert!(!can_claim_render_job(1, 1));
         assert!(can_claim_render_job(1, 2));
+        assert!(can_claim_render_job(2, 3));
+        assert!(!can_claim_render_job(3, 3));
+        assert_eq!(worker_claim_interval(0, 2), IDLE_CLAIM_INTERVAL);
+        assert_eq!(worker_claim_interval(1, 2), ACTIVE_RENDER_CLAIM_INTERVAL);
+        assert_eq!(worker_claim_interval(2, 2), IDLE_CLAIM_INTERVAL);
+    }
+
+    #[test]
+    fn render_activity_guard_releases_one_slot_on_drop() {
+        let active_jobs = Arc::new(AtomicU32::new(0));
+        {
+            let _first = RenderActivityGuard::acquire(active_jobs.clone());
+            let _second = RenderActivityGuard::acquire(active_jobs.clone());
+            assert_eq!(active_jobs.load(Ordering::Acquire), 2);
+        }
+        assert_eq!(active_jobs.load(Ordering::Acquire), 0);
     }
 
     #[test]
     fn heartbeat_counts_hermes_control_work_even_when_the_shared_executor_is_polling() {
-        assert_eq!(active_worker_job_count(false, false, false), 0);
-        assert_eq!(active_worker_job_count(false, false, true), 1);
-        assert_eq!(active_worker_job_count(false, true, true), 2);
-        assert_eq!(active_worker_job_count(true, false, false), 1);
+        assert_eq!(active_worker_job_count(false, 0, 0, false), 0);
+        assert_eq!(active_worker_job_count(false, 0, 0, true), 1);
+        assert_eq!(active_worker_job_count(false, 2, 2, true), 3);
+        assert_eq!(active_worker_job_count(false, 2, 0, false), 2);
+        assert_eq!(active_worker_job_count(true, 0, 0, false), 1);
     }
 
     #[test]
     fn fix_e_a_render_job_in_flight_never_blocks_a_hermes_claim_and_vice_versa() {
-        // Mirrors the EXACT expressions `worker_loop_tick` evaluates every
-        // tick from the independent `render_active`/`hermes_active` atomics
+        // Mirrors the exact expressions `worker_loop_tick` evaluates every
+        // tick from the independent render count and hermes active atomics
         // (not the single `has_active_job` gate this replaced).
         let max_jobs = 1u32;
 
