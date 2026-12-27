@@ -2365,6 +2365,7 @@ export function buildStagedTwoVoiceDescriptor(
 export function buildStagedVideoPrompt(input: {
   plan: StagedStoryArcPlan;
   shot: StagedStoryArcShot;
+  productReferenceCount?: number;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
   const visualStyleDirective = input.plan.visualStyle
@@ -2380,6 +2381,19 @@ export function buildStagedVideoPrompt(input: {
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
   const isProductShowcaseContent = contentMode === "product_showcase";
+  const hasProductReference =
+    input.shot.productInShot !== false &&
+    isStagedProductVisibleInShot(
+      input.shot,
+      input.plan.product.productName,
+      input.plan.contentMode,
+    ) &&
+    (input.productReferenceCount ?? input.plan.product.imageUrls.length) > 0;
+  const productIdentityLock = hasProductReference
+    ? thai
+      ? "ล็อกสินค้า: @Image2 คือภาพอ้างอิงสินค้าจริง วิดีโอต้องแสดงสินค้าชิ้นเดียวกันให้ตรงกับภาพอ้างอิงและภาพเริ่มต้น รักษารูปทรง สัดส่วน สี วัสดุ ฉลาก โลโก้ และชิ้นส่วน ห้ามเติม ตัด บิดเบี้ยว ยืดหด หรือออกแบบใหม่ ขนาดต้องสมจริงเมื่อเทียบกับคนและสิ่งแวดล้อม เปลี่ยนขนาดที่เห็นได้ตามมุมกล้องอย่างเป็นธรรมชาติเท่านั้น ห้ามสเกลกระโดดหรือ morph ผิดปกติ"
+      : "PRODUCT IDENTITY LOCK: @Image2 is the exact product reference. Show the same product and match the reference and approved start frame. Preserve its shape, proportions, colors, materials, labels, logos, and components. Do not add, remove, warp, stretch, shrink, or redesign anything. Keep physical scale plausible relative to people and surroundings; apparent size may change naturally with camera perspective, never through sudden scale jumps or abnormal morphing."
+    : "";
   const showcasePersonShot = isProductShowcasePersonShot(input.plan, input.shot.shotId);
   const productShowcaseVisualProfile = isProductShowcaseContent
     ? resolveMarketplaceAutoReviewProductShowcaseProfile({
@@ -2556,6 +2570,7 @@ export function buildStagedVideoPrompt(input: {
         ? `สร้างวีดีโอเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`
         : `สร้างวีดีโอรีวิวสินค้าแบบเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `ใช้ภาพที่ยอมรับแล้วของช็อตที่ ${input.shot.shotId} เป็นแหล่งภาพต้นฉบับที่ต้องคงเอกลักษณ์ไว้`,
+      productIdentityLock,
       ...(usesSpeakerBinding
         ? []
         : [safeDialogue ? `บทพูดที่ยืนยันแล้ว (ห้ามเขียนใหม่): ${safeDialogue}${isProductShowcaseContent ? " ใช้เป็นเสียงบรรยายนอกจอเท่านั้น ไม่มีผู้พูดหรือการขยับปากในภาพ" : ""}` : "ช็อตนี้ไม่มีบทพูด ให้ทุกคนเงียบและปิดปากตามธรรมชาติ"]),
@@ -2644,6 +2659,7 @@ export function buildStagedVideoPrompt(input: {
         ? `Create a ${durationSeconds}-second vertical 9:16 story-led video for shot ${input.shot.shotId}.`
         : `Create a ${durationSeconds}-second vertical 9:16 story-led commerce video for shot ${input.shot.shotId}.`,
     `Use the accepted image artifact for shot ${input.shot.shotId} as the exact visual source.`,
+    productIdentityLock,
     ...(usesSpeakerBinding
       ? []
       : [safeDialogue ? `${isProductShowcaseContent ? "Approved off-camera voice-over narration (must not be rewritten; no visible speaker or lip-sync)" : "Approved dialogue (must not be rewritten)"}: ${safeDialogue}` : "This shot has no dialogue; keep the approved product image as the visual focus without adding a presenter." ]),

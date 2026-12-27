@@ -590,6 +590,7 @@ export function compileStagedVideoPrompt(input: {
   plan: StagedStoryArcPlan;
   shot: StagedStoryArcShot;
   imageArtifactHash: string;
+  productReferenceCount?: number;
 }) {
   const prompt = buildStagedVideoPrompt(input);
   return {

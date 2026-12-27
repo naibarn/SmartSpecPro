@@ -95,6 +95,7 @@ import {
 } from "./mediaTaskPollingService";
 import { ensureMarketplaceAutoReviewMediaUrlDurable } from "./marketplaceAutoReviewMediaAssetService";
 import { getModelById, deriveModelResolutionOptions } from "./modelRegistry";
+import { buildMarketplaceProductVideoReferenceUrls } from "./marketplaceAutoReviewVideoReferences";
 import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 import {
   deductCredits,
@@ -3022,6 +3023,43 @@ async function handleVideoProvider(params: {
     model,
     shot.durationSeconds
   );
+  const productless = params.metadata.productContextMode === "none";
+  const productVisible = !productless && isStagedProductVisibleInShot(
+    shot,
+    params.plan.product.productName,
+    params.plan.contentMode,
+  );
+  const customManifest = Array.isArray(params.metadata.customReferenceManifest)
+    ? params.metadata.customReferenceManifest
+    : [];
+  const allProductItems = customManifest.filter((item: any) =>
+    item && typeof item.url === "string" && item.url.trim() &&
+    (item.role === "product" || item.role === "product_angle")
+  );
+  const availableProductItems = allProductItems.filter((item: any) =>
+    item.active !== false
+  );
+  const shotProductUrls = params.plan.contentMode !== "product_showcase" &&
+    Array.isArray((shotState as any).productReferenceUrls)
+    ? (shotState as any).productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
+    : null;
+  const selectedProductItems = shotProductUrls
+    ? shotProductUrls.flatMap((url: string) =>
+        allProductItems.filter((item: any) => item.url === url)
+      )
+    : availableProductItems;
+  const primaryProductReferenceUrl = productVisible
+    ? String(selectedProductItems[0]?.url ?? "").trim()
+    : "";
+  const modelReferenceCap = Number(getModelById(model)?.maxReferenceImages ?? 1);
+  const referenceImageUrls = buildMarketplaceProductVideoReferenceUrls({
+    startFrameUrl: shotState.imageArtifactUrl,
+    productReferenceUrls: primaryProductReferenceUrl
+      ? [primaryProductReferenceUrl]
+      : [],
+    productVisible,
+    maxReferenceImages: modelReferenceCap,
+  });
   const guard = assertStagedProviderSpendAllowed(checkpoint, {
     ...expected,
     model,
@@ -3074,7 +3112,7 @@ async function handleVideoProvider(params: {
       duration: durationResolution.duration,
       aspectRatio: "9:16",
       ...(resolution ? { resolution } : {}),
-      referenceImageUrls: [shotState.imageArtifactUrl],
+      referenceImageUrls,
       publicUrl: params.runtime.publicUrl ?? undefined,
       extraParams: {
         __origin_surface: "marketplace_auto_review",

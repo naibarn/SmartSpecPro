@@ -103,6 +103,7 @@ import {
   buildValidatedStagedImagePromptFallback,
   generateStagedImagePromptWithRecovery,
 } from "./marketplaceAutoReviewStagedPromptCompiler";
+import { selectPrimaryMarketplaceProductVideoReference } from "./marketplaceAutoReviewVideoReferences";
 import {
   detectMarketplaceAutoReviewShotPeople,
   generateMarketplaceAutoReviewVideoPrompt,
@@ -7957,16 +7958,31 @@ export function buildStagedSingleShotRefreshInput(input: {
   if (input.stage === "video" && !approvedShotImageUrl) {
     throw new Error(`STAGED_APPROVED_SHOT_IMAGE_REQUIRED:${input.shotId}`);
   }
+  const primaryVideoProductReference =
+    input.stage === "video" && productVisible
+      ? selectPrimaryMarketplaceProductVideoReference(baseReferenceManifest)
+      : undefined;
+  if (input.stage === "video" && productVisible && !primaryVideoProductReference) {
+    throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
+  }
   const referenceManifest: SequentialReferenceManifestEntry[] =
     input.stage === "video"
       ? [
-          ...baseReferenceManifest,
           {
-            index: baseReferenceManifest.length + 1,
+            index: 1,
             role: "approved_shot_image",
             url: approvedShotImageUrl!,
             evidenceOnly: false,
           },
+          ...(primaryVideoProductReference
+            ? [{ ...primaryVideoProductReference, index: 2 }]
+            : []),
+          ...baseReferenceManifest
+            .filter(entry => entry.role !== "product" && entry.role !== "product_angle")
+            .map((entry, index) => ({
+              ...entry,
+              index: index + 2 + (primaryVideoProductReference ? 1 : 0),
+            })),
         ]
       : priorWardrobeFrameUrl
         ? [
@@ -8634,7 +8650,13 @@ async function generateCompleteStagedShotPrompt(input: {
       diagnosticCode: diagnostic.slice(0, 120),
     });
     return {
-      prompt: buildStagedVideoPrompt({ plan, shot: planShot }),
+      prompt: buildStagedVideoPrompt({
+        plan,
+        shot: planShot,
+        productReferenceCount: refreshInput.referenceManifest.some(
+          reference => reference.role === "product" || reference.role === "product_angle"
+        ) ? 1 : 0,
+      }),
       model: "smartaihub/staged-story-plan-v1",
       provider: "smartaihub",
       estimatedCredits: 0,

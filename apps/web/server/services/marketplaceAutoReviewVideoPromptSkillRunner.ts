@@ -1329,6 +1329,7 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
   cameraMotion?: string;
   durationSeconds: number;
   promptLanguage?: "th" | "en";
+  productReferenceImageNumbers?: readonly number[];
   speakerSections: string;
   approvedShotAction: string;
 }): string {
@@ -1340,11 +1341,20 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
   const camera = actionDirectsCamera
     ? ""
     : cameraCue(input.cameraMotion) ?? CAMERA_CUES.locked;
+  const productReferences = (input.productReferenceImageNumbers ?? [])
+    .filter(imageNumber => Number.isInteger(imageNumber) && imageNumber > 1)
+    .map(imageNumber => `Image ${imageNumber}`);
+  const productIdentityLock = productReferences.length === 0
+    ? ""
+    : input.promptLanguage === "th"
+      ? `ล็อกอัตลักษณ์สินค้า: ${productReferences.join(", ")} คือภาพอ้างอิงสินค้าจริง วิดีโอต้องแสดงสินค้าชิ้นเดียวกันให้ตรงกับภาพอ้างอิงและภาพเริ่มต้น รักษารูปทรง โครงสร้าง สัดส่วน สี วัสดุ ฉลาก โลโก้ จำนวนและตำแหน่งชิ้นส่วนตามภาพ ห้ามเติม ตัด บิดเบี้ยว ยืดหด รวมชิ้นส่วน หรือออกแบบใหม่ ขนาดต้องสมจริงเมื่อเทียบกับคน มือ และสภาพแวดล้อม; อนุญาตให้ขนาดที่เห็นเปลี่ยนตามมุมกล้องอย่างเป็นธรรมชาติ แต่ห้ามเปลี่ยนสเกลฉับพลันหรือ morph ผิดปกติ`
+      : `PRODUCT IDENTITY LOCK: ${productReferences.join(", ")} are the exact product references. The video must show the same product and match these references and the approved start frame. Preserve its silhouette, geometry, proportions, colors, materials, labels, logos, component count, and component placement. Do not add, remove, warp, stretch, shrink, merge, or redesign any part. Keep its physical scale plausible relative to people, hands, and surroundings; perspective may change apparent size naturally, but never use sudden scale shifts or abnormal morphing.`;
   const prompt = [
     `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
     input.documentaryInsert
       ? "Animate the approved illustrated cutaway with continuous motion and consistent outlines, lighting and palette. No subtitles or on-screen text. No new people, speech beyond the approved narration, labels, numbers, logos or simulated real test footage."
       : marketplaceVideoOpeningDirective(input.promptLanguage),
+    productIdentityLock,
     [
       input.approvedShotAction
         ? `APPROVED SHOT ACTION (authoritative): ${input.approvedShotAction}`
@@ -1367,6 +1377,10 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
   cast: readonly StagedCastMember[];
   productName: string;
   productFacts: string[];
+  productReferences?: ReadonlyArray<{
+    imageNumber: number;
+    label?: string;
+  }>;
   detectedPeople: readonly VerticalDramaDetectedShotPerson[];
   speakerVisualBindings?: Record<string, string>;
   characterPortraits: ReadonlyArray<{
@@ -1456,6 +1470,13 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
         )
         .join("\n")
     : "(No character portrait references are attached.)";
+  const productReferenceManifest = (input.productReferences ?? []).length
+    ? (input.productReferences ?? [])
+        .map((reference, index) =>
+          `- Image ${reference.imageNumber} = ${index === 0 ? "primary exact product reference" : "additional reference for the same product"}${reference.label ? ` (${clean(reference.label, 120)})` : ""}`
+        )
+        .join("\n")
+    : "(No separate product reference image is attached.)";
   const approvedDialogue = dialogue.length
     ? dialogue
         .map((line, index) => `${index + 1}. ${line.speaker}: "${line.line}"`)
@@ -1516,6 +1537,9 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
   return [
     `Create one video motion prompt for Marketplace Auto Review shot ${input.shotId}. This action creates prompt text only; do not render or generate a video.`,
     "Use Image 1 as the exact approved start frame and the source of truth for the people, product, blocking, and scene.",
+    input.productReferences?.length
+      ? `PRODUCT VISUAL REFERENCES (attached after Image 1):\n${productReferenceManifest}\nThe video must show the same product and match these references and Image 1. Preserve exact silhouette, geometry, proportions, colors, materials, printed labels, logos, and parts. Do not add or remove components, reshape, resize, warp, merge, or redesign the product. Keep its physical scale plausible relative to people and the scene; apparent size may change only naturally with camera perspective, never through sudden scale changes or abnormal morphing.`
+      : null,
     `Format: vertical 9:16, ${input.shot.durationSeconds} seconds.`,
     `Choose one camera preset for the prompt field: ${Object.keys(CAMERA_CUES).join(", ")}. Use locked when the requested motion does not fit a preset or the frame cannot support it.`,
     approvedProductContext,
@@ -1641,16 +1665,31 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       );
     }
   }
+  const productReferences = input.shot.productInShot === false
+    ? []
+    : input.referenceManifest
+        .filter(entry => entry.role === "product" || entry.role === "product_angle")
+        .slice(0, 1)
+        .flatMap((entry, index) => {
+          const url = absoluteUrl(entry.url, input.publicUrl);
+          return url
+            ? [{ imageNumber: index + 2, label: entry.angleLabel, url }]
+            : [];
+        });
   const characterPortraits = input.referenceManifest
     .filter(entry => entry.role === "character" && entry.characterName?.trim())
-    .map(entry => {
+    .map((entry, index) => {
       const url = absoluteUrl(entry.url, input.publicUrl);
       if (!url) {
         throw new Error(
           `MARKETPLACE_VIDEO_PROMPT_CHARACTER_REFERENCE_URL_INVALID:${entry.characterName}`
         );
       }
-      return { entry, url };
+      return {
+        entry,
+        url,
+        imageNumber: productReferences.length + index + 2,
+      };
     });
   const videoPromptModel = await resolveDirectVisionModel(
     MARKETPLACE_VERTICAL_DRAMA_VIDEO_PROMPT_SKILL,
@@ -1715,9 +1754,13 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       label:
         "Image 1 — exact approved start frame. This image defines actual shot composition and visible people.",
     },
-    ...characterPortraits.map((item, index) => ({
+    ...productReferences.map(item => ({
       url: item.url,
-      label: `Image ${index + 2} — character portrait for ${item.entry.characterName}${item.entry.characterRole ? ` (${item.entry.characterRole})` : ""}. Use only to match identity to a person visible in Image 1.`,
+      label: `Image ${item.imageNumber} — exact product reference. Preserve this product's visible design and identity.`,
+    })),
+    ...characterPortraits.map(item => ({
+      url: item.url,
+      label: `Image ${item.imageNumber} — character portrait for ${item.entry.characterName}${item.entry.characterRole ? ` (${item.entry.characterRole})` : ""}. Use only to match identity to a person visible in Image 1.`,
     })),
   ];
   const promptInput = buildMarketplaceVerticalDramaVideoPromptInput({
@@ -1727,10 +1770,14 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     cast: input.cast,
     productName: input.productName,
     productFacts: input.productFacts,
+    productReferences: productReferences.map(({ imageNumber, label }) => ({
+      imageNumber,
+      label,
+    })),
     detectedPeople,
     speakerVisualBindings: safeSpeakerVisualBindings,
     characterPortraits: characterPortraits.map((item, index) => ({
-      imageNumber: index + 2,
+      imageNumber: item.imageNumber,
       characterName: item.entry.characterName!,
       role: item.entry.characterRole,
       descriptor: input.cast.find(
@@ -1950,6 +1997,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     cameraMotion: cameraCue(skillPrompt) ? skillPrompt : cameraMotion,
     durationSeconds: safeShot.durationSeconds,
     promptLanguage: input.promptLanguage ?? "en",
+    productReferenceImageNumbers: productReferences.map(item => item.imageNumber),
     speakerSections: speakerSections.sections,
     approvedShotAction: marketplaceApprovedShotAction(safeShot),
   });
