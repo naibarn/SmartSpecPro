@@ -1695,7 +1695,6 @@ const PRODUCT_REFERENCE_STORYBOARD_CATEGORIES = [
   "sports_equipment",
   "camera_photography",
   "gaming_accessories",
-  "automotive",
   "stationery",
   "books",
   "furniture",
@@ -11686,7 +11685,6 @@ function inferProductReferenceStoryboardCategory(
       ["sports_equipment", /กีฬา|ฟิตเนส|sport|fitness|exercise/i],
       ["camera_photography", /กล้อง|เลนส์|camera|photography|lens/i],
       ["gaming_accessories", /เกม|เกมส์|gaming|gamepad|console/i],
-      ["automotive", /รถยนต์|มอเตอร์ไซค์|automotive|car|motorcycle/i],
       ["stationery", /เครื่องเขียน|ปากกา|สมุด|stationery|pen|notebook/i],
       ["books", /หนังสือ|book|novel|textbook/i],
       [

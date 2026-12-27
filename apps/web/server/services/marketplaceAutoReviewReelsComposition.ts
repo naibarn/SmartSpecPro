@@ -226,7 +226,6 @@ const MARKETPLACE_SPLIT_CATEGORY_LABELS: Record<string, { th: string; en: string
   sports_equipment: { th: "กีฬาและฟิตเนส", en: "Sports & Fitness" },
   camera_photography: { th: "กล้องและอุปกรณ์ถ่ายภาพ", en: "Cameras & Photography" },
   gaming_accessories: { th: "อุปกรณ์เกมมิ่ง", en: "Gaming" },
-  automotive: { th: "อุปกรณ์ยานยนต์", en: "Automotive" },
   stationery: { th: "เครื่องเขียน", en: "Stationery" },
   books: { th: "หนังสือ", en: "Books" },
   furniture: { th: "เฟอร์นิเจอร์", en: "Furniture" },
@@ -237,6 +236,7 @@ function readableProductCategory(value: string | null | undefined, language: "th
   const raw = value?.trim();
   if (!raw) return "";
   const categoryKey = raw.toLowerCase().replace(/[\s-]+/gu, "_");
+  if (categoryKey === "automotive" || categoryKey.startsWith("automotive_")) return "";
   const knownLabel = MARKETPLACE_SPLIT_CATEGORY_LABELS[categoryKey];
   if (knownLabel) return knownLabel[language];
   if (/[\u0e00-\u0e7f]/u.test(raw)) return raw;

@@ -345,7 +345,10 @@ export function resolveStagedProductCategoryFromTruth(
   const productCategory =
     categoryFromListing ||
     [text(truth.productCategory), text(truth.categoryText), categoryPath].find(
-      value => value && value.toLowerCase() !== "auto"
+      value =>
+        value &&
+        value.toLowerCase() !== "auto" &&
+        !/\bautomotive\b/i.test(value)
     ) || "";
   return productCategory || null;
 }
