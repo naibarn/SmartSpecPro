@@ -42,7 +42,7 @@ const IMAGE_TASK_INITIAL_POLL_INTERVAL_MS = 2_500;
 const IMAGE_TASK_MAX_POLL_INTERVAL_MS = 30_000;
 const IMAGE_TASK_MAX_CONSECUTIVE_POLL_FAILURES = 10;
 const PRODUCT_BRAND_NEGATIVE_PROMPT =
-  "standalone brand names, logos, or store marks outside the exact physical product or its packaging; logo-like symbols outside the product; branding or icon marks in the header or corners; badges, seals, watermarks, signage, clothing marks, and floating branded graphics outside the exact product or its packaging";
+  "altered product labels, invented or misspelled label text, changed packaging graphics, extra text or decorative marks, badges, seals, watermarks";
 
 const SOCIAL_IMAGE_PORTFOLIO_DIRECTIONS = {
   caption_source: {
@@ -247,7 +247,7 @@ function buildFallbackSocialImagePrompt(
   return {
     imagePrompt,
     negativePrompt:
-      "extra or invented brand marks, logos outside packaging, altered product marks, unsupported claims, price, reviews, guarantees, watermark, unrelated extra text, collage, separated character and product, distorted product or identity",
+      "altered or misspelled product label text, changed product graphics, unsupported claims, price, reviews, guarantees, watermark, unrelated extra text, collage, separated character and product, distorted product or identity",
     model: "social-image-prompt-fallback-v1",
     provider: "deterministic-fallback",
     creditsUsed,
@@ -745,7 +745,7 @@ function promptBody(prompt: string) {
     )
     .replace(/\n\s*SOCIAL IMAGE LAYOUT GUARD:[\s\S]*$/iu, "")
     .replace(
-      "SOCIAL IMAGE BACKGROUND: Do not render text, extra logos, price, promotion, or QR codes. The app adds short verified copy directly over the photo; avoid text panels and banners.",
+      "SOCIAL IMAGE BACKGROUND: Do not render unrelated text, price, promotion, or QR codes. The app adds short verified copy directly over the photo; avoid text panels and banners.",
       ""
     )
     .replace(
@@ -771,13 +771,36 @@ function promptBody(prompt: string) {
     .join("\n\n");
 }
 
+function stripConflictingExternalBrandingInstructions(prompt: string) {
+  const brandingTerm =
+    /\b(?:logo|logos|brand(?:ed)? mark|brand name|wordmark|trademark|store identity|badge|seal|watermark|signage)\b/iu;
+  const externalPlacement =
+    /\b(?:outside(?: the)? (?:product|item|package|packaging)|header|masthead|top[- ](?:left|right|center)|bottom[- ](?:left|right|center)|corner|floating|standalone|background|signage|badge|seal|watermark)\b/iu;
+  const addMark =
+    /\b(?:add|create|place|put|render|include|display|show)\b[\s\S]{0,100}\b(?:logo|brand(?:ed)? mark|brand name|wordmark|trademark|store identity|badge|seal|watermark)\b/iu;
+  const clearlyProhibitsNewMark =
+    /\b(?:no|never|do not|don't|without|avoid|prohibit|must not)\b[\s\S]{0,100}\b(?:logo|brand(?:ed)? mark|brand name|wordmark|trademark|store identity|badge|seal|watermark)\b/iu;
+
+  return prompt
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .filter(sentence => {
+      if (!brandingTerm.test(sentence)) return true;
+      if (clearlyProhibitsNewMark.test(sentence)) return true;
+      if (externalPlacement.test(sentence)) return false;
+      if (addMark.test(sentence)) return false;
+      return true;
+    })
+    .join(" ")
+    .trim();
+}
+
 function ensureProductBrandFidelity(
   prompt: string,
   sources: GenerateMarketplaceSocialPostImageInput["sources"],
   transparentOverlay = false,
   trailingInstruction = ""
 ): string {
-  const cleaned = promptBody(prompt);
+  const cleaned = stripConflictingExternalBrandingInstructions(promptBody(prompt));
   const productReferenceIndices = sources.flatMap((source, index) =>
     source.roles?.includes("product_reference") ? [index + 1] : []
   );
@@ -788,10 +811,10 @@ function ensureProductBrandFidelity(
     productReferenceIndices.length === 1
       ? `Reference image ${productReferenceIndices[0]}`
       : `Reference images ${productReferenceIndices.join(", ")}`;
-  const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact physical product and any packaging shown. Preserve the item's silhouette, proportions, color, material, components, and visible product marks in their original placement; preserve package details only when packaging is present in the reference. Do not substitute the product with a related prop, redesign it, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
+  const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact physical product and any packaging shown. Preserve the item's silhouette, proportions, color, material, components, printed label text, and printed graphics exactly as shown. Do not rewrite, replace, remove, invent, redraw, or reposition anything on the product or its packaging. Do not substitute the product with a related prop, redesign it, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
   const cleanBody = cleaned;
   const fixedInstructions = [
-    transparentOverlay ? "" : "FACEBOOK LABEL LOCK: Allow only original trademarks and logos visibly printed on the reference label in their exact positions. Never invent, redraw, duplicate or add marks even on the label. Ignore conflicting branding requests.",
+    transparentOverlay ? "" : "PRODUCT LABEL LOCK: Keep all printed product and packaging labels exactly as shown in the reference image. Do not rewrite, replace, remove, invent, or change any label text, graphics, colors, or placement.",
     productReferenceLock,
     transparentOverlay
       ? MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE
@@ -822,7 +845,11 @@ function ensureProductBrandFidelityNegativePrompt(
     withoutLegacyTextBlock,
     productBrand,
     productName
-  ).trim();
+  )
+    .split(",")
+    .filter(part => !/\b(?:logo|brand(?:ed)? mark|wordmark|trademark|store identity)\b/iu.test(part))
+    .join(",")
+    .trim();
   const availableGeneratedLength = Math.max(
     0,
     2000 - PRODUCT_BRAND_NEGATIVE_PROMPT.length - 2
@@ -1013,7 +1040,7 @@ export async function generateMarketplaceSocialPostImage(
         : socialImageAdTypographyPrompt(adCopy, input.language)
     );
     const imagePrompt = input.transparentOverlay
-      ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Preserve only the product/package marks from its reference and add no logo elsewhere.`
+      ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Keep the product and its printed label exactly as shown in the reference.`
       : imagePromptWithBrandLock;
     const negativePrompt = ensureProductBrandFidelityNegativePrompt(
       prompt.negativePrompt,

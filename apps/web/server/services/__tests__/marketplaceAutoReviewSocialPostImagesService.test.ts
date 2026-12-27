@@ -64,9 +64,9 @@ vi.mock("../marketplaceAutoReviewVideoOverlayImage", () => ({
 }));
 vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE:
-    "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
+    "PRODUCT REFERENCE FIDELITY: Preserve the product and its printed label exactly as shown in the supplied reference.",
   MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD:
-    "SOCIAL IMAGE LAYOUT GUARD: Keep the header and corners free of branding and icon marks. If ad copy is used, place only generic, unbranded plain text in the lower third.",
+    "SOCIAL IMAGE LAYOUT GUARD: Keep space for the supplied ad copy without adding extra text.",
   MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE:
     "VIDEO IMAGE BRAND FIDELITY: Preserve the referenced product marks.",
   MARKETPLACE_SOCIAL_VIDEO_IMAGE_LAYOUT_GUARD:
@@ -278,11 +278,9 @@ describe("marketplace social post image generation billing", () => {
         referenceImageUrls: params.sources.map(source => source.imageUrl),
         preserveReferenceOrder: true,
         prompt: expect.stringContaining(
-          "Never invent, redraw, duplicate or add marks even on the label"
+          "Do not rewrite, replace, remove, invent, redraw, or reposition anything on the product or its packaging"
         ),
-        negativePrompt: expect.stringContaining(
-          "branding or icon marks in the header or corners"
-        ),
+        negativePrompt: expect.stringContaining("altered product labels"),
         extraParams: expect.objectContaining({
           __auto_review_run_id: "mar_run_1",
           __unit_id: "social-post-social-set-1-product_reference",
@@ -293,8 +291,8 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
       "PRODUCT REFERENCE LOCK: Reference images 1, 2 are the only source of truth for the exact physical product and any packaging shown."
     );
-    expect(mocks.generateImageAsync.mock.calls[0][0].negativePrompt).toContain(
-      "standalone brand names, logos, or store marks outside the exact physical product or its packaging"
+    expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
+      "PRODUCT LABEL LOCK: Keep all printed product and packaging labels exactly as shown in the reference image"
     );
     expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).not.toHaveBeenCalled();
     expect(mocks.refundCredits).not.toHaveBeenCalled();
@@ -664,7 +662,7 @@ describe("marketplace social post image generation billing", () => {
       "worker-media-token"
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
-      "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
+      "PRODUCT REFERENCE FIDELITY: Preserve the product and its printed label exactly as shown in the supplied reference."
     );
     expect(mocks.deductCredits).toHaveBeenCalledTimes(1);
     expect(mocks.deductCredits).toHaveBeenCalledWith(
@@ -672,7 +670,7 @@ describe("marketplace social post image generation billing", () => {
     );
   });
 
-  it("reuses an existing prompt and appends logo constraints without blocking image generation", async () => {
+  it("removes a stale request to add a logo while preserving the product label", async () => {
     const stalePrompt = {
       imagePrompt: [
         "Add a GOOJODOQ logo in the top-left header above the generic headline.",
@@ -694,13 +692,12 @@ describe("marketplace social post image generation billing", () => {
 
     expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
     const submittedPrompt = mocks.generateImageAsync.mock.calls[0][0].prompt;
-    expect(submittedPrompt).toContain("Add a GOOJODOQ logo in the top-left header");
-    expect(submittedPrompt).toContain(
-      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
-    );
+    expect(submittedPrompt).not.toContain("Add a GOOJODOQ logo");
+    expect(submittedPrompt).not.toContain("top-left header");
+    expect(submittedPrompt).toContain("PRODUCT LABEL LOCK");
   });
 
-  it("adds logo constraints to a fresh prompt without blocking image generation", async () => {
+  it("removes a fresh request to add a logo and keeps the exact product reference", async () => {
     mocks.generateMarketplaceSocialImagePrompt.mockResolvedValueOnce({
       imagePrompt:
         "A Daily Cream product lifestyle photo showing the GOOJODOQ Y-Fold cover. Add a GOOJODOQ logo in the top-left header above the generic headline.",
@@ -719,14 +716,12 @@ describe("marketplace social post image generation billing", () => {
     const request = mocks.generateImageAsync.mock.calls[0][0];
     expect(request.prompt).toContain("GOOJODOQ");
     expect(request.prompt).toContain("Daily Cream");
-    expect(request.prompt).toContain("top-left");
-    expect(request.prompt).toContain(
-      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
-    );
+    expect(request.prompt).not.toContain("logo");
+    expect(request.prompt).not.toContain("top-left");
+    expect(request.prompt).toContain("printed label text, and printed graphics exactly as shown");
     expect(request.negativePrompt).not.toContain("GOOJODOQ");
-    expect(request.negativePrompt).toContain(
-      "logo-like symbols outside the product"
-    );
+    expect(request.negativePrompt).not.toContain("logo");
+    expect(request.negativePrompt).toContain("altered product labels");
   });
 
   it("returns a generated image without asking an automatic reviewer to decide whether it is usable", async () => {

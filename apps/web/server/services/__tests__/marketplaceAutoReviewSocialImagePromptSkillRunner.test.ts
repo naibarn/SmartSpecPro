@@ -60,36 +60,14 @@ describe("social commerce post image prompt skill", () => {
     expect(skill).toContain("name: social-commerce-post-image-prompt");
     expect(skill).toContain('"imagePrompt"');
     expect(skill).toContain('"negativePrompt"');
-    expect(skill).toContain(
-      "same complete reference set for all three variants"
-    );
-    expect(skill).toContain("one cohesive scene");
-    expect(skill).toContain("generic, non-branded product headline");
     expect(normalizedSkill).toContain(
-      "Preserve product brand marks only when visibly present on the supplied product reference"
+      "Keep the product's printed label text and graphics exactly as shown in the product reference"
     );
     expect(normalizedSkill).toContain(
-      "Never render a product or brand name, logo, wordmark, trademark, or store identity anywhere outside that product or its packaging"
+      "Do not rewrite, replace, remove, invent, or reposition any label or packaging details"
     );
-    expect(normalizedSkill).toContain(
-      "Do not erase, alter, duplicate, move, or amplify existing product marks"
-    );
-    expect(normalizedSkill).toContain(
-      "If a mark is illegible, omit it rather than inventing or reconstructing it"
-    );
-    expect(normalizedSkill).toContain(
-      "standalone logo or masthead in the top-center/header area"
-    );
-    expect(normalizedSkill).toContain("OFFICIAL STORE");
-    expect(normalizedSkill).toContain(
-      "it must not appear in newly generated on-image text"
-    );
-    expect(normalizedSkill).toContain("verified facts");
-    expect(normalizedSkill).toContain("Preserve the product's shape");
-    expect(normalizedSkill).toContain(
-      "Preserve each referenced character's identity"
-    );
-    expect(normalizedSkill).toContain("Product claims must come from");
+    expect(normalizedSkill).toContain("Use only product facts supplied with the Job");
+    expect(normalizedSkill).not.toMatch(/\blogos?\b/iu);
     expect(readFileSync(runtimeSkillPath, "utf8")).toBe(skill);
   });
 });
@@ -192,7 +170,7 @@ describe("marketplace social image prompt runner billing", () => {
       { imageIndex: 3, roles: ["product_reference"] },
     ]);
     expect(call.systemPrompt).toContain(
-      "product_reference images define the exact product and package"
+      "Use the supplied image references according to their roles"
     );
     expect(call.hasVision).toBe(true);
     expect(call.disableTextFallback).toBe(true);
@@ -202,38 +180,26 @@ describe("marketplace social image prompt runner billing", () => {
     expect(call.userPromptText).toContain("character_reference");
     expect(call.userPromptText).toContain("4:5");
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
-      "generic, non-branded headline"
+      "natural area where campaign typography can fit"
     );
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
-      "verified product facts"
+      "Do not invent claims, prices, promotions, URLs, or QR codes"
     );
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
-      "Preserve visible product marks only on the product or packaging"
+      "Preserve the exact product and keep its printed label and packaging graphics unchanged"
     );
-    expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
-      "product or brand name must not appear in newly generated on-image text"
-    );
+    expect(JSON.parse(call.userPromptText).output.imagePrompt).not.toMatch(/\blogos?\b/iu);
+    expect(JSON.parse(call.userPromptText).output.negativePrompt).not.toMatch(/\blogos?\b/iu);
     expect(JSON.parse(call.userPromptText)).toMatchObject({
       compositionDirection: expect.stringContaining(
-        "natural everyday interaction"
+        "referenced person naturally interacting with the product"
       ),
     });
-    expect(call.systemPrompt).toContain("one cohesive scene");
     expect(call.systemPrompt).toContain(
-      "integrate the product with the referenced character"
+      "Keep the exact product and its printed label and packaging graphics as shown in the reference"
     );
-    expect(call.systemPrompt).toContain(
-      "only when visibly present on the supplied product reference"
-    );
-    expect(call.systemPrompt).toContain(
-      "standalone logo or masthead in the top-center/header area"
-    );
-    expect(call.systemPrompt).toContain(
-      "Never render a product or brand name, logo, wordmark, trademark, or store identity anywhere outside that product or its packaging"
-    );
-    expect(call.systemPrompt).toContain("OFFICIAL STORE");
-    expect(call.systemPrompt).toContain("SOCIAL IMAGE LAYOUT GUARD");
-    expect(call.systemPrompt).toContain("all four corners free of logos");
+    expect(call.systemPrompt).toContain("SOCIAL IMAGE AD TYPOGRAPHY");
+    expect(call.systemPrompt).not.toMatch(/\blogos?\b/iu);
     expect(call.systemPrompt).not.toContain(
       "Remove visible brand marks from the references"
     );
