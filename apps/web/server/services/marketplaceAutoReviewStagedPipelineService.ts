@@ -347,11 +347,25 @@ function buildProductFromMetadata(
   if ((!productless && urls.length === 0) || urls.length > 5) {
     throw new Error(`STAGED_PRODUCT_IMAGE_URL_COUNT_INVALID:${urls.length}`);
   }
+  const categoryPath = Array.isArray(truth.categoryPath)
+    ? truth.categoryPath.map(text).filter(Boolean).join(" > ")
+    : "";
+  const productCategory = [
+    text(truth.productCategory),
+    text(truth.categoryText),
+    categoryPath,
+  ].find(value => value && value.toLowerCase() !== "auto") ?? "";
+  const specs = { ...record(truth.specs) };
+  if (productCategory) {
+    specs.productCategory = productCategory;
+  } else {
+    delete specs.productCategory;
+  }
   return {
     productId: run.productId ?? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
     productName,
     description: text(truth.description) || null,
-    specs: record(truth.specs),
+    specs,
     imageUrls: urls,
   };
 }
