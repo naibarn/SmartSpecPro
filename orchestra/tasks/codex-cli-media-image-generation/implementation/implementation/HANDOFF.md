@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `41`
-- Updated (UTC): `2026-12-28T01:37:44.949956+00:00`
+- State generation: `42`
+- Updated (UTC): `2026-12-28T02:04:48.755192+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `74e78fd925d2305ebe138c21ade388a3a237be9e`
+- Latest recorded merged Main SHA: `5ba76f745505205bd2dc22b9f9e190ba2c750e06`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-04-image-generation-stability`
-- Next action: Wait for an explicit deployment request before publishing this web fix to legacy-debian-dev; afterward verify the affected character candidate grid settles its completed Codex task and renders the managed image. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification.
+- Next action: Deployed to legacy-debian-dev (smartaihub.app), release generation 1234, healthy web and Node worker at 5ba76f745505205bd2dc22b9f9e190ba2c750e06; portrait candidate 1024 recovered to completed with ready thumbnail. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification and generic media_task_artifacts projection follow-up.
 
 ## Sections
 
@@ -20,7 +20,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-01-runner-image-operation | checkpointed | codex-cli-runner-wss-interleave-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 | section-03-catalog-readiness-and-selector-coverage | checkpointed | codex-cli-media-live-deploy-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 1a645cafe411a84eb5f717056a37ffd344b18d43 | f78232637642bd978fcd61c3e8b7de873e00029c | Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately. |
-| section-04-image-generation-stability | checkpointed | codex-cli-image-display-fix-20261228 | /mnt/SmartSpecDev/projects/SmartSpecPro | 74e78fd925d2305ebe138c21ade388a3a237be9e | 74e78fd925d2305ebe138c21ade388a3a237be9e | Wait for an explicit deployment request before publishing this web fix to legacy-debian-dev; afterward verify the affected character candidate grid settles its completed Codex task and renders the managed image. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification. |
+| section-04-image-generation-stability | checkpointed | codex-cli-image-display-fix-20261228 | /mnt/SmartSpecDev/projects/SmartSpecPro | 5ba76f745505205bd2dc22b9f9e190ba2c750e06 | 5ba76f745505205bd2dc22b9f9e190ba2c750e06 | Deployed to legacy-debian-dev (smartaihub.app), release generation 1234, healthy web and Node worker at 5ba76f745505205bd2dc22b9f9e190ba2c750e06; portrait candidate 1024 recovered to completed with ready thumbnail. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification and generic media_task_artifacts projection follow-up. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
