@@ -259,6 +259,40 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
+  it("makes product-education tone and evidence-led problem solving a high-priority story direction", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "run-product-education",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-product-education",
+      product: {
+        productId: "product-bottle",
+        productName: "Travel bottle",
+        description: "A leak-resistant bottle for commuting.",
+        specs: { volume: "500 ml", material: "stainless steel" },
+        imageUrls: [],
+      },
+      reviewTone: "product_education",
+      storytellingStructure: "product_problem_feature_solution_proof_fit",
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(call.systemPrompt).toContain("EDUCATIONAL PRODUCT REVIEW (selected user direction)");
+    expect(call.systemPrompt).toContain("Never invent a feature, problem solved, test, result, or firsthand experience");
+    expect(call.systemPrompt).toContain("product and its real features central across the story");
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      productName: "Travel bottle",
+      productSpecs: { volume: "500 ml", material: "stainless steel" },
+      reviewTone: "product_education",
+      storytellingStructure: "product_problem_feature_solution_proof_fit",
+    });
+  });
+
   it("always creates three Tips & Knowledge topics and keeps the selected strategy in the prompt", async () => {
     const tips = [
       ["Pack a leak-proof commuter bottle", "Prepare a bottle for a bag without spills"],

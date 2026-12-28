@@ -141,6 +141,20 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
     expect(marketplaceAutoReviewServiceSource).toContain("'product_review'");
   });
 
+  it("pairs educational product-review choices and sends the resolved structure with run anchors", () => {
+    expect(productSource).toContain('id: "product_education"');
+    expect(productSource).toContain(
+      'id: "product_problem_feature_solution_proof_fit"'
+    );
+    expect(productSource).toContain(
+      "resolveMarketplaceAutoReviewStorytellingStructure({"
+    );
+    expect(productSource).toContain(
+      "storytellingStructure: effectiveAutoReviewStorytellingStructure"
+    );
+    expect(productSource).toContain('value !== "product_review"');
+  });
+
   it("groups Product Showcase under product review jobs", () => {
     expect(jobsPageSource).toContain('includeProductShowcase: isProductReviewPage');
     expect(jobsPageSource).toContain('contentMode !== "product_showcase"');
