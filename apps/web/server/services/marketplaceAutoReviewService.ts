@@ -44,6 +44,11 @@ import {
   ensureMarketplaceAutoReviewTaskResultDurable,
 } from "./marketplaceAutoReviewMediaAssetService";
 import {
+  mergeMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewImageTaskRefs,
+  type RecoveredMediaTaskRow,
+} from "./marketplaceAutoReviewMediaTaskRecovery";
+import {
   MEDIA_MODELS,
   mediaGenerationService,
   resolveReferenceUrl,
@@ -21820,7 +21825,54 @@ export async function getMarketplaceAutoReviewRun(
     .from(marketplaceAutoReviewStages)
     .where(eq(marketplaceAutoReviewStages.runId, run.id))
     .orderBy(marketplaceAutoReviewStages.stageOrder);
-  return serializeRun(run, stages);
+  const metadata = asRecord(run.metadataJson);
+  const tenantFilter = run.tenantId
+    ? sql`AND tenant_id = ${run.tenantId}`
+    : sql``;
+  const queryResult = await db.execute(sql`
+    SELECT id, task_id, media_type, status, model, result_url, parameters
+    FROM media_tasks
+    WHERE user_id = ${run.userId}
+      ${tenantFilter}
+      AND media_type = 'image'
+      AND status = 'completed'
+      AND result_url IS NOT NULL
+      AND BTRIM(result_url) <> ''
+      AND (
+        parameters->>'__auto_review_run_id' = ${run.id}
+        OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+        OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+      )
+    ORDER BY created_at DESC
+    LIMIT 100
+  `);
+  const resultRecord = asRecord(queryResult);
+  const taskRows = (
+    Array.isArray(queryResult)
+      ? queryResult
+      : Array.isArray(resultRecord.rows)
+        ? resultRecord.rows
+        : []
+  ) as RecoveredMediaTaskRow[];
+  const recoveredRefs = recoverMarketplaceAutoReviewImageTaskRefs(
+    run.id,
+    taskRows
+  );
+  if (recoveredRefs.length === 0) return serializeRun(run, stages);
+
+  return serializeRun(
+    {
+      ...run,
+      metadataJson: {
+        ...metadata,
+        directImageTasks: mergeMarketplaceAutoReviewImageTaskRefs(
+          metadata.directImageTasks,
+          recoveredRefs
+        ),
+      },
+    },
+    stages
+  );
 }
 
 export async function selectMarketplaceAutoReviewImageAttemptForStoryboardReview(
