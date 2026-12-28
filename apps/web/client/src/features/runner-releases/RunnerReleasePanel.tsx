@@ -35,6 +35,8 @@ import {
 } from "./useRunnerReleaseCatalog";
 import type { RunnerReleaseAsset, RunnerReleaseTarget } from "@shared/runnerReleases";
 
+export type RunnerReleaseMode = "detected" | "linux" | "windows" | "macos";
+
 function formatBytes(value: number): string {
   if (value >= 1_048_576) return `${(value / 1_048_576).toFixed(1)} MB`;
   if (value >= 1024) return `${Math.round(value / 1024)} KB`;
@@ -137,9 +139,21 @@ function updatePhaseLabel(phase: string, t: (key: string) => string): string {
     : phase;
 }
 
-export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
+export function RunnerReleasePanel({
+  enabled = true,
+  mode = "detected",
+}: {
+  enabled?: boolean;
+  mode?: RunnerReleaseMode;
+}) {
   const { t } = useScopedTranslation(["dashboard"]);
   const { catalog, runners, isLoading, error, checkedAt, desktopDownloads, desktopDownloadError, refresh, requestUpdate } = useRunnerReleaseCatalog(enabled);
+  const detectedTarget = useMemo(() => detectRunnerTarget(), []);
+  const targetPlatform = mode === "detected" ? detectedTarget.platform : mode;
+  const defaultTarget = {
+    platform: targetPlatform,
+    architecture: detectedTarget.platform === targetPlatform ? detectedTarget.architecture : "x64",
+  } as const;
   const runnerGroups = useMemo(() => {
     const byDevice = new Map<string, typeof runners>();
     for (const runner of runners) {
@@ -153,22 +167,29 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
     }
     return [...byDevice.values()].map(group => group.sort(
       (left, right) => (Date.parse(right.lastSeenAt ?? "") || 0) - (Date.parse(left.lastSeenAt ?? "") || 0),
-    )).sort(
+    )).filter(group => {
+      if (mode === "detected") return true;
+      const rawPlatform = group[0]?.platform?.os?.toLowerCase();
+      const platform = rawPlatform === "darwin" ? "macos" : rawPlatform;
+      return platform === targetPlatform;
+    }).sort(
       (left, right) => (Date.parse(right[0]?.lastSeenAt ?? "") || 0) - (Date.parse(left[0]?.lastSeenAt ?? "") || 0),
     );
-  }, [runners]);
+  }, [mode, runners, targetPlatform]);
   const latestRunners = useMemo(() => runnerGroups.map(group => group[0]), [runnerGroups]);
   const desktopDownloadsByVersion = useMemo(() => {
     const groups = new Map<string, typeof desktopDownloads>();
-    for (const download of desktopDownloads) {
+    const scopedDownloads = mode === "detected"
+      ? desktopDownloads
+      : desktopDownloads.filter(download => download.platform === targetPlatform);
+    for (const download of scopedDownloads) {
       const group = groups.get(download.version) ?? [];
       group.push(download);
       groups.set(download.version, group);
     }
     return [...groups.entries()].slice(0, 5);
-  }, [desktopDownloads]);
+  }, [desktopDownloads, mode, targetPlatform]);
   const [latestDesktopVersion, ...olderDesktopVersions] = desktopDownloadsByVersion;
-  const preferred = useMemo(() => detectRunnerTarget(), []);
   const [activeUpdate, setActiveUpdate] = useState<RunnerUpdateCommand | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isRequestingUpdate, setIsRequestingUpdate] = useState(false);
@@ -183,7 +204,7 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
     localRunners[0] ??
     null;
   const localRunnerGroup = runnerGroups.find(group => group[0]?.runnerId === localRunner?.runnerId) ?? [];
-  const runnerTarget = targetForRunner(localRunner, preferred);
+  const runnerTarget = targetForRunner(localRunner, defaultTarget);
   const preferredTarget = catalog?.latestByTarget.find(target =>
     targetMatches(target, runnerTarget.platform, runnerTarget.architecture),
   ) ?? null;
@@ -273,14 +294,22 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
     }
   }
 
-  const targets = catalog?.latestByTarget.filter(target => target.profile === "local_device") ?? [];
+  const targets = catalog?.latestByTarget.filter(target =>
+    target.profile === "local_device" && (mode === "detected" || target.platform === targetPlatform),
+  ) ?? [];
+  const modeTitle = mode === "detected"
+    ? t("dashboard:runnerReleases.title")
+    : t(`dashboard:runnerReleases.mode.${mode}.title`);
+  const modeDescription = mode === "detected"
+    ? t("dashboard:runnerReleases.description")
+    : t(`dashboard:runnerReleases.mode.${mode}.description`);
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label={t("dashboard:runnerReleases.ariaLabel")}>
       <DashboardSectionHeader
         eyebrow={t("dashboard:runnerReleases.eyebrow")}
-        title={t("dashboard:runnerReleases.title")}
-        description={t("dashboard:runnerReleases.description")}
+        title={modeTitle}
+        description={modeDescription}
         trailing={(
           <div className="flex flex-wrap items-center gap-2">
             <HelpButton

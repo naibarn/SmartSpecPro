@@ -20,7 +20,10 @@ import { DesktopReleasePanel } from "@/features/desktop-releases/DesktopReleaseP
 import { RunnerReleaseAdminPanel } from "@/features/desktop-releases/RunnerReleaseAdminPanel";
 import { WorkerAppBuildPanel } from "@/features/desktop-releases/WorkerAppBuildPanel";
 import { WorkerRuntimeReleasePanel } from "@/features/desktop-releases/WorkerRuntimeReleasePanel";
-import { RunnerReleasePanel } from "@/features/runner-releases/RunnerReleasePanel";
+import {
+  RunnerReleasePanel,
+  type RunnerReleaseMode,
+} from "@/features/runner-releases/RunnerReleasePanel";
 
 type WorkspaceGuideProps = {
   title: string;
@@ -65,6 +68,130 @@ function AdminOnlyNotice({ children }: { children: ReactNode }) {
     <Section variant="muted">
       <Text type="supporting">{children}</Text>
     </Section>
+  );
+}
+
+type RunnerWorkspaceMode = Exclude<RunnerReleaseMode, "detected"> | "publish";
+
+function RunnerWorkspace({
+  enabled,
+  canPublish,
+}: {
+  enabled: boolean;
+  canPublish: boolean;
+}) {
+  const { t } = useScopedTranslation(["dashboard"]);
+  const [activeMode, setActiveMode] = useState<RunnerWorkspaceMode>("linux");
+  const modes: Array<{
+    value: RunnerWorkspaceMode;
+    label: string;
+    guide: WorkspaceGuideProps;
+  }> = [
+    {
+      value: "linux",
+      label: t("desktopHost.runnerModes.linux.label"),
+      guide: {
+        title: t("desktopHost.runnerModes.linux.title"),
+        summary: t("desktopHost.runnerModes.linux.summary"),
+        useWhen: t("desktopHost.runnerModes.linux.useWhen"),
+        steps: [
+          t("desktopHost.runnerModes.linux.step1"),
+          t("desktopHost.runnerModes.linux.step2"),
+          t("desktopHost.runnerModes.linux.step3"),
+        ],
+      },
+    },
+    {
+      value: "windows",
+      label: t("desktopHost.runnerModes.windows.label"),
+      guide: {
+        title: t("desktopHost.runnerModes.windows.title"),
+        summary: t("desktopHost.runnerModes.windows.summary"),
+        useWhen: t("desktopHost.runnerModes.windows.useWhen"),
+        steps: [
+          t("desktopHost.runnerModes.windows.step1"),
+          t("desktopHost.runnerModes.windows.step2"),
+          t("desktopHost.runnerModes.windows.step3"),
+        ],
+      },
+    },
+    {
+      value: "macos",
+      label: t("desktopHost.runnerModes.macos.label"),
+      guide: {
+        title: t("desktopHost.runnerModes.macos.title"),
+        summary: t("desktopHost.runnerModes.macos.summary"),
+        useWhen: t("desktopHost.runnerModes.macos.useWhen"),
+        steps: [
+          t("desktopHost.runnerModes.macos.step1"),
+          t("desktopHost.runnerModes.macos.step2"),
+          t("desktopHost.runnerModes.macos.step3"),
+        ],
+      },
+    },
+    ...(canPublish
+      ? [
+          {
+            value: "publish" as const,
+            label: t("desktopHost.runnerModes.publish.label"),
+            guide: {
+              title: t("desktopHost.runnerModes.publish.title"),
+              summary: t("desktopHost.runnerModes.publish.summary"),
+              useWhen: t("desktopHost.runnerModes.publish.useWhen"),
+              steps: [
+                t("desktopHost.runnerModes.publish.step1"),
+                t("desktopHost.runnerModes.publish.step2"),
+              ],
+            },
+          },
+        ]
+      : []),
+  ];
+  const selectedMode =
+    modes.find(mode => mode.value === activeMode) ?? modes[0]!;
+
+  return (
+    <VStack gap={4}>
+      <TabList
+        value={selectedMode.value}
+        onChange={value => setActiveMode(value as RunnerWorkspaceMode)}
+        role="tablist"
+        aria-label={t("desktopHost.runnerModes.label")}
+        size="lg"
+        hasDivider
+        overflow="scroll"
+      >
+        {modes.map(mode => (
+          <Tab
+            key={mode.value}
+            id={`runner-mode-${mode.value}`}
+            value={mode.value}
+            label={mode.label}
+            panelId={`runner-panel-${mode.value}`}
+          />
+        ))}
+      </TabList>
+      <Section
+        id={`runner-panel-${selectedMode.value}`}
+        role="tabpanel"
+        aria-labelledby={`runner-mode-${selectedMode.value}`}
+        variant="transparent"
+        padding={0}
+      >
+        <VStack gap={4}>
+          <WorkspaceGuide {...selectedMode.guide} />
+          {selectedMode.value === "publish" ? (
+            <RunnerReleaseAdminPanel />
+          ) : (
+            <RunnerReleasePanel
+              key={selectedMode.value}
+              enabled={enabled}
+              mode={selectedMode.value}
+            />
+          )}
+        </VStack>
+      </Section>
+    </VStack>
   );
 }
 
@@ -165,16 +292,10 @@ export default function AdminDesktopHost() {
         ],
       },
       content: (
-        <VStack gap={4}>
-          <RunnerReleasePanel enabled={Boolean(user)} />
-          {canManageReleaseSettings ? (
-            <RunnerReleaseAdminPanel />
-          ) : (
-            <AdminOnlyNotice>
-              {t("desktopHost.adminOnlyRunnerRelease")}
-            </AdminOnlyNotice>
-          )}
-        </VStack>
+        <RunnerWorkspace
+          enabled={Boolean(user)}
+          canPublish={canManageReleaseSettings}
+        />
       ),
     },
     ...(canManageReleaseSettings
