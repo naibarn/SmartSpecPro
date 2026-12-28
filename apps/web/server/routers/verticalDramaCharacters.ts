@@ -2777,7 +2777,7 @@ export const verticalDramaCharactersRouter = router({
       let durable: Awaited<ReturnType<typeof ingestVerticalDramaMediaAsset>>;
       try {
         if (task.model === "codex-cli-image-generation") {
-          if (task.id !== input.taskId || !task.celeryTaskId) {
+          if (task.id !== input.taskId) {
             throw new Error(
               "Codex media task is missing its canonical job binding"
             );

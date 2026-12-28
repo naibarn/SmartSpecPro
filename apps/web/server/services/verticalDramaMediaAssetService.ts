@@ -2,7 +2,7 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { mediaAssets } from "../../drizzle/schema";
 import type { MediaTask } from "./mediaGenerationService";
@@ -261,13 +261,34 @@ export async function ensureCodexMediaImageTaskAsset(input: {
   tenantId: string;
   userId: number;
   mediaTaskId: string;
-  workerJobId: string;
+  workerJobId?: string;
   sourceUrl: string;
 }): Promise<DurableVerticalDramaAsset> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const taskRows = (await db.execute(sql`
+    SELECT model, celery_task_id
+    FROM media_tasks
+    WHERE id = ${input.mediaTaskId}
+      AND tenant_id = ${input.tenantId}
+      AND user_id = ${input.userId}
+    LIMIT 1
+  `)) as unknown as Array<Record<string, unknown>>;
+  const task = taskRows[0];
+  const canonicalWorkerJobId =
+    typeof task?.celery_task_id === "string" ? task.celery_task_id : "";
+  if (
+    task?.model !== "codex-cli-image-generation" ||
+    !canonicalWorkerJobId ||
+    (input.workerJobId && input.workerJobId !== canonicalWorkerJobId)
+  ) {
+    throw new Error("Codex media task is missing its canonical job binding");
+  }
+
   const storageKey = normalizeManagedStorageKey(input.sourceUrl);
   const expectedPrefix =
     `media-jobs/${input.tenantId}/${input.userId}/${input.mediaTaskId}/` +
-    `codex-${input.workerJobId}-`;
+    `codex-${canonicalWorkerJobId}-`;
   if (
     !storageKey ||
     !storageKey.startsWith(expectedPrefix) ||
@@ -871,9 +892,6 @@ export async function ensureVerticalDramaTaskResultDurable(input: {
     input.task.model === "codex-cli-image-generation" &&
     mediaType === "image"
   ) {
-    if (!input.task.celeryTaskId) {
-      throw new Error("Codex media task is missing its canonical job binding");
-    }
     asset = await ensureCodexMediaImageTaskAsset({
       tenantId: input.tenantId,
       userId: input.userId,

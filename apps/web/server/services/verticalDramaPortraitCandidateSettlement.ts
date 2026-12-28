@@ -196,7 +196,7 @@ export async function settleVerticalDramaPortraitCandidate(
   let durable: Awaited<ReturnType<typeof ingestVerticalDramaMediaAsset>>;
   try {
     if (task.model === "codex-cli-image-generation") {
-      if (task.id !== taskId || !task.celeryTaskId) {
+      if (task.id !== taskId) {
         throw new Error(
           "Codex media task is missing its canonical job binding"
         );
