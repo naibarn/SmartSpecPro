@@ -12,6 +12,14 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { HelpButton } from "@/components/help/HelpButton";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import {
@@ -22,6 +30,7 @@ import {
 import {
   detectRunnerTarget,
   useRunnerReleaseCatalog,
+  type RunnerSummary,
   type RunnerUpdateCommand,
 } from "./useRunnerReleaseCatalog";
 import type { RunnerReleaseAsset, RunnerReleaseTarget } from "@shared/runnerReleases";
@@ -66,10 +75,36 @@ function runnerPlatformMatches(
 ): boolean {
   if (!runner.platform?.os || !runner.platform.architecture) return true;
   const platform = runner.platform.os.toLowerCase() === "darwin" ? "macos" : runner.platform.os.toLowerCase();
-  const architecture = ["x86_64", "amd64"].includes(runner.platform.architecture.toLowerCase())
+  const rawArchitecture = runner.platform.architecture.toLowerCase();
+  const architecture = ["x86_64", "amd64"].includes(rawArchitecture)
     ? "x64"
-    : runner.platform.architecture.toLowerCase();
+    : rawArchitecture === "aarch64"
+      ? "arm64"
+      : rawArchitecture;
   return platform === preferred.platform && architecture === preferred.architecture;
+}
+
+function targetForRunner(
+  runner: RunnerSummary | null,
+  fallback: Pick<RunnerReleaseTarget, "platform" | "architecture">,
+): Pick<RunnerReleaseTarget, "platform" | "architecture"> {
+  const rawPlatform = runner?.platform?.os?.toLowerCase();
+  const rawArchitecture = runner?.platform?.architecture?.toLowerCase();
+  const platform = rawPlatform === "darwin" ? "macos" : rawPlatform;
+  const architecture = ["x86_64", "amd64"].includes(rawArchitecture ?? "")
+    ? "x64"
+    : rawArchitecture === "aarch64"
+      ? "arm64"
+      : rawArchitecture;
+  const supportedPlatform = (["windows", "macos", "linux"] as const).find(
+    candidate => candidate === platform,
+  );
+  const supportedArchitecture = (["x64", "arm64"] as const).find(
+    candidate => candidate === architecture,
+  );
+  return supportedPlatform && supportedArchitecture
+    ? { platform: supportedPlatform, architecture: supportedArchitecture }
+    : fallback;
 }
 
 function runnerStatusLabel(status: string, trustState: string, t: (key: string) => string): string {
@@ -137,10 +172,21 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
   const [activeUpdate, setActiveUpdate] = useState<RunnerUpdateCommand | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isRequestingUpdate, setIsRequestingUpdate] = useState(false);
+  const [selectedRunnerId, setSelectedRunnerId] = useState<string | null>(null);
 
-  const localRunner = useMemo(() => latestRunners.find(runner => runner.profile === "local_device") ?? null, [latestRunners]);
+  const localRunners = useMemo(
+    () => latestRunners.filter(runner => runner.profile === "local_device"),
+    [latestRunners],
+  );
+  const localRunner =
+    localRunners.find(runner => runner.runnerId === selectedRunnerId) ??
+    localRunners[0] ??
+    null;
   const localRunnerGroup = runnerGroups.find(group => group[0]?.runnerId === localRunner?.runnerId) ?? [];
-  const preferredTarget = catalog?.latestByTarget.find(target => targetMatches(target, preferred.platform, preferred.architecture)) ?? null;
+  const runnerTarget = targetForRunner(localRunner, preferred);
+  const preferredTarget = catalog?.latestByTarget.find(target =>
+    targetMatches(target, runnerTarget.platform, runnerTarget.architecture),
+  ) ?? null;
   const preferredLatest = preferredTarget ? latestVersion(preferredTarget) : null;
   const currentVersion = localRunner?.runnerVersion ?? null;
   const updateAvailable = Boolean(preferredLatest && isNewerVersion(preferredLatest, currentVersion));
@@ -156,7 +202,7 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
           ? "busy"
           : ["offline", "degraded"].includes(localRunner.status)
             ? "offline"
-            : !runnerPlatformMatches(localRunner, preferred)
+            : !runnerPlatformMatches(localRunner, runnerTarget)
               ? "incompatible"
               : null;
   const canStartUpdate = Boolean(updateAvailable && preferredTarget?.updateBinary && !updateBlockReason);
@@ -190,15 +236,18 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
   );
 
   useEffect(() => {
-    if (!activeUpdate || !localRunner) return;
+    if (!activeUpdate) return;
     if (["completed", "failed", "rolled_back"].includes(activeUpdate.status)) return;
     const controller = new AbortController();
     const timer = window.setInterval(() => {
-      void fetch(`/api/runners/${encodeURIComponent(localRunner.runnerId)}/update/${encodeURIComponent(activeUpdate.commandId)}`, {
-        credentials: "include",
-        cache: "no-store",
-        signal: controller.signal,
-      })
+      void fetch(
+        `/api/runners/${encodeURIComponent(activeUpdate.runnerId)}/update/${encodeURIComponent(activeUpdate.commandId)}`,
+        {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        },
+      )
         .then(response => response.json())
         .then(payload => {
           if (!controller.signal.aborted && payload?.commandId) setActiveUpdate(payload as RunnerUpdateCommand);
@@ -209,7 +258,7 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [activeUpdate, localRunner]);
+  }, [activeUpdate]);
 
   async function startUpdate() {
     if (!canStartUpdate || !localRunner || !preferredTarget?.updateBinary) return;
@@ -296,12 +345,44 @@ export function RunnerReleasePanel({ enabled = true }: { enabled?: boolean }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className={dashboardCardTitleClass}>{t("dashboard:runnerReleases.thisDevice")}</p>
-            <p className={dashboardCardDescriptionClass}>{preferred.platform} · {preferred.architecture}</p>
+            <p className={dashboardCardDescriptionClass}>{runnerTarget.platform} · {runnerTarget.architecture}</p>
           </div>
           <Badge variant="outline" className="w-fit border-sky-200 bg-white text-sky-700">
-            {localRunner ? `${localRunner.displayName} · ${currentVersion ?? t("dashboard:runnerReleases.versionUnknown")}` : t("dashboard:runnerReleases.notConnected")}
+            {localRunner
+              ? `${localRunner.displayName} · ${runnerStatusLabel(
+                  localRunner.status,
+                  localRunner.trustState,
+                  t,
+                )} · ${currentVersion ?? t("dashboard:runnerReleases.versionUnknown")}`
+              : t("dashboard:runnerReleases.notConnected")}
           </Badge>
         </div>
+        <Label htmlFor="runner-release-target" className="mt-4 block">
+          {t("dashboard:runnerReleases.selectRunner")}
+        </Label>
+        <Select
+          value={localRunner?.runnerId ?? ""}
+          onValueChange={setSelectedRunnerId}
+          disabled={localRunners.length === 0}
+        >
+          <SelectTrigger
+            id="runner-release-target"
+            className="mt-2 w-full bg-white sm:max-w-2xl"
+          >
+            <SelectValue placeholder={t("dashboard:runnerReleases.selectRunnerPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            {localRunners.map(runner => (
+              <SelectItem key={runner.runnerId} value={runner.runnerId}>
+                {runner.displayName} · {runner.platform?.os ?? t("dashboard:runnerReleases.platformUnknown")} {runner.platform?.architecture ?? ""} · {runner.runnerVersion ?? t("dashboard:runnerReleases.versionUnknown")} · {runnerStatusLabel(
+                  runner.status,
+                  runner.trustState,
+                  t,
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="mt-3 grid gap-1 text-xs text-slate-600 2xl:grid-cols-3">
           <span className="break-words">{t("dashboard:runnerReleases.currentVersion", { version: currentVersion ?? t("dashboard:runnerReleases.versionUnknown") })}</span>
           <span className="break-words">{t("dashboard:runnerReleases.latestVersion", { version: preferredLatest ?? t("dashboard:runnerReleases.versionUnknown") })}</span>
