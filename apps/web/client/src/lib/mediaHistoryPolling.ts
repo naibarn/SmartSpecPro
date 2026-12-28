@@ -7,6 +7,27 @@ export interface MediaHistoryPollState {
 
 export const MEDIA_HISTORY_POLL_INTERVAL_MS = 15_000;
 
+export function shouldPollMediaHistoryTask(task: {
+  status: string;
+  resultUrl?: string | null;
+  taskId?: string | null;
+}): boolean {
+  if (task.resultUrl) return false;
+  return (
+    task.status === "pending" ||
+    task.status === "processing" ||
+    (task.status === "completed" && Boolean(task.taskId))
+  );
+}
+
+export function shouldFetchMediaHistoryTaskResult(task: {
+  status: string;
+  resultUrl?: string | null;
+  taskId?: string | null;
+}): boolean {
+  return Boolean(task.taskId) && shouldPollMediaHistoryTask(task);
+}
+
 export function createMediaHistoryPollState(): MediaHistoryPollState {
   return {
     inFlight: false,

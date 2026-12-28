@@ -124,6 +124,38 @@ describe("MarketplaceAutoReviewLegacyDetails", () => {
     expect(onCreateStaged).toHaveBeenCalledTimes(1);
   });
 
+  it("shows completed provider image refs when an older run never copied them to frame arrays", () => {
+    render(
+      <MarketplaceAutoReviewLegacyDetails
+        productName="สินค้าทดสอบ"
+        onCreateStaged={vi.fn()}
+        run={{
+          id: "mar-legacy-provider-images",
+          status: "running",
+          currentStage: "image_generation",
+          metadataJson: {
+            storyboardFrameUrls: [],
+            directImageTasks: [
+              {
+                taskId: "media-task-1",
+                status: "completed",
+                resultUrl: "/api/storage/files/marketplace-auto-review/frame-1.png",
+              },
+              {
+                taskId: "media-task-2",
+                status: "completed",
+                resultUrl: "/api/storage/files/marketplace-auto-review/frame-2.png",
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText("2 ภาพที่พบ")).toBeInTheDocument();
+    expect(screen.getAllByAltText(/ผลลัพธ์ภาพที่/)).toHaveLength(2);
+  });
+
   it("shows legacy sequential shots with per-shot prompts and generated media", () => {
     const onRegenerateShot = vi.fn();
     const onSaveShotEdits = vi.fn();

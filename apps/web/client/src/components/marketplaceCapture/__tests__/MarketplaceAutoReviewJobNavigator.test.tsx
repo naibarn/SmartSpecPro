@@ -123,7 +123,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
         planningArchitecture: "staged_two_skill_v2",
         metadataJson: { planningArchitecture: "staged_two_skill_v2" },
         stages: [{ stageKey: "concept_story", status: "blocked_needs_user" }],
-        updatedAt: "2026-07-26T12:00:00.000Z",
+        updatedAt: new Date(Date.now() - 60_000).toISOString(),
       },
     ];
 
@@ -172,6 +172,24 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     expect(
       screen.queryByText("ยังไม่มี Job Review สำหรับสินค้านี้")
     ).toBeNull();
+  });
+
+  it("labels a running job with an expired heartbeat instead of leaving it looking active", () => {
+    render(
+      <MarketplaceAutoReviewJobNavigator
+        runs={[
+          {
+            id: "mar-stale-running",
+            status: "running",
+            updatedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+          },
+        ]}
+        onOpenRun={vi.fn()}
+        onCreateNew={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("ไม่มีอัปเดตเกิน 2 นาที")).toBeInTheDocument();
   });
 
   it("shows image prompt and image delivery progress beside the overall stage", () => {

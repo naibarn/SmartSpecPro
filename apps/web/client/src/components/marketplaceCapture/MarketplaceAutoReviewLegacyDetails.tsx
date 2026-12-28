@@ -186,6 +186,9 @@ function collectImageUrls(run: Record<string, any>): string[] {
     ...asArray(metadata.storyboardFrameUrls),
     ...asArray(metadata.startFrameUrls),
     ...asArray(metadata.stopFrameUrls),
+    ...asArray(metadata.directImageTasks).map(task =>
+      asRecord(task).resultUrl
+    ),
   ];
 
   for (const review of asArray(metadata.imageAttemptReviews)) {

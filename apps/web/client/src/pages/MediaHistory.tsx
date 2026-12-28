@@ -112,6 +112,8 @@ import {
   createMediaHistoryPollState,
   MEDIA_HISTORY_POLL_INTERVAL_MS,
   reserveNextMediaHistoryPoll,
+  shouldFetchMediaHistoryTaskResult,
+  shouldPollMediaHistoryTask,
   setMediaHistoryRateLimit,
   withMediaHistoryProviderPollLock,
 } from "@/lib/mediaHistoryPolling";
@@ -311,24 +313,6 @@ function canManuallyFetchTaskResult(
 ): boolean {
   return Boolean(
     task?.taskId && !task?.resultUrl && task?.status !== "cancelled"
-  );
-}
-
-function needsBackgroundTaskResultFetch(task: MediaTask): boolean {
-  if (task.resultUrl || !task.taskId) return false;
-  return (
-    task.status === "pending" ||
-    task.status === "processing" ||
-    task.status === "completed"
-  );
-}
-
-function shouldPollMediaHistoryTask(task: MediaTask): boolean {
-  if (task.resultUrl) return false;
-  return (
-    task.status === "pending" ||
-    task.status === "processing" ||
-    (task.status === "completed" && Boolean(task.taskId))
   );
 }
 
@@ -2413,7 +2397,7 @@ export default function MediaHistory() {
       try {
         await withMediaHistoryProviderPollLock(async () => {
           const pendingTasks = pollTasksRef.current.filter(
-            needsBackgroundTaskResultFetch
+            shouldFetchMediaHistoryTaskResult
           );
           const taskIds = pendingTasks
             .filter(task => Boolean(task.taskId))
