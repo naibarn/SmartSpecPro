@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   marketplaceAutoReviewProviderEvents,
@@ -9,6 +9,11 @@ import {
   ensureMarketplaceAutoReviewMediaUrlDurable,
   type MarketplaceAutoReviewMediaUrlDurability,
 } from "../services/marketplaceAutoReviewMediaAssetService";
+import {
+  mergeMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewImageTaskRefs,
+  type RecoveredMediaTaskRow,
+} from "../services/marketplaceAutoReviewMediaTaskRecovery";
 
 type MediaType = "image" | "video";
 type BackfillMode = "dry-run" | "apply";
@@ -311,19 +316,200 @@ export async function backfillMarketplaceAutoReviewMedia(
   return stats;
 }
 
+export async function backfillMarketplaceAutoReviewMediaTasks(input: {
+  mode?: BackfillMode;
+  runId: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const mode = input.mode ?? "dry-run";
+  const stats: BackfillStats = {
+    runsScanned: 0,
+    rowsChanged: 0,
+    urlsFound: 0,
+    urlsMigrated: 0,
+    unavailable: 0,
+    skipped: 0,
+    errors: [],
+  };
+
+  const [run] = await db
+    .select({
+      id: marketplaceAutoReviewRuns.id,
+      tenantId: marketplaceAutoReviewRuns.tenantId,
+      userId: marketplaceAutoReviewRuns.userId,
+      metadataJson: marketplaceAutoReviewRuns.metadataJson,
+    })
+    .from(marketplaceAutoReviewRuns)
+    .where(eq(marketplaceAutoReviewRuns.id, input.runId))
+    .limit(1);
+  if (!run) return stats;
+  stats.runsScanned = 1;
+
+  const taskResult = await db.execute(sql`
+    SELECT id, result_url, parameters
+    FROM media_tasks
+    WHERE user_id = ${run.userId}
+      AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
+      AND media_type = 'image'
+      AND status = 'completed'
+      AND result_url IS NOT NULL
+      AND BTRIM(result_url) <> ''
+      AND (
+        parameters->>'__auto_review_run_id' = ${run.id}
+        OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+        OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+      )
+    ORDER BY created_at ASC
+  `);
+  const taskRows = (
+    Array.isArray(taskResult) ? taskResult : ((taskResult as any).rows ?? [])
+  ) as RecoveredMediaTaskRow[];
+  const recoveredRows: RecoveredMediaTaskRow[] = [];
+
+  for (const task of taskRows) {
+    const taskId = typeof task.id === "string" ? task.id : "";
+    const sourceUrl =
+      typeof task.result_url === "string" ? task.result_url.trim() : "";
+    if (!taskId || !isUrl(sourceUrl)) continue;
+    stats.urlsFound += 1;
+    if (sourceUrl.startsWith("/api/storage/files/")) {
+      stats.skipped += 1;
+      recoveredRows.push(task);
+      continue;
+    }
+    if (mode === "dry-run") {
+      stats.skipped += 1;
+      recoveredRows.push(task);
+      continue;
+    }
+
+    const parameters =
+      task.parameters && typeof task.parameters === "object"
+        ? (task.parameters as Record<string, unknown>)
+        : {};
+    const extraParams =
+      parameters.extra_params && typeof parameters.extra_params === "object"
+        ? (parameters.extra_params as Record<string, unknown>)
+        : parameters.extraParams && typeof parameters.extraParams === "object"
+          ? (parameters.extraParams as Record<string, unknown>)
+          : parameters;
+    const purpose =
+      typeof extraParams.__unit_id === "string" && extraParams.__unit_id.trim()
+        ? extraParams.__unit_id.trim()
+        : "recovered-image";
+    try {
+      const durable = await ensureMarketplaceAutoReviewMediaUrlDurable({
+        tenantId: run.tenantId,
+        runId: run.id,
+        sourceUrl,
+        mediaType: "image",
+        purpose,
+        identity: taskId,
+      });
+      const updateResult = await db.execute(sql`
+        UPDATE media_tasks
+        SET result_url = ${durable.durableUrl},
+            result_data = (
+              COALESCE(result_data::jsonb, '{}'::jsonb) ||
+              jsonb_build_object(
+                'marketplaceAutoReviewDurabilityStatus', 'ready',
+                'marketplaceAutoReviewDurableUrl', ${durable.durableUrl}::text,
+                'marketplaceAutoReviewStorageKey', ${durable.storageKey}::text,
+                'marketplaceAutoReviewSourceUrl', ${sourceUrl}::text
+              )
+            )::json
+        WHERE id = ${taskId}
+          AND user_id = ${run.userId}
+          AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
+          AND media_type = 'image'
+          AND status = 'completed'
+          AND result_url = ${sourceUrl}
+          AND (
+            parameters->>'__auto_review_run_id' = ${run.id}
+            OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+            OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+          )
+        RETURNING id
+      `);
+      const updatedRows = Array.isArray(updateResult)
+        ? updateResult
+        : ((updateResult as any).rows ?? []);
+      if (updatedRows.length > 0) {
+        stats.urlsMigrated += 1;
+        stats.rowsChanged += 1;
+        recoveredRows.push({ ...task, result_url: durable.durableUrl });
+      } else {
+        stats.skipped += 1;
+      }
+    } catch (error) {
+      stats.unavailable += 1;
+      const cause =
+        error && typeof error === "object" && "cause" in error
+          ? (error as { cause?: unknown }).cause
+          : null;
+      stats.errors.push({
+        runId: run.id,
+        url: `media-task:${taskId}`,
+        message:
+          cause instanceof Error
+            ? cause.message
+            : error instanceof Error
+              ? error.message
+              : String(error),
+      });
+    }
+  }
+
+  if (mode === "apply" && recoveredRows.length > 0) {
+    const recoveredRefs = recoverMarketplaceAutoReviewImageTaskRefs(
+      run.id,
+      recoveredRows
+    );
+    const metadataJson =
+      run.metadataJson && typeof run.metadataJson === "object"
+        ? (run.metadataJson as Record<string, unknown>)
+        : {};
+    const nextMetadataJson = {
+      ...metadataJson,
+      directImageTasks: mergeMarketplaceAutoReviewImageTaskRefs(
+        metadataJson.directImageTasks,
+        recoveredRefs
+      ),
+    };
+    if (JSON.stringify(nextMetadataJson) !== JSON.stringify(metadataJson)) {
+      await db
+        .update(marketplaceAutoReviewRuns)
+        .set({ metadataJson: nextMetadataJson, updatedAt: new Date() })
+        .where(eq(marketplaceAutoReviewRuns.id, run.id));
+      stats.rowsChanged += 1;
+    }
+  }
+  return stats;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const mode: BackfillMode = process.argv.includes("--apply")
     ? "apply"
     : "dry-run";
   const runArgIndex = process.argv.indexOf("--run-id");
   const runId = runArgIndex >= 0 ? process.argv[runArgIndex + 1] : undefined;
-  backfillMarketplaceAutoReviewMedia({ mode, runId })
-    .then(stats => {
-      console.log(JSON.stringify(stats, null, 2));
-      if (stats.unavailable > 0) process.exitCode = 2;
-    })
-    .catch(error => {
-      console.error(error);
-      process.exitCode = 1;
-    });
+  const tasksOnly = process.argv.includes("--tasks-only");
+  if (tasksOnly && !runId) {
+    console.error("--tasks-only requires --run-id <runId>");
+    process.exitCode = 1;
+  } else {
+    const backfill = tasksOnly
+      ? backfillMarketplaceAutoReviewMediaTasks({ mode, runId: runId! })
+      : backfillMarketplaceAutoReviewMedia({ mode, runId });
+    backfill
+      .then(stats => {
+        console.log(JSON.stringify(stats, null, 2));
+        if (stats.unavailable > 0) process.exitCode = 2;
+      })
+      .catch(error => {
+        console.error(error);
+        process.exitCode = 1;
+      });
+  }
 }
