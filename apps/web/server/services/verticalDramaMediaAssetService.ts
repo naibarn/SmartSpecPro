@@ -866,16 +866,33 @@ export async function ensureVerticalDramaTaskResultDurable(input: {
   }
   const mediaType = input.task.mediaType === "video" ? "video" : input.task.mediaType === "image" ? "image" : null;
   if (!mediaType) return null;
-  const asset = await ingestVerticalDramaMediaAsset({
-    tenantId: input.tenantId,
-    userId: input.userId,
-    seriesId: scope.seriesId,
-    mediaType,
-    sourceUrl: input.task.resultUrl,
-    mimeType: mediaType === "image" ? "image/png" : "video/mp4",
-    identity: input.task.id,
-    purpose: scope.purpose || mediaType,
-  });
+  let asset: DurableVerticalDramaAsset;
+  if (
+    input.task.model === "codex-cli-image-generation" &&
+    mediaType === "image"
+  ) {
+    if (!input.task.celeryTaskId) {
+      throw new Error("Codex media task is missing its canonical job binding");
+    }
+    asset = await ensureCodexMediaImageTaskAsset({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      mediaTaskId: input.task.id,
+      workerJobId: input.task.celeryTaskId,
+      sourceUrl: input.task.resultUrl,
+    });
+  } else {
+    asset = await ingestVerticalDramaMediaAsset({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      seriesId: scope.seriesId,
+      mediaType,
+      sourceUrl: input.task.resultUrl,
+      mimeType: mediaType === "image" ? "image/png" : "video/mp4",
+      identity: input.task.id,
+      purpose: scope.purpose || mediaType,
+    });
+  }
   try {
     await linkMediaTaskArtifactToAsset({
       task: input.task,
