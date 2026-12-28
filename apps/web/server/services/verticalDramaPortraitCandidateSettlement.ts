@@ -8,7 +8,10 @@ import {
   getTransientMediaPollRetryHint,
   getUnifiedMediaTask,
 } from "./mediaTaskPollingService";
-import { ingestVerticalDramaMediaAsset } from "./verticalDramaMediaAssetService";
+import {
+  ensureCodexMediaImageTaskAsset,
+  ingestVerticalDramaMediaAsset,
+} from "./verticalDramaMediaAssetService";
 import {
   verticalDramaCharacterStockService,
   VD_PORTRAIT_CANDIDATE_POLICY_REJECTED_MESSAGE,
@@ -192,16 +195,31 @@ export async function settleVerticalDramaPortraitCandidate(
 
   let durable: Awaited<ReturnType<typeof ingestVerticalDramaMediaAsset>>;
   try {
-    durable = await ingestVerticalDramaMediaAsset({
-      tenantId,
-      userId,
-      seriesId,
-      mediaType: "image",
-      sourceUrl: task.resultUrl,
-      mimeType: "image/jpeg",
-      identity: task.id,
-      purpose: "character_portrait",
-    });
+    if (task.model === "codex-cli-image-generation") {
+      if (task.id !== taskId || !task.celeryTaskId) {
+        throw new Error(
+          "Codex media task is missing its canonical job binding"
+        );
+      }
+      durable = await ensureCodexMediaImageTaskAsset({
+        tenantId,
+        userId,
+        mediaTaskId: task.id,
+        workerJobId: task.celeryTaskId,
+        sourceUrl: task.resultUrl,
+      });
+    } else {
+      durable = await ingestVerticalDramaMediaAsset({
+        tenantId,
+        userId,
+        seriesId,
+        mediaType: "image",
+        sourceUrl: task.resultUrl,
+        mimeType: "image/jpeg",
+        identity: task.id,
+        purpose: "character_portrait",
+      });
+    }
   } catch (error) {
     const transientPoll = getTransientMediaPollRetryHint(error);
     if (!transientPoll) throw error;

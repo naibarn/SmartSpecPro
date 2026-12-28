@@ -199,6 +199,10 @@ describe("Vertical Drama media asset durability", () => {
         storageKey: "vertical-drama/57/image/start_frame/shot-1.png",
         mimeType: "image/png",
         status: "ready",
+        originalUrl:
+          "/api/storage/files/vertical-drama/57/image/start_frame/shot-1.png",
+        thumbnailUrl:
+          "/api/storage/files/vertical-drama/57/image/start_frame/shot-1.png",
       },
     ]);
     mocks.getDb.mockReturnValue(db);

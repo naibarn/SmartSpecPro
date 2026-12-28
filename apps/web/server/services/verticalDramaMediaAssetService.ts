@@ -126,6 +126,7 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
   sourceUrl: string;
   mediaType: VerticalDramaMediaType;
   mimeType?: string;
+  sourceType?: string;
 }): Promise<DurableVerticalDramaAsset | null> {
   const storageKey = normalizeManagedStorageKey(input.sourceUrl.trim());
   if (!storageKey) return null;
@@ -138,6 +139,8 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
       storageKey: mediaAssets.storageKey,
       mimeType: mediaAssets.mimeType,
       status: mediaAssets.status,
+      originalUrl: mediaAssets.originalUrl,
+      thumbnailUrl: mediaAssets.thumbnailUrl,
     })
     .from(mediaAssets)
     .where(
@@ -154,7 +157,12 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
     (input.mediaType === "image" ? "image/png" : "video/mp4");
   const durableUrl = `/api/storage/files/${encodeURI(storageKey)}`;
   const objectExists = await storageExists(storageKey);
-  if (existing?.status === "ready" && objectExists) {
+  if (
+    existing?.status === "ready" &&
+    objectExists &&
+    existing.originalUrl === durableUrl &&
+    (input.mediaType !== "image" || existing.thumbnailUrl === durableUrl)
+  ) {
     return {
       mediaAssetId: existing.id,
       storageKey,
@@ -185,6 +193,7 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
       .set({
         status: "ready",
         originalUrl: durableUrl,
+        thumbnailUrl: input.mediaType === "image" ? durableUrl : null,
         mimeType: existing.mimeType || fallbackMimeType,
         updatedAt: new Date(),
       })
@@ -215,12 +224,15 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
     .values({
       tenantId: input.tenantId,
       userId: input.userId,
-      sourceType: storageKey.startsWith("media-jobs/")
-        ? "media_job_upload"
-        : "vertical_drama_generated",
+      sourceType:
+        input.sourceType ??
+        (storageKey.startsWith("media-jobs/")
+          ? "media_job_upload"
+          : "vertical_drama_generated"),
       status: "ready",
       storageKey,
       originalUrl: durableUrl,
+      thumbnailUrl: input.mediaType === "image" ? durableUrl : null,
       mimeType: fallbackMimeType,
     })
     .returning({
@@ -236,6 +248,50 @@ export async function ensureVerticalDramaManagedMediaAsset(input: {
         mimeType: inserted.mimeType || fallbackMimeType,
       }
     : null;
+}
+
+/**
+ * Register a Codex Runner image output for the Vertical Drama asset ledger.
+ * The media task has already been loaded through the caller's tenant/user
+ * scope; this extra path check binds the storage object to that exact media
+ * task and canonical worker job before the normal managed-storage ownership
+ * and existence checks run.
+ */
+export async function ensureCodexMediaImageTaskAsset(input: {
+  tenantId: string;
+  userId: number;
+  mediaTaskId: string;
+  workerJobId: string;
+  sourceUrl: string;
+}): Promise<DurableVerticalDramaAsset> {
+  const storageKey = normalizeManagedStorageKey(input.sourceUrl);
+  const expectedPrefix =
+    `media-jobs/${input.tenantId}/${input.userId}/${input.mediaTaskId}/` +
+    `codex-${input.workerJobId}-`;
+  if (
+    !storageKey ||
+    !storageKey.startsWith(expectedPrefix) ||
+    !/^[1-9]\d*-[a-f0-9]{64}\.png$/.test(
+      storageKey.slice(expectedPrefix.length)
+    )
+  ) {
+    throw new Error(
+      "Codex media task output is not bound to its owner and job"
+    );
+  }
+
+  const durable = await ensureVerticalDramaManagedMediaAsset({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    sourceUrl: `/api/storage/files/${encodeURI(storageKey)}`,
+    mediaType: "image",
+    mimeType: "image/png",
+    sourceType: "vertical_drama_generated",
+  });
+  if (!durable) {
+    throw new Error("Codex media task output is missing from storage");
+  }
+  return durable;
 }
 
 /** Register an already-uploaded object as a Vertical Drama media asset.

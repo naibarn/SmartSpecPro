@@ -120,6 +120,7 @@ import {
 } from "../services/verticalDramaCharacterPromptJobs";
 import { createAssetFromAttachment } from "../services/mediaAssetService";
 import {
+  ensureCodexMediaImageTaskAsset,
   ensureVerticalDramaManagedMediaAsset,
   extractVerticalDramaManagedMediaKey,
   ingestVerticalDramaMediaAsset,
@@ -2775,16 +2776,31 @@ export const verticalDramaCharactersRouter = router({
 
       let durable: Awaited<ReturnType<typeof ingestVerticalDramaMediaAsset>>;
       try {
-        durable = await ingestVerticalDramaMediaAsset({
-          tenantId,
-          userId,
-          seriesId,
-          mediaType: "image",
-          sourceUrl: task.resultUrl,
-          mimeType: "image/jpeg",
-          identity: task.id,
-          purpose: "character_portrait",
-        });
+        if (task.model === "codex-cli-image-generation") {
+          if (task.id !== input.taskId || !task.celeryTaskId) {
+            throw new Error(
+              "Codex media task is missing its canonical job binding"
+            );
+          }
+          durable = await ensureCodexMediaImageTaskAsset({
+            tenantId,
+            userId,
+            mediaTaskId: task.id,
+            workerJobId: task.celeryTaskId,
+            sourceUrl: task.resultUrl,
+          });
+        } else {
+          durable = await ingestVerticalDramaMediaAsset({
+            tenantId,
+            userId,
+            seriesId,
+            mediaType: "image",
+            sourceUrl: task.resultUrl,
+            mimeType: "image/jpeg",
+            identity: task.id,
+            purpose: "character_portrait",
+          });
+        }
       } catch (error) {
         const transientIngest = getTransientMediaPollRetryHint(error);
         if (!transientIngest) throw error;

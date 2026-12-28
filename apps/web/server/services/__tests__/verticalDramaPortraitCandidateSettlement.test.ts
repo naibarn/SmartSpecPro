@@ -8,6 +8,7 @@ const {
   mockAttachGeneratedPortraitCandidate,
   mockGetUnifiedMediaTask,
   mockGetTransientMediaPollRetryHint,
+  mockEnsureCodexMediaImageTaskAsset,
   mockIngestVerticalDramaMediaAsset,
 } = vi.hoisted(() => ({
   mockDbSelect: vi.fn(),
@@ -17,6 +18,7 @@ const {
   mockAttachGeneratedPortraitCandidate: vi.fn(),
   mockGetUnifiedMediaTask: vi.fn(),
   mockGetTransientMediaPollRetryHint: vi.fn(),
+  mockEnsureCodexMediaImageTaskAsset: vi.fn(),
   mockIngestVerticalDramaMediaAsset: vi.fn(),
 }));
 
@@ -37,6 +39,7 @@ vi.mock("../mediaTaskPollingService", () => ({
   getTransientMediaPollRetryHint: mockGetTransientMediaPollRetryHint,
 }));
 vi.mock("../verticalDramaMediaAssetService", () => ({
+  ensureCodexMediaImageTaskAsset: mockEnsureCodexMediaImageTaskAsset,
   ingestVerticalDramaMediaAsset: mockIngestVerticalDramaMediaAsset,
 }));
 vi.mock("../verticalDramaMediaUserToken", () => ({
