@@ -37,11 +37,11 @@
     },
     "section-04-image-generation-stability": {
       "status": "checkpointed",
-      "next_action": "Deployed to legacy-debian-dev (smartaihub.app), release generation 1234, healthy web and Node worker at 5ba76f745505205bd2dc22b9f9e190ba2c750e06; portrait candidate 1024 recovered to completed with ready thumbnail. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification and generic media_task_artifacts projection follow-up.",
+      "next_action": "Two Codex media tasks created 2026-12-28 at 06:39 UTC failed RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS within six seconds. The active Debian Runner is 0.2.44-dev.6; the live Linux local_device catalog has only stable 0.2.44-dev.4 and no build record for signed 0.2.44-dev.8. The .8 source ref 904cc3323deb97f2b65a3a5e685d0075422e640b is a descendant of f36f1df, which adds thread-scoped Codex image output lookup. Next: use authenticated Admin → Desktop Host → Runner Release Control to create/sync the CLI release for 0.2.44-dev.8, ref 904cc3323deb97f2b65a3a5e685d0075422e640b, Linux x64, profile local_device, publish enabled; then request the Runner update and verify its version and image tasks. Computer-use GUI access is unsupported in this Linux session, so the authenticated admin action is pending user UI access.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-image-display-fix-20261228",
       "checkpoint_sha": "5ba76f745505205bd2dc22b9f9e190ba2c750e06",
-      "merged_main_sha": "5ba76f745505205bd2dc22b9f9e190ba2c750e06"
+      "merged_main_sha": "13246208155d2f6674b08be55886b47dd59a6fdb"
     }
   },
   "pre_commit": {
@@ -53,12 +53,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 42,
-  "updated_at": "2026-12-28T02:04:48.755192+00:00",
+  "generation": 43,
+  "updated_at": "2026-12-28T06:50:07.590853+00:00",
   "progress": {
     "active_section": "section-04-image-generation-stability",
-    "next_action": "Deployed to legacy-debian-dev (smartaihub.app), release generation 1234, healthy web and Node worker at 5ba76f745505205bd2dc22b9f9e190ba2c750e06; portrait candidate 1024 recovered to completed with ready thumbnail. Continue the separate signed Runner 0.2.44-dev.8 import/update runtime verification and generic media_task_artifacts projection follow-up.",
-    "merged_main_sha": "5ba76f745505205bd2dc22b9f9e190ba2c750e06",
+    "next_action": "Two Codex media tasks created 2026-12-28 at 06:39 UTC failed RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS within six seconds. The active Debian Runner is 0.2.44-dev.6; the live Linux local_device catalog has only stable 0.2.44-dev.4 and no build record for signed 0.2.44-dev.8. The .8 source ref 904cc3323deb97f2b65a3a5e685d0075422e640b is a descendant of f36f1df, which adds thread-scoped Codex image output lookup. Next: use authenticated Admin → Desktop Host → Runner Release Control to create/sync the CLI release for 0.2.44-dev.8, ref 904cc3323deb97f2b65a3a5e685d0075422e640b, Linux x64, profile local_device, publish enabled; then request the Runner update and verify its version and image tasks. Computer-use GUI access is unsupported in this Linux session, so the authenticated admin action is pending user UI access.",
+    "merged_main_sha": "13246208155d2f6674b08be55886b47dd59a6fdb",
     "gaps": [
       "Runner user service remains active, but logs showed intermittent pairing relay errors (502/530) and a WSS reset on 2026-12-12. Verify connection recovery after the authenticated update and investigate further if these transport errors recur.",
       "Verified on 2026-12-12: smartaihub-runner.service is active, but /home/dev/.local/bin/smartaihub-runner version reports 0.2.44-dev.6. The published 0.2.44-dev.7 is not installed; the internal catalog exposes stable 0.2.44-dev.4 and beta is empty. Do not claim the duplicate-envelope fix is live until signed 0.2.44-dev.8 is imported and the rollback-safe update confirms the new version.",
