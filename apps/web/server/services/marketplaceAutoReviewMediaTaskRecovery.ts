@@ -43,9 +43,8 @@ export function recoverMarketplaceAutoReviewImageTaskRefs(
     }
 
     const attemptValue = Number(parameters.__attempt);
-    const attempt = Number.isInteger(attemptValue) && attemptValue > 0
-      ? attemptValue
-      : 1;
+    const attempt =
+      Number.isInteger(attemptValue) && attemptValue > 0 ? attemptValue : 1;
     const unitId = cleanText(parameters.__unit_id) || `recovered-image-${id}`;
     const providerTaskId = cleanText(row.task_id);
 
@@ -73,9 +72,7 @@ export function mergeMarketplaceAutoReviewImageTaskRefs(
 ): unknown[] {
   const existingRefs = Array.isArray(existing) ? existing : [];
   const taskIds = new Set(
-    existingRefs
-      .map(item => cleanText(asRecord(item).taskId))
-      .filter(Boolean)
+    existingRefs.map(item => cleanText(asRecord(item).taskId)).filter(Boolean)
   );
   return [
     ...existingRefs,
