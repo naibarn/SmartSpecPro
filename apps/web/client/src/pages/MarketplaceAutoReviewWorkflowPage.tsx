@@ -36,6 +36,8 @@ function statusLabel(status: unknown, isStaged = false) {
       return "รอเริ่มงาน";
     case "running":
       return isStaged ? "รอ user ตรวจ/ยืนยัน" : "กำลังทำงาน";
+    case "stale":
+      return "ไม่มีอัปเดตเกิน 2 นาที";
     default:
       return "กำลังโหลดสถานะ";
   }
@@ -55,6 +57,8 @@ function statusClass(status: unknown, isStaged = false) {
       return isStaged
         ? "border-amber-200 bg-amber-50 text-amber-800"
         : "border-violet-200 bg-violet-50 text-violet-800";
+    case "stale":
+      return "border-amber-200 bg-amber-50 text-amber-800";
     default:
       return "border-violet-200 bg-violet-50 text-violet-800";
   }
@@ -271,6 +275,21 @@ export default function MarketplaceAutoReviewWorkflowPage() {
   const videoEditorLink =
     outputLinks.find((link: any) => link.kind === "video_editor") ?? null;
   const status = String(run?.status ?? "");
+  const statusUpdatedAt = run?.updatedAt ?? run?.createdAt;
+  const statusUpdatedAtMs =
+    statusUpdatedAt instanceof Date
+      ? statusUpdatedAt.getTime()
+      : typeof statusUpdatedAt === "number"
+        ? statusUpdatedAt
+        : Date.parse(String(statusUpdatedAt ?? ""));
+  const statusHeartbeatStale =
+    status === "running" &&
+    (!isStaged ||
+      String(metadata.stagedPipeline?.autoContinuation?.status ?? "") ===
+        "running") &&
+    Number.isFinite(statusUpdatedAtMs) &&
+    Date.now() - statusUpdatedAtMs >= 120_000;
+  const displayedStatus = statusHeartbeatStale ? "stale" : status;
   const [cancelArmed, setCancelArmed] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancelMutation =
@@ -611,14 +630,14 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[35%] lg:justify-end">
                   <span
-                    className={`inline-flex min-h-8 items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${statusClass(status, isStaged)}`}
+                    className={`inline-flex min-h-8 items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${statusClass(displayedStatus, isStaged)}`}
                   >
-                    {status === "completed" ? (
+                    {displayedStatus === "completed" ? (
                       <CheckCircle2 className="h-4 w-4" />
                     ) : (
                       <span className="h-2 w-2 rounded-full bg-current" />
                     )}
-                    {statusLabel(status, isStaged)}
+                    {statusLabel(displayedStatus, isStaged)}
                   </span>
                   {run && !deleteArmed ? (
                     <button

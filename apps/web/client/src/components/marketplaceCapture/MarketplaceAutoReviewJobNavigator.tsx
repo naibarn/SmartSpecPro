@@ -404,6 +404,18 @@ function hasUnpublishedVideoWithCompleteShotImages(
   );
 }
 
+function hasStaleRunningStatus(run: MarketplaceAutoReviewJobSummary): boolean {
+  if (text(run.status) !== "running") return false;
+  const updatedAt = run.updatedAt ?? run.createdAt;
+  const timestamp =
+    updatedAt instanceof Date
+      ? updatedAt.getTime()
+      : typeof updatedAt === "number"
+        ? updatedAt
+        : Date.parse(String(updatedAt ?? ""));
+  return Number.isFinite(timestamp) && Date.now() - timestamp >= 120_000;
+}
+
 function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const currentStage = text(run.currentStage);
   const progress = stagedProgress(run);
@@ -443,6 +455,13 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
       label: "รอตรวจวิดีโอ/Library",
       className: "border-amber-200 bg-amber-50 text-amber-800",
       Icon: AlertTriangle,
+    };
+  }
+  if (hasStaleRunningStatus(run)) {
+    return {
+      label: "ไม่มีอัปเดตเกิน 2 นาที",
+      className: "border-amber-200 bg-amber-50 text-amber-800",
+      Icon: Clock3,
     };
   }
   if (continuation?.status === "running" && !isWaitingForUser(run)) {

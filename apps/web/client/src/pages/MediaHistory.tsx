@@ -111,8 +111,9 @@ import {
 import {
   createMediaHistoryPollState,
   MEDIA_HISTORY_POLL_INTERVAL_MS,
-  reserveMediaHistoryPoll,
+  reserveNextMediaHistoryPoll,
   setMediaHistoryRateLimit,
+  withMediaHistoryProviderPollLock,
 } from "@/lib/mediaHistoryPolling";
 import { cn } from "@/lib/utils";
 import {
@@ -310,6 +311,24 @@ function canManuallyFetchTaskResult(
 ): boolean {
   return Boolean(
     task?.taskId && !task?.resultUrl && task?.status !== "cancelled"
+  );
+}
+
+function needsBackgroundTaskResultFetch(task: MediaTask): boolean {
+  if (task.resultUrl || !task.taskId) return false;
+  return (
+    task.status === "pending" ||
+    task.status === "processing" ||
+    task.status === "completed"
+  );
+}
+
+function shouldPollMediaHistoryTask(task: MediaTask): boolean {
+  if (task.resultUrl) return false;
+  return (
+    task.status === "pending" ||
+    task.status === "processing" ||
+    (task.status === "completed" && Boolean(task.taskId))
   );
 }
 
@@ -2378,12 +2397,9 @@ export default function MediaHistory() {
   );
 
   // Background fallback polling:
-  // if provider callback/worker update is delayed, periodically refresh one pending task.
-  const hasPendingTasks = tasks.some(
-    task =>
-      !task.resultUrl &&
-      (task.status === "processing" || task.status === "pending")
-  );
+  // if provider callback/worker update is delayed, refresh pending tasks and
+  // completed tasks whose result URL has not been stored yet.
+  const hasPendingTasks = tasks.some(shouldPollMediaHistoryTask);
 
   useEffect(() => {
     if (!hasPendingTasks) {
@@ -2393,24 +2409,51 @@ export default function MediaHistory() {
 
     const tick = async () => {
       if (document.visibilityState !== "visible") return;
-
-      const nextTask = pollTasksRef.current.find(
-        task =>
-          !!task.taskId &&
-          !task.resultUrl &&
-          (task.status === "processing" || task.status === "pending")
-      );
-      const pollKey = nextTask?.id ?? "__media_history_list__";
       const pollState = mediaHistoryPollStateRef.current;
-      if (!reserveMediaHistoryPoll(pollState, pollKey, Date.now())) return;
-
-      pollState.inFlight = true;
       try {
-        if (nextTask) {
-          await pollFetchResultRef.current({ taskId: nextTask.id });
-        } else {
-          await pollRefetchRef.current();
-        }
+        await withMediaHistoryProviderPollLock(async () => {
+          const pendingTasks = pollTasksRef.current.filter(
+            needsBackgroundTaskResultFetch
+          );
+          const taskIds = pendingTasks
+            .filter(task => Boolean(task.taskId))
+            .map(task => task.id);
+          const nextTaskId = reserveNextMediaHistoryPoll(
+            pollState,
+            taskIds,
+            Date.now()
+          );
+          const nextTask = nextTaskId
+            ? pendingTasks.find(task => task.id === nextTaskId)
+            : undefined;
+          const hasUntrackedTask = pollTasksRef.current.some(
+            task =>
+              !task.resultUrl &&
+              !task.taskId &&
+              (task.status === "processing" || task.status === "pending")
+          );
+          if (!nextTask && !hasUntrackedTask) return;
+          if (
+            !nextTask &&
+            !reserveNextMediaHistoryPoll(
+              pollState,
+              ["__media_history_list__"],
+              Date.now()
+            )
+          ) {
+            return;
+          }
+
+          pollState.inFlight = true;
+          try {
+            if (nextTask) {
+              await pollFetchResultRef.current({ taskId: nextTask.id });
+            }
+            await pollRefetchRef.current();
+          } finally {
+            pollState.inFlight = false;
+          }
+        });
       } catch (error) {
         // A 429 means we're polling faster than the server allows. Pause for
         // the server-advised Retry-After window instead of retrying next tick.
@@ -2427,7 +2470,7 @@ export default function MediaHistory() {
     void tick();
     const interval = window.setInterval(() => {
       void tick();
-    }, 15000);
+    }, MEDIA_HISTORY_POLL_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [hasPendingTasks]);
 
