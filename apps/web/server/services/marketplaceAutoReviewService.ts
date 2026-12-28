@@ -171,6 +171,8 @@ import {
   resolveMarketplaceAutoReviewStorytellingStructure,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   buildEmotionalDirectionStoryHintBestEffort,
   normalizeMarketplaceAutoReviewContentMode,
   resolveMarketplaceAutoReviewContentMode,
@@ -5527,6 +5529,11 @@ const MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES: Record<
     directive:
       "Straight serious review: concise, direct, no jokes, focus on observable problem, proof, limitation, and fit.",
   },
+  [MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE]: {
+    label: "รีวิวให้ความรู้เรื่องสินค้า",
+    directive:
+      "Educational product review: explain a real viewer problem or need, identify a specific feature confirmed by the supplied product facts, and show or explain how that feature addresses the need. Teach the feature clearly and practically, then state who it may suit. Do not invent product attributes, tests, outcomes, or personal experience; if the supplied facts do not support a problem-solution claim, choose another verified feature and describe its practical use without claiming it solves that problem.",
+  },
   product_sales_direct: {
     label: "รีวิวสินค้าแบบนำเสนอขาย",
     directive:
@@ -5552,6 +5559,11 @@ const MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES: Record<
     label: "Situation → Problem → Try → Result → Fit",
     directive:
       "Use this product-review arc: real situation, problem found, try the product, visible result, who it fits and any honest limitation.",
+  },
+  [MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE]: {
+    label: "Problem → Verified feature → How it helps → Evidence → Fit",
+    directive:
+      "Use this educational product-review arc: name one specific, credible viewer problem or need; connect it to a product feature explicitly supported by supplied product facts; explain how that feature may help; show a safe, observable demonstration or point to the supplied product detail as evidence; and explain who the feature may suit. If product facts do not support the proposed solution, omit that problem-solution claim and use a supported product feature and practical use instead. Never invent features, specifications, tests, results, or personal experience.",
   },
   before_after_bridge: {
     label: "Before → After → Bridge",

@@ -134,6 +134,37 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     });
   });
 
+  it("offers product-education review only for product reviews and explains its fact boundary", () => {
+    const { rerender } = render(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="product_education"
+        contentMode="product_review"
+        onPrimaryChange={vi.fn()}
+        onConfigChange={vi.fn()}
+      />,
+    );
+
+    const tone = screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)");
+    expect(tone.querySelector('option[value="product_education"]')?.textContent).toContain(
+      "รีวิวให้ความรู้เรื่องสินค้า",
+    );
+    expect(screen.getByText(/คุณสมบัติที่ระบุในข้อมูลสินค้า/)).toBeTruthy();
+
+    rerender(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="auto"
+        contentMode="tips_knowledge_commerce"
+        onPrimaryChange={vi.fn()}
+        onConfigChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)").querySelector(
+        'option[value="product_education"]',
+      ),
+    ).toBeNull();
+  });
+
   it("saves a per-scene override without changing the clip-level controls", () => {
     const onSave = vi.fn();
     render(

@@ -540,6 +540,7 @@ const TONE_LABELS: Record<string, string> = {
   empathetic_soft: "อบอุ่นเห็นใจ",
   expert_confident: "ผู้เชี่ยวชาญมั่นใจ",
   straight_serious: "ตรงไปตรงมา จริงจัง",
+  product_education: "รีวิวให้ความรู้เรื่องสินค้า",
   product_sales_direct: "รีวิวสินค้าแบบนำเสนอขาย",
 };
 
@@ -572,6 +573,8 @@ const STRUCTURE_LABELS: Record<string, string> = {
     "Hook → Problem → Emotion → Insight → Solution → Result → CTA",
   product_review_situation_problem_try_result_fit:
     "Situation → Problem → Try → Result → Fit",
+  product_problem_feature_solution_proof_fit:
+    "Problem → Verified feature → How it helps → Evidence → Fit",
   before_after_bridge: "Before → After → Bridge",
   pas: "PAS (Problem → Agitate → Solution)",
   aida: "AIDA (Attention → Interest → Desire → Action)",

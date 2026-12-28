@@ -1606,6 +1606,7 @@ export const marketplaceCaptureRouter = router({
                 "empathetic_soft",
                 "expert_confident",
                 "straight_serious",
+                "product_education",
                 "product_sales_direct",
               ])
               .optional()
@@ -1620,6 +1621,7 @@ export const marketplaceCaptureRouter = router({
                 "hook_problem_emotion_insight_solution_result_cta",
                 "hook_problem_insight_proof_cta",
                 "product_review_situation_problem_try_result_fit",
+                "product_problem_feature_solution_proof_fit",
                 "before_after_bridge",
                 "pas",
                 "aida",

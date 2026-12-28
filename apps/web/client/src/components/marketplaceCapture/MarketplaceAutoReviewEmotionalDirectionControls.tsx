@@ -6,6 +6,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS,
   getMarketplaceAutoReviewEmotionLabelForMode,
   type MarketplaceAutoReviewContentMode,
@@ -22,6 +23,7 @@ const LEGACY_EMOTIONS = new Set([
   "empathetic_soft",
   "expert_confident",
   "straight_serious",
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
 ]);
 
@@ -271,6 +273,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
 }: MarketplaceAutoReviewEmotionalDirectionControlsProps) {
   const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
   const isProductInspired = contentMode === "product_inspired";
+  const isProductReview = contentMode === "product_review";
   const isTipsKnowledge = contentMode === "tips_knowledge_commerce";
   const isVisualEntertainment = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainer =
@@ -290,22 +293,35 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
     visualEntertainmentEmotionOptionsFor(locale);
   const visibleEmotionOptions = isVisualEntertainment
     ? visualEntertainmentEmotionOptions
-    : isProductInspired || isDocumentaryVisualExplainer
-    ? emotionOptions
+    : emotionOptions
         .map(section => {
-          const options = section.options.filter(
-            option => option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
-          );
+          const options = section.options.filter(option => {
+            if (
+              option.value === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE &&
+              !isProductReview
+            ) {
+              return false;
+            }
+            if (
+              (isProductInspired || isDocumentaryVisualExplainer) &&
+              option.value === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+            ) {
+              return false;
+            }
+            return true;
+          });
           return { ...section, options };
         })
-        .filter(section => section.options.length > 0)
-    : emotionOptions;
+        .filter(section => section.options.length > 0);
   const secondaryOptions = [
     { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "Auto" }] },
     ...emotionOptions.slice(1).map(section => ({
       ...section,
       options: section.options.filter(
-        option => option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+        option =>
+          option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
+          (isProductReview ||
+            option.value !== MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE)
       ),
     })),
   ].filter(section => section.options.length > 0);
@@ -440,6 +456,12 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
           ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’"
           : ""}
       </Text>
+      {isProductReview &&
+      primaryValue === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ? (
+        <Text type="supporting">
+          เริ่มจากปัญหาที่พบได้จริง แล้วอธิบายว่าคุณสมบัติที่ระบุในข้อมูลสินค้าช่วยอย่างไร พร้อมสาธิตหรือชี้หลักฐานเมื่อทำได้ หากข้อมูลไม่รองรับว่าช่วยแก้ปัญหานั้น ให้เลือกคุณสมบัติจริงข้ออื่นแทน ห้ามแต่งคุณสมบัติ ผลลัพธ์ หรือประสบการณ์ใช้สินค้า
+        </Text>
+      ) : null}
       <Collapsible
         trigger={isVisualEntertainment
           ? isThaiLocale ? "กำหนดจังหวะการเล่าเพิ่มเติม (ไม่บังคับ)" : "More story pacing options (optional)"

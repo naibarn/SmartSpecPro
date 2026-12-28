@@ -52,6 +52,8 @@ const STORY_STRUCTURE_LABELS: Record<string, string> = {
     "Hook → ปัญหา → อารมณ์ → Insight → วิธีแก้ → ผลลัพธ์ → CTA",
   product_review_situation_problem_try_result_fit:
     "สถานการณ์ → ปัญหา → ทดลองใช้ → ผลลัพธ์ → ความเหมาะสม",
+  product_problem_feature_solution_proof_fit:
+    "ปัญหา → คุณสมบัติจริง → วิธีช่วย → หลักฐาน → เหมาะกับใคร",
   before_after_bridge: "ก่อน → หลัง → จุดเปลี่ยน",
   pas: "PAS: ปัญหา → ขยายปัญหา → วิธีแก้",
   aida: "AIDA: ดึงความสนใจ → สร้างความสนใจ → ความต้องการ → ลงมือทำ",

@@ -392,6 +392,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           empathetic_soft: "อบอุ่นเห็นใจ",
           expert_confident: "ผู้เชี่ยวชาญมั่นใจ",
           straight_serious: "ตรงไปตรงมา จริงจัง",
+          product_education: "รีวิวให้ความรู้เรื่องสินค้า",
           product_sales_direct: "รีวิวสินค้าแบบนำเสนอขาย",
         } as Record<
           | "warm_honest"
@@ -401,6 +402,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "empathetic_soft"
           | "expert_confident"
           | "straight_serious"
+          | "product_education"
           | "product_sales_direct",
           string
         >,
@@ -416,6 +418,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
             "Hook → Problem → Insight → Proof → CTA",
           product_review_situation_problem_try_result_fit:
             "Situation → Problem → Try → Result → Fit",
+          product_problem_feature_solution_proof_fit:
+            "Problem → Verified feature → How it helps → Evidence → Fit",
           before_after_bridge: "Before → After → Bridge",
           pas: "PAS",
           aida: "AIDA",
@@ -428,6 +432,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "hook_problem_emotion_insight_solution_result_cta"
           | "hook_problem_insight_proof_cta"
           | "product_review_situation_problem_try_result_fit"
+          | "product_problem_feature_solution_proof_fit"
           | "before_after_bridge"
           | "pas"
           | "aida"
@@ -800,6 +805,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           empathetic_soft: "Empathetic & soft",
           expert_confident: "Confident expert",
           straight_serious: "Straightforward & serious",
+          product_education: "Educational product review",
           product_sales_direct: "Direct product sales review",
         } as Record<
           | "warm_honest"
@@ -809,6 +815,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "empathetic_soft"
           | "expert_confident"
           | "straight_serious"
+          | "product_education"
           | "product_sales_direct",
           string
         >,
@@ -824,6 +831,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
             "Hook → Problem → Insight → Proof → CTA",
           product_review_situation_problem_try_result_fit:
             "Situation → Problem → Try → Result → Fit",
+          product_problem_feature_solution_proof_fit:
+            "Problem → Verified feature → How it helps → Evidence → Fit",
           before_after_bridge: "Before → After → Bridge",
           pas: "PAS",
           aida: "AIDA",
@@ -836,6 +845,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "hook_problem_emotion_insight_solution_result_cta"
           | "hook_problem_insight_proof_cta"
           | "product_review_situation_problem_try_result_fit"
+          | "product_problem_feature_solution_proof_fit"
           | "before_after_bridge"
           | "pas"
           | "aida"

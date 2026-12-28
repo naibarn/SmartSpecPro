@@ -51,6 +51,8 @@ import {
   normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
   resolveMarketplaceAutoReviewContentMode,
   resolveEmotionalDirectionBestEffort,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewTipsKnowledgeConfig,
@@ -3159,8 +3161,15 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : isTipsKnowledgeContent
       ? `TIPS & KNOWLEDGE COMMERCE MODE: Create useful tips, practical knowledge, demonstrations, or problem-solving content related to the selected product category. The topic must provide value even if the viewer does not buy. Use the selected sub-tone (${tipsKnowledgeConfig.subTone}) as a creative direction. Select a subject from supplied product category, supported attributes, likely use cases, and the available audience/page context; do not claim the product supports a benefit unless its supplied facts do. Weave the selected product in naturally as an example or tool when relevant, preserve product identity and existing affiliate mapping, and let the knowledge remain central. Use flexible scene count/order and adapt the hook, explanation, demonstration, takeaway, and CTA to the chosen concept and requested video duration. CTA strategy: ${tipsKnowledgeConfig.ctaStrategy}. For no_sales_cta, do not add a purchase CTA; soft_product_recommendation allows a natural low-pressure mention; follow_for_more_tips invites following for more useful content; auto chooses the best fit. If no specific topic is evident, use a simple practical tip clearly related to the product category and continue the existing storyboard flow. Do not invent product tests, features, results, or unsafe usage instructions.`
       : "";
+  const isEducationalProductReview =
+    contentMode === "product_review" &&
+    (clean(input.reviewTone) === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ||
+      clean(input.storytellingStructure) ===
+        MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE);
   const productReviewStoryDirection = isProductShowcaseContent || isProductInspiredContent || isTipsKnowledgeContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
     ? ""
+    : isEducationalProductReview
+      ? "\n\nEDUCATIONAL PRODUCT REVIEW (selected user direction): This is a hard story requirement that overrides generic story or sales guidance. Build a clear, useful explanation around the actual product. Start with one everyday problem or need that is relevant to the supplied facts; identify the exact verified product feature that addresses it; explain how the feature works; show a safe, visible demonstration or point to the supplied product detail; then explain who it may suit and any material limitation. Keep the product and its real features central across the story. Treat product name, description, specifications, label details, and supplied references as the only product-fact sources. Never invent a feature, problem solved, test, result, or firsthand experience. If the facts do not support the proposed problem-solution connection, choose a different supported feature and describe its practical use without claiming it solves that problem. Do not replace the product explanation with generic category education or a sales pitch. Apply this direction through the concept, dialogue, storyboard, and shot actions."
     : clean(input.reviewTone) === "product_sales_direct" ||
         clean(input.storytellingStructure) === "product_sales_direct_feature_demo_proof_fit_cta"
       ? "\n\nEXPLICIT DIRECT-REVIEW SELECTION: The user selected a direct product-review style. Explain and demonstrate only supported product facts, then make a grounded recommendation when appropriate. Keep dialogue natural and avoid inventing claims, urgency, price, promotion, or experience."

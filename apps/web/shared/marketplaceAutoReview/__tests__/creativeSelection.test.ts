@@ -18,6 +18,28 @@ describe("Auto Review creative selection", () => {
     ).toBe("product_sales_direct_feature_demo_proof_fit_cta");
   });
 
+  it("pairs product-education tone with a problem-to-verified-feature structure", () => {
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_review",
+        reviewTone: "product_education",
+      })
+    ).toBe("product_problem_feature_solution_proof_fit");
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_review",
+        reviewTone: "product_education",
+        storytellingStructure: "aida",
+      })
+    ).toBe("aida");
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_inspired",
+        reviewTone: "product_education",
+      })
+    ).toBeNull();
+  });
+
   it("keeps an explicit structure and does not force sales structure for product-inspired content", () => {
     expect(
       resolveMarketplaceAutoReviewStorytellingStructure({

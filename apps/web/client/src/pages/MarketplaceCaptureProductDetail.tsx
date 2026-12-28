@@ -75,6 +75,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG,
   isMarketplaceAutoReviewEmotionAllowedForMode,
   resolveMarketplaceAutoReviewStorytellingStructure,
@@ -395,6 +397,7 @@ type AutoReviewReviewTone =
   | "empathetic_soft"
   | "expert_confident"
   | "straight_serious"
+  | "product_education"
   | "product_sales_direct";
 type AutoReviewFormat = "" | "drama_tie_in";
 type AutoReviewStorytellingStructure =
@@ -407,6 +410,7 @@ type AutoReviewStorytellingStructure =
   | "aida"
   | "relatable_story"
   | "problem_struggle_solution_transformation"
+  | "product_problem_feature_solution_proof_fit"
   | "product_sales_direct_feature_demo_proof_fit_cta";
 type AutoReviewCharacterChoice = {
   id: string;
@@ -630,6 +634,7 @@ const AUTO_REVIEW_REVIEW_TONES: Array<
   { id: "empathetic_soft", label: "อบอุ่นเห็นใจ" },
   { id: "expert_confident", label: "ผู้เชี่ยวชาญมั่นใจ" },
   { id: "straight_serious", label: "ตรงไปตรงมา จริงจัง" },
+  { id: "product_education", label: "รีวิวให้ความรู้เรื่องสินค้า" },
   { id: "product_sales_direct", label: "รีวิวสินค้าแบบนำเสนอขาย" },
 ];
 const AUTO_REVIEW_FORMATS: Array<
@@ -645,6 +650,10 @@ const AUTO_REVIEW_STORYTELLING_STRUCTURES: Array<
   {
     id: "hook_problem_emotion_insight_solution_result_cta",
     label: "Hook → Problem → Emotion → Insight → Solution → Result → CTA",
+  },
+  {
+    id: "product_problem_feature_solution_proof_fit",
+    label: "ปัญหา → คุณสมบัติจริง → วิธีช่วย → หลักฐาน → เหมาะกับใคร",
   },
   {
     id: "hook_problem_insight_proof_cta",
@@ -6079,6 +6088,13 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedReviewTone = AUTO_REVIEW_REVIEW_TONES.find(
     option => option.id === autoReviewTone
   );
+  const effectiveAutoReviewStorytellingStructure =
+    autoReviewStorytellingStructure ||
+    resolveMarketplaceAutoReviewStorytellingStructure({
+      contentMode: autoReviewContentMode,
+      reviewTone: autoReviewTone,
+    }) ||
+    "";
   const visualEmotionPrimaryValue =
     autoReviewEmotionalDirection?.primaryEmotion &&
     isMarketplaceAutoReviewEmotionAllowedForMode(
@@ -6109,7 +6125,7 @@ export default function MarketplaceCaptureProductDetail() {
   );
   const selectedStorytellingStructure =
     AUTO_REVIEW_STORYTELLING_STRUCTURES.find(
-      option => option.id === autoReviewStorytellingStructure
+      option => option.id === effectiveAutoReviewStorytellingStructure
     );
   const creativePresetsForContentMode = useMemo(
     () =>
@@ -6818,8 +6834,8 @@ export default function MarketplaceCaptureProductDetail() {
           ? { emotionalDirection: emotionalDirectionForAnchors }
           : {}),
         ...(!["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) &&
-        autoReviewStorytellingStructure
-          ? { storytellingStructure: autoReviewStorytellingStructure }
+        effectiveAutoReviewStorytellingStructure
+          ? { storytellingStructure: effectiveAutoReviewStorytellingStructure }
           : {}),
         ...(creativePresetsForContentMode.length > 0
           ? { creativePresets: creativePresetsForContentMode }
@@ -7015,6 +7031,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewShotDurationSeconds,
       autoReviewStagedShotCount,
       autoReviewStorytellingStructure,
+      effectiveAutoReviewStorytellingStructure,
       autoReviewTone,
       autoReviewEmotionalDirection,
       autoReviewContentMode,
@@ -9019,6 +9036,21 @@ export default function MarketplaceCaptureProductDetail() {
                   : current
               );
             }
+            if (
+              value !== "product_review" &&
+              (autoReviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ||
+                autoReviewStorytellingStructure ===
+                  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE)
+            ) {
+              if (autoReviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE) {
+                setAutoReviewTone("");
+              }
+              setAutoReviewStorytellingStructure(current =>
+                current === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE
+                  ? ""
+                  : current
+              );
+            }
           }}
           onPrimaryChange={value => {
             const isVisualEntertainment =
@@ -9070,7 +9102,13 @@ export default function MarketplaceCaptureProductDetail() {
           <>
             {renderCharacterChoiceGroup(
               "โครงสร้างการเล่าเรื่อง",
-              AUTO_REVIEW_STORYTELLING_STRUCTURES,
+              autoReviewContentMode === "product_review"
+                ? AUTO_REVIEW_STORYTELLING_STRUCTURES
+                : AUTO_REVIEW_STORYTELLING_STRUCTURES.filter(
+                    option =>
+                      option.id !==
+                      MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE
+                  ),
               autoReviewStorytellingStructure,
               value =>
                 setAutoReviewStorytellingStructure(
@@ -9216,7 +9254,7 @@ export default function MarketplaceCaptureProductDetail() {
         {autoReviewContentMode === "visual_entertainment" ||
         autoReviewFormat ||
         (autoReviewContentMode !== "visual_entertainment" && autoReviewTone) ||
-        autoReviewStorytellingStructure ||
+        effectiveAutoReviewStorytellingStructure ||
         selectedCreativePresetLabels.length > 0
           ? compactStringList([
               autoReviewContentMode === "visual_entertainment"
@@ -9253,10 +9291,10 @@ export default function MarketplaceCaptureProductDetail() {
                 ? `Tone: ${selectedEmotionLabel ?? selectedReviewTone?.label ?? autoReviewTone}`
                 : null,
               autoReviewContentMode !== "visual_entertainment" &&
-              autoReviewStorytellingStructure
+              effectiveAutoReviewStorytellingStructure
                 ? `Storytelling: ${
                     selectedStorytellingStructure?.label ??
-                    autoReviewStorytellingStructure
+                    effectiveAutoReviewStorytellingStructure
                   }`
                 : null,
               selectedCreativePresetLabels.length > 0

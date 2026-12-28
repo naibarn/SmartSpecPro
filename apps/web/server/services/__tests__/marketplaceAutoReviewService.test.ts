@@ -1495,6 +1495,19 @@ describe("marketplace auto review audio/video planning", () => {
     );
   });
 
+  it("locks educational product-review tone to verified problem-solving features", () => {
+    const directive = creativeDirectionDirectiveForTest({
+      contentMode: "product_review",
+      reviewTone: "product_education",
+      storytellingStructure: "product_problem_feature_solution_proof_fit",
+    });
+
+    expect(directive).toContain("Review tone: รีวิวให้ความรู้เรื่องสินค้า");
+    expect(directive).toContain("a specific feature confirmed by the supplied product facts");
+    expect(directive).toContain("Problem → Verified feature → How it helps → Evidence → Fit");
+    expect(directive).toContain("If product facts do not support the proposed solution");
+  });
+
   it("does not convert unknown creative direction values into prompt directives", () => {
     const directive = creativeDirectionDirectiveForTest({
       reviewTone: "angry_unbounded",
