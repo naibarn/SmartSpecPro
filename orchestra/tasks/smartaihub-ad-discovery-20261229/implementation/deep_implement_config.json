@@ -15,27 +15,31 @@
   "sections_state": {
     "section-01-backend-meta-source": {
       "status": "checkpointed",
-      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports.",
+      "next_action": "Backend Meta API remains EU-only; Thai page capture is handled by the user-triggered Extension flow.",
       "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
-      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1"
+      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     },
     "section-02-candidate-normalization": {
       "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
       "status": "checkpointed",
       "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
-      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+      "next_action": "Candidates merge by Shopee product when resolved and remain selectable by Ad Library ID when unresolved.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     },
     "section-03-extension-ad-mode": {
-      "checkpoint_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
+      "checkpoint_sha": "e80dc81816c72b1ce616721e07f3835612931b39",
       "status": "checkpointed",
-      "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
-      "next_action": "Maintain dashboard release 0.1.175; automated Meta Ads Library page extraction remains gated on prior Meta authorization."
+      "merged_main_sha": "62e6c84e8442aaab292ee92c380f4c13aaaadb6a",
+      "next_action": "Open Meta Ads Library Thailand in Extension 0.1.176, capture the loaded cards, and verify selection plus Queue/SmartAIHub handoff in a real logged-in browser.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     },
     "section-04-smartaihub-web-mode": {
       "checkpoint_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
       "status": "checkpointed",
       "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
-      "next_action": "SmartAIHub web and Extension 0.1.175 are deployed on legacy-debian-dev; retain manual Thai import while Meta page extraction lacks prior authorization."
+      "next_action": "SmartAIHub web retains the EU Meta API and Thai manual fallback; Extension 0.1.176 is deployed for current-page capture.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     }
   },
   "pre_commit": {
@@ -47,14 +51,15 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-29T06:54:25.685085+00:00",
-  "generation": 11,
-  "updated_at": "2026-12-29T08:20:24.226389+00:00",
+  "generation": 18,
+  "updated_at": "2026-12-29T09:11:36.983613+00:00",
   "progress": {
-    "active_section": "section-04-smartaihub-web-mode",
-    "next_action": "SmartAIHub web and Extension 0.1.175 are deployed on legacy-debian-dev; retain manual Thai import while Meta page extraction lacks prior authorization.",
+    "active_section": "section-03-extension-ad-mode",
+    "next_action": "Open Meta Ads Library Thailand in Extension 0.1.176, capture the loaded cards, and verify selection plus Queue/SmartAIHub handoff in a real logged-in browser.",
     "gaps": [
-      "Automatic extraction from Meta Ads Library pages requires prior Meta permission; current Thai fallback is user-entered ad and product URLs"
+      "Actual browser verification against Meta Ads Library is pending."
     ],
-    "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438"
+    "merged_main_sha": "62e6c84e8442aaab292ee92c380f4c13aaaadb6a",
+    "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
 }
