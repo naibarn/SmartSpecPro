@@ -12,7 +12,7 @@ export type MarketplaceUrlFormat =
 export interface MetaAdDiscoveryConditions {
   searchTerms?: string;
   country?: string;
-  sourceMode?: "api" | "manual";
+  sourceMode?: "api" | "manual" | "page";
   activeStatus?: "ACTIVE";
 }
 

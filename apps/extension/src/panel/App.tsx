@@ -10,6 +10,11 @@ import {
   type MetaAdsLibraryAd,
 } from "../shared/metaAdDiscovery";
 import {
+  collectMetaAdsLibraryPageCards,
+  isMetaAdsLibraryUrl,
+  normalizeMetaAdsLibraryPageCards,
+} from "../shared/metaAdsPageCapture";
+import {
   PRODUCT_REFERENCE_CATEGORY_OPTIONS,
   inferProductReferenceCategory,
   normalizeProductReferenceCategory,
@@ -515,7 +520,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.175";
+const EXTENSION_VERSION = "0.1.176";
 const EXTENSION_BUILD_LABEL = "2026-12-29";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -2429,10 +2434,12 @@ export default function App() {
   const [adSearchTerms, setAdSearchTerms] = useState("shopee.co.th");
   const [adCountry, setAdCountry] = useState("FR");
   const [adCandidates, setAdCandidates] = useState<CategoryProductCandidate[]>([]);
+  const [selectedAdCandidateKeys, setSelectedAdCandidateKeys] = useState<Set<string>>(new Set());
   const [adNextCursor, setAdNextCursor] = useState<string | null>(null);
   const [adScannedCount, setAdScannedCount] = useState(0);
   const [adScannedAt, setAdScannedAt] = useState("");
   const [adSearchLoading, setAdSearchLoading] = useState(false);
+  const [metaPageCaptureBusy, setMetaPageCaptureBusy] = useState(false);
   const [adSearchError, setAdSearchError] = useState("");
   const [adResultKeyword, setAdResultKeyword] = useState("");
   const [adMultiOnly, setAdMultiOnly] = useState(false);
@@ -3258,9 +3265,13 @@ export default function App() {
       });
   }, [adAffiliateFilter, adCandidates, adMinCommission, adMinDays, adMinSales, adMultiOnly, adResultKeyword, adSortMode]);
 
-  const resolvedAdCandidates = useMemo(
-    () => filteredAdCandidates.filter((candidate) => candidate.adDiscovery?.destinationResolution === "resolved" && candidate.externalProductId && candidate.externalShopId),
-    [filteredAdCandidates],
+  const selectedAdCandidates = useMemo(
+    () => adCandidates.filter((candidate) => selectedAdCandidateKeys.has(candidateStableKey(candidate))),
+    [adCandidates, selectedAdCandidateKeys],
+  );
+  const selectedResolvedAdCandidates = useMemo(
+    () => selectedAdCandidates.filter((candidate) => candidate.adDiscovery?.destinationResolution === "resolved" && candidate.externalProductId && candidate.externalShopId),
+    [selectedAdCandidates],
   );
 
   useEffect(() => {
@@ -3778,6 +3789,15 @@ export default function App() {
 
   async function detect() {
     setError("");
+    const activeTab = await getActiveTab();
+    if (isMetaAdsLibraryUrl(activeTab.url)) {
+      cancelCaptureReviewFocus();
+      clearDetectedState({ keepCandidates: true });
+      setProductSourceMode("ads");
+      setActiveTab("products");
+      await captureMetaAdsFromCurrentPage(activeTab);
+      return;
+    }
     setStatus("Detecting page");
     clearDetectedState({ keepCandidates: true });
     updateProgress("Detecting page");
@@ -3860,6 +3880,12 @@ export default function App() {
     cancelCaptureReviewFocus();
     setActiveTab("products");
     setError("");
+    const activeTab = await getActiveTab();
+    if (isMetaAdsLibraryUrl(activeTab.url)) {
+      setProductSourceMode("ads");
+      await captureMetaAdsFromCurrentPage(activeTab);
+      return;
+    }
     setStatus(candidates.length > 0 ? "Product List kept. Click Scan visible products to refresh." : "Click Scan visible products to collect Product List.");
     try {
       const snapshot = await sendToContent<MarketplaceLiveSnapshot>("GET_MARKETPLACE_SNAPSHOT");
@@ -4034,6 +4060,57 @@ export default function App() {
     setStatus(`Sent ${filteredCandidates.length} candidates`);
   }
 
+  async function captureMetaAdsFromCurrentPage(tab?: { id: number; windowId: number; url: string }) {
+    setMetaPageCaptureBusy(true);
+    setAdSearchError("");
+    setProductSourceMode("ads");
+    setActiveTab("products");
+    try {
+      const currentTab = tab ?? await getActiveTab();
+      if (!isMetaAdsLibraryUrl(currentTab.url)) {
+        throw new Error("เปิด Meta Ads Library แล้วกดจับโฆษณาจากแท็บนี้");
+      }
+      const injected = await chrome.scripting.executeScript({
+        target: { tabId: currentTab.id },
+        func: collectMetaAdsLibraryPageCards,
+      });
+      const pageCards = Array.isArray(injected?.[0]?.result) ? injected[0].result : [];
+      const ads = normalizeMetaAdsLibraryPageCards(pageCards);
+      if (ads.length === 0) {
+        throw new Error("ยังไม่พบการ์ดโฆษณาที่โหลดในหน้านี้ รอให้ผลค้นหาแสดงหรือเลื่อนหน้าแล้วลองจับอีกครั้ง");
+      }
+
+      const scannedAt = new Date().toISOString();
+      const pageUrl = new URL(currentTab.url);
+      const normalized = normalizeMetaAdsToCandidates({
+        ads,
+        conditions: {
+          sourceMode: "page",
+          country: pageUrl.searchParams.get("country")?.toUpperCase() || "TH",
+          searchTerms: pageUrl.searchParams.get("q") || undefined,
+        },
+        scannedAt,
+      });
+      setAdCandidates((current) => mergeCandidates(current, normalized));
+      setAdScannedCount(ads.length);
+      setAdScannedAt(scannedAt);
+      setAdNextCursor(null);
+      setAdResultKeyword("");
+      setAdMultiOnly(false);
+      setAdMinDays("");
+      setAdAffiliateFilter("all");
+      setAdMinCommission("");
+      setAdMinSales("");
+      setStatus(`จับโฆษณาจากหน้านี้ได้ ${ads.length} รายการ เลือกโฆษณาที่ต้องการตรวจต่อได้เลย`);
+    } catch (captureError) {
+      const message = captureError instanceof Error ? captureError.message : "จับโฆษณาจากหน้า Meta Ads Library ไม่สำเร็จ";
+      setAdSearchError(message);
+      setStatus("จับโฆษณาไม่สำเร็จ");
+    } finally {
+      setMetaPageCaptureBusy(false);
+    }
+  }
+
   async function searchMetaAdsLibrary(cursor?: string, append = false) {
     const searchTerms = adSearchTerms.trim();
     if (!searchTerms) {
@@ -4065,7 +4142,7 @@ export default function App() {
         scannedAt,
       });
       setAdCandidates((current) => {
-        const base = append ? current : current.filter((candidate) => candidate.adDiscovery?.conditions.sourceMode === "manual");
+        const base = append ? current : current.filter((candidate) => candidate.adDiscovery?.conditions.sourceMode === "manual" || candidate.adDiscovery?.conditions.sourceMode === "page");
         return mergeCandidates(base, normalized);
       });
       setAdNextCursor(typeof payload?.nextCursor === "string" ? payload.nextCursor : null);
@@ -4100,6 +4177,32 @@ export default function App() {
     setAdManualUrls((current) => ({ ...current, [key]: "" }));
   }
 
+  function toggleAdCandidateSelection(candidate: CategoryProductCandidate) {
+    const key = candidateStableKey(candidate);
+    setSelectedAdCandidateKeys((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function selectVisibleAdCandidates() {
+    setSelectedAdCandidateKeys(new Set(filteredAdCandidates.slice(0, 50).map(candidateStableKey)));
+  }
+
+  function clearSelectedAdCandidates() {
+    setSelectedAdCandidateKeys(new Set());
+  }
+
+  function addSelectedAdsToQueue() {
+    if (selectedAdCandidates.length === 0) return;
+    const next = mergeCandidates(queue, selectedAdCandidates);
+    setQueue(next);
+    saveQueue(next).catch(() => undefined);
+    setStatus(`เพิ่มโฆษณาที่เลือก ${selectedAdCandidates.length} รายการเข้า Queue แล้ว`);
+  }
+
   function addManualMetaAdCandidate() {
     const candidate = createManualMetaAdCandidate({
       libraryUrl: manualAdLibraryUrl,
@@ -4123,8 +4226,8 @@ export default function App() {
 
   async function sendAdCandidatesToSmartSpec() {
     if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
-    if (resolvedAdCandidates.length === 0) throw new Error("ไม่มีสินค้าที่ระบุรหัส Shopee แล้ว");
-    const sourceUrl = resolvedAdCandidates[0]?.canonicalUrl || resolvedAdCandidates[0]?.url || await getActiveTabUrl();
+    if (selectedResolvedAdCandidates.length === 0) throw new Error("เลือกรายการที่มี URL สินค้า Shopee ก่อน");
+    const sourceUrl = selectedResolvedAdCandidates[0]?.canonicalUrl || selectedResolvedAdCandidates[0]?.url || await getActiveTabUrl();
     if (!sourceUrl) throw new Error("ไม่พบ URL ของโฆษณาต้นทาง");
     const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/category-candidates`, {
       method: "POST",
@@ -4133,11 +4236,11 @@ export default function App() {
         platform: "shopee",
         sourceUrl,
         filters: { source: "meta_ads_library", searchTerms: adSearchTerms, country: adCountry },
-        candidates: resolvedAdCandidates.slice(0, 100),
+        candidates: selectedResolvedAdCandidates.slice(0, 100),
       }),
     });
     if (!response.ok) throw new Error(await response.text());
-    setStatus(`Sent ${resolvedAdCandidates.length} resolved ad candidates`);
+    setStatus(`ส่งสินค้าที่เลือก ${selectedResolvedAdCandidates.length} รายการเข้า SmartAIHub แล้ว`);
   }
 
   function addQueue(candidate: CategoryProductCandidate) {
@@ -6369,44 +6472,48 @@ export default function App() {
 
         {productSourceMode === "ads" ? (
         <section className="section">
-          <strong>ค้นหาสินค้าจาก Meta Ads Library</strong>
-          <p className="muted">ค้นผ่าน API ได้เฉพาะโฆษณาทั่วไปที่ส่งใน EU ตามขอบเขตของ Meta; โฆษณาไทยให้นำเข้าลิงก์เองโดยไม่อ่านหน้าเว็บหรือ session ของ Meta</p>
-          <form className="grid" onSubmit={(event) => { event.preventDefault(); void searchMetaAdsLibrary(); }}>
-            <label className="muted">คำค้น
-              <input className="input" value={adSearchTerms} maxLength={100} onChange={(event) => setAdSearchTerms(event.target.value)} placeholder="shopee.co.th" />
-            </label>
-            <label className="muted">ประเทศ
-              <select className="input" value={adCountry} onChange={(event) => setAdCountry(event.target.value)}>
-                {META_REGULAR_AD_COUNTRIES.map((country) => <option value={country} key={country}>{country}</option>)}
-              </select>
-            </label>
-            <label className="muted">สถานะโฆษณา
-              <input className="input" value="Active" readOnly />
-            </label>
-            <section className="row" aria-label="Meta ad search actions">
-              <button type="submit" className="button primary" disabled={adSearchLoading || !settings.token}>{adSearchLoading ? "กำลังค้นหา..." : "ค้นหาโฆษณา"}</button>
-              {adSearchLoading ? <button type="button" className="button" onClick={cancelMetaAdsSearch}>ยกเลิก</button> : null}
-              {adNextCursor ? <button type="button" className="button" disabled={adSearchLoading} onClick={() => void searchMetaAdsLibrary(adNextCursor, true)}>โหลดผลเพิ่ม</button> : null}
-              <button type="button" className="button" disabled={resolvedAdCandidates.length === 0} onClick={() => run(sendAdCandidatesToSmartSpec)}>ส่งสินค้าที่ระบุแล้ว</button>
-            </section>
-          </form>
-          {!settings.token ? <p className="warning">เชื่อมต่อ Extension กับ SmartAIHub ก่อนค้นหา</p> : null}
+          <strong>จับโฆษณาจากหน้า Meta Ads Library</strong>
+          <p className="muted">เปิดผลค้นหา Meta Ads Library แล้วกดจับ ระบบจะรวบรวมโฆษณาที่โหลดอยู่ในหน้านี้ให้เลือก โดยดึง URL สินค้า Shopee จากลิงก์ปลายทางเมื่อพบ</p>
+          <div className="row">
+            <button type="button" className="button primary" disabled={metaPageCaptureBusy} onClick={() => run(() => captureMetaAdsFromCurrentPage())}>
+              {metaPageCaptureBusy ? "กำลังจับโฆษณา..." : "จับโฆษณาที่แสดงอยู่"}
+            </button>
+            <button type="button" className="button" onClick={() => chrome.tabs.create({ url: "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=TH&q=shopee.co.th" })}>เปิด Meta Ads Library ไทย</button>
+          </div>
+          {adScannedAt ? <p className="muted">จับ/ค้นล่าสุด {adScannedCount} โฆษณา · {formatDateTime(adScannedAt)} · เลื่อนหน้า Meta แล้วกดจับอีกครั้งเพื่อเพิ่มรายการ</p> : null}
+          {!settings.token ? <p className="muted">จับและเลือกโฆษณาได้โดยไม่ต้องเชื่อมต่อ; เชื่อมต่อ Extension เมื่อต้องการส่งสินค้าที่เลือกเข้า SmartAIHub</p> : null}
           {adSearchError ? <p className="warning" role="alert">{adSearchError}</p> : null}
-          {adScannedAt ? (
-            <p className="muted">สแกนเมื่อ {formatDateTime(adScannedAt)} · คำค้น “{adSearchTerms}” · ประเทศ {adCountry} · Active · อ่านได้ {adScannedCount} โฆษณาในผลค้นหานี้</p>
-          ) : null}
-          <p className="warning">การค้นผ่าน API ไม่ครอบคลุมโฆษณาสินค้าทั่วไปในไทย; จำนวนโฆษณาไม่ใช่ยอดขายหรือหลักฐานผลประกอบการ</p>
-
-          <section className="section" aria-label="Import an ad manually">
-            <strong>นำเข้าโฆษณาไทยด้วยตนเอง</strong>
-            <p className="muted">เปิด Meta Ads Library, คัดลอก URL ของโฆษณาที่ต้องการ แล้ววางด้านล่าง; ถ้ามี URL สินค้า Shopee ระบบจะสร้าง candidate ให้ตรวจ Affiliate ต่อ</p>
-            <button type="button" className="button" onClick={() => chrome.tabs.create({ url: "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=TH&q=shopee.co.th" })}>เปิด Meta Ads Library ประเทศไทย</button>
+          <details className="section">
+            <summary>ค้นผ่าน Meta API (โฆษณาทั่วไปใน EU)</summary>
+            <p className="muted">ค้นด้วยคำและประเทศที่ API รองรับ ผลจาก API ไม่ครอบคลุมโฆษณาสินค้าทั่วไปในไทย</p>
+            <form className="grid" onSubmit={(event) => { event.preventDefault(); void searchMetaAdsLibrary(); }}>
+              <label className="muted">คำค้น
+                <input className="input" value={adSearchTerms} maxLength={100} onChange={(event) => setAdSearchTerms(event.target.value)} placeholder="shopee.co.th" />
+              </label>
+              <label className="muted">ประเทศ
+                <select className="input" value={adCountry} onChange={(event) => setAdCountry(event.target.value)}>
+                  {META_REGULAR_AD_COUNTRIES.map((country) => <option value={country} key={country}>{country}</option>)}
+                </select>
+              </label>
+              <label className="muted">สถานะโฆษณา
+                <input className="input" value="Active" readOnly />
+              </label>
+              <section className="row" aria-label="Meta ad search actions">
+                <button type="submit" className="button primary" disabled={adSearchLoading || !settings.token}>{adSearchLoading ? "กำลังค้นหา..." : "ค้นหาโฆษณา"}</button>
+                {adSearchLoading ? <button type="button" className="button" onClick={cancelMetaAdsSearch}>ยกเลิก</button> : null}
+                {adNextCursor ? <button type="button" className="button" disabled={adSearchLoading} onClick={() => void searchMetaAdsLibrary(adNextCursor, true)}>โหลดผลเพิ่ม</button> : null}
+              </section>
+            </form>
+          </details>
+          <details className="section">
+            <summary>เพิ่มโฆษณาด้วย URL</summary>
+            <p className="muted">ใช้เมื่อจับการ์ดจากหน้า Meta ไม่ได้; ถ้ามีลิงก์สินค้า Shopee ระบบจะผูกสินค้าให้</p>
             <form className="grid" onSubmit={(event) => { event.preventDefault(); addManualMetaAdCandidate(); }}>
               <label className="muted">URL โฆษณาใน Meta Ads Library
                 <input className="input" type="url" required value={manualAdLibraryUrl} onChange={(event) => setManualAdLibraryUrl(event.target.value)} placeholder="https://www.facebook.com/ads/library/?id=..." />
               </label>
               <label className="muted">ข้อความโฆษณา (ถ้ามี)
-                <input className="input" value={manualAdTitle} onChange={(event) => setManualAdTitle(event.target.value)} placeholder="ชื่อหรือข้อความที่อ่านจากโฆษณา" />
+                <input className="input" value={manualAdTitle} onChange={(event) => setManualAdTitle(event.target.value)} placeholder="ชื่อหรือข้อความโฆษณา" />
               </label>
               <label className="muted">URL สินค้า Shopee (ถ้าระบุได้)
                 <input className="input" type="url" value={manualAdProductUrl} onChange={(event) => setManualAdProductUrl(event.target.value)} placeholder="https://shopee.co.th/.../i.shop_id.item_id" />
@@ -6416,10 +6523,17 @@ export default function App() {
               </label>
               <button type="submit" className="button primary">เพิ่มโฆษณาในรายการ</button>
             </form>
-          </section>
+          </details>
 
           {adCandidates.length > 0 ? (
             <section className="section">
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                <strong>โฆษณาที่พบ {filteredAdCandidates.length} รายการ · เลือกอยู่ {selectedAdCandidates.length}</strong>
+                <button type="button" className="button" disabled={filteredAdCandidates.length === 0} onClick={selectVisibleAdCandidates}>เลือกทั้งหมดที่แสดง</button>
+                <button type="button" className="button" disabled={selectedAdCandidates.length === 0} onClick={clearSelectedAdCandidates}>ล้างที่เลือก</button>
+                <button type="button" className="button" disabled={selectedAdCandidates.length === 0} onClick={addSelectedAdsToQueue}>เพิ่มที่เลือกเข้า Queue</button>
+                <button type="button" className="button primary" disabled={selectedResolvedAdCandidates.length === 0 || !settings.token} onClick={() => run(sendAdCandidatesToSmartSpec)}>ส่งสินค้าที่เลือกเข้า SmartAIHub</button>
+              </div>
               <strong>ตัวกรองและการเรียงผล</strong>
               <div className="grid">
                 <input className="input" aria-label="ค้นในข้อความโฆษณา" placeholder="ค้นในข้อความโฆษณา" value={adResultKeyword} onChange={(event) => setAdResultKeyword(event.target.value)} />
@@ -6442,10 +6556,13 @@ export default function App() {
           {filteredAdCandidates.slice(0, 50).map((candidate) => {
             const candidateKey = candidateStableKey(candidate);
             const resolved = candidate.adDiscovery?.destinationResolution === "resolved" && Boolean(candidate.externalProductId);
+            const sourceMode = candidate.adDiscovery?.conditions.sourceMode;
+            const sourceLabel = sourceMode === "manual" ? "นำเข้าเอง" : sourceMode === "page" ? "จับจากหน้า Meta" : `Meta API ${candidate.adDiscovery?.conditions.country ?? ""}`;
             return (
               <article className="candidate" key={candidateKey}>
+                <label className="muted"><input type="checkbox" checked={selectedAdCandidateKeys.has(candidateKey)} onChange={() => toggleAdCandidateSelection(candidate)} /> เลือกโฆษณานี้</label>
                 <p><strong>{candidate.title}</strong></p>
-                <p className="muted">พบจากโฆษณา{candidate.adDiscovery?.conditions.sourceMode === "manual" ? " · นำเข้าโดยผู้ใช้" : ` · Meta API ${candidate.adDiscovery?.conditions.country ?? ""}`} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ยังระบุสินค้าไม่ได้"}</p>
+                <p className="muted">{sourceLabel} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ยังระบุสินค้าไม่ได้"}</p>
                 {candidate.priceText || candidate.commissionRateText || candidate.soldCountText ? (
                   <p className="muted">ข้อมูลจากการตรวจสินค้า: ราคา {candidate.priceText ?? "-"} · คอมมิชชัน {candidate.commissionRateText ?? "-"} · ยอดขาย {appendNormalizedCount(candidate.soldCountText) || "-"}</p>
                 ) : null}
@@ -6469,12 +6586,15 @@ export default function App() {
                     <button className="button" onClick={() => addQueue(candidate)}>เพิ่มเข้า Queue</button>
                   </section>
                 ) : (
+                  <details>
+                    <summary className="muted">ผูก URL สินค้าเอง</summary>
                   <form className="row" onSubmit={(event) => { event.preventDefault(); attachManualAdProduct(candidate); }}>
                     <label className="muted">วาง URL สินค้า Shopee
                       <input className="input" type="url" placeholder="https://shopee.co.th/.../i.shop_id.item_id" value={adManualUrls[candidateKey] ?? ""} onChange={(event) => setAdManualUrls((current) => ({ ...current, [candidateKey]: event.target.value }))} />
                     </label>
                     <button className="button" type="submit">ผูกสินค้า</button>
                   </form>
+                  </details>
                 )}
               </article>
             );
