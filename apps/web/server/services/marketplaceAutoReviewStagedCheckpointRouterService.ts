@@ -1815,6 +1815,16 @@ export async function retryStagedAutoReviewInitialization(input: {
   });
 }
 
+export function buildMarketplaceAutoReviewImageTaskRecoveryPredicate(
+  taskIds: readonly string[]
+) {
+  if (taskIds.length === 0) return sql`false`;
+  return sql`id::text IN (${sql.join(
+    taskIds.map(taskId => sql`${taskId}`),
+    sql`, `
+  )})`;
+}
+
 export async function getStagedAutoReviewCheckpointState(
   runId: string,
   auth: StagedCheckpointAuth
@@ -1869,7 +1879,9 @@ export async function getStagedAutoReviewCheckpointState(
       WHERE user_id = ${run.userId}
         AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
         AND media_type = 'image'
-        AND id::text = ANY(${recoveryTaskIds}::text[])
+        AND ${buildMarketplaceAutoReviewImageTaskRecoveryPredicate(
+          recoveryTaskIds
+        )}
         AND (
           parameters->>'__auto_review_run_id' = ${run.id}
           OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}

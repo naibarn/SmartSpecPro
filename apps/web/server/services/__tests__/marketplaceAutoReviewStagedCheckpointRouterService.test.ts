@@ -1,3 +1,4 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const workerJobMocks = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ import {
 } from "../marketplaceAutoReviewStoryArcPlanner";
 import { buildStagedStoryArcPlan } from "./fixtures/stagedStoryArcPlan";
 import {
+  buildMarketplaceAutoReviewImageTaskRecoveryPredicate,
   buildStagedSingleShotRefreshInputForTest as buildSingleShotRefreshInput,
   buildStagedShotPromptContextDigestForTest as buildShotPromptContextDigest,
   classifyStagedDemonstrationTypeForTest,
@@ -64,6 +66,36 @@ function planFixture() {
     referenceManifestHash: "refs-1",
   });
 }
+
+describe("staged image task recovery SQL", () => {
+  const dialect = new PgDialect();
+
+  it.each([
+    { taskIds: ["task-1"], sql: "id::text IN ($1)", params: ["task-1"] },
+    {
+      taskIds: ["task-1", "task-2"],
+      sql: "id::text IN ($1, $2)",
+      params: ["task-1", "task-2"],
+    },
+  ])(
+    "binds each recovery task ID as a scalar parameter",
+    ({ taskIds, sql, params }) => {
+      expect(
+        dialect.sqlToQuery(
+          buildMarketplaceAutoReviewImageTaskRecoveryPredicate(taskIds)
+        )
+      ).toMatchObject({ sql, params });
+    }
+  );
+
+  it("returns a safe predicate for an empty recovery list", () => {
+    expect(
+      dialect.sqlToQuery(
+        buildMarketplaceAutoReviewImageTaskRecoveryPredicate([])
+      )
+    ).toMatchObject({ sql: "false", params: [] });
+  });
+});
 
 describe("bulk worker operation projection", () => {
   it("preserves prompt-only classification for multi-shot video prompt jobs", () => {
