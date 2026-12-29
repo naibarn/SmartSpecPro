@@ -21830,22 +21830,19 @@ export async function getMarketplaceAutoReviewRun(
     ? sql`AND tenant_id = ${run.tenantId}`
     : sql``;
   const queryResult = await db.execute(sql`
-    SELECT id, task_id, media_type, status, model, result_url, parameters
-    FROM media_tasks
-    WHERE user_id = ${run.userId}
-      ${tenantFilter}
-      AND media_type = 'image'
-      AND status = 'completed'
-      AND result_url IS NOT NULL
-      AND BTRIM(result_url) <> ''
-      AND (
-        parameters->>'__auto_review_run_id' = ${run.id}
-        OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
-        OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
-      )
-    ORDER BY created_at DESC
-    LIMIT 100
-  `);
+      SELECT id, task_id, media_type, status, model, result_url, created_at, completed_at, parameters
+      FROM media_tasks
+      WHERE user_id = ${run.userId}
+        ${tenantFilter}
+        AND media_type = 'image'
+        AND (
+          parameters->>'__auto_review_run_id' = ${run.id}
+          OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+          OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+        )
+      ORDER BY created_at DESC
+      LIMIT 100
+    `);
   const resultRecord = asRecord(queryResult);
   const taskRows = (
     Array.isArray(queryResult)

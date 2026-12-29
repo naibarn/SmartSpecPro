@@ -5,7 +5,7 @@ import {
 } from "../marketplaceAutoReviewMediaTaskRecovery";
 
 describe("Marketplace Auto Review media task recovery", () => {
-  it("recovers only completed image results tagged to the requested run", () => {
+  it("recovers linked image tasks only for the exact requested run", () => {
     const refs = recoverMarketplaceAutoReviewImageTaskRefs("run-1", [
       {
         id: "task-1",
@@ -34,7 +34,12 @@ describe("Marketplace Auto Review media task recovery", () => {
         media_type: "image",
         status: "processing",
         result_url: null,
-        parameters: { __auto_review_run_id: "run-1" },
+        parameters: {
+          extra_params: {
+            __auto_review_run_id: "run-1",
+            __unit_id: "staged-shot-2",
+          },
+        },
       },
       {
         id: "task-video",
@@ -59,6 +64,17 @@ describe("Marketplace Auto Review media task recovery", () => {
         resultUrl: "https://media.example/image.png",
         recoveredFromMediaTasks: true,
       },
+      {
+        unitId: "staged-shot-2",
+        mediaType: "image",
+        stageKey: "image_generation",
+        role: "recovered_image",
+        attempt: 1,
+        taskId: "task-pending",
+        model: "",
+        status: "processing",
+        recoveredFromMediaTasks: true,
+      },
     ]);
   });
 
@@ -72,5 +88,37 @@ describe("Marketplace Auto Review media task recovery", () => {
     expect(
       mergeMarketplaceAutoReviewImageTaskRefs(existing, recovered)
     ).toEqual([...existing, recovered[1]]);
+  });
+
+  it("updates a stale task reference when Media History has the completed result", () => {
+    const existing = [
+      {
+        taskId: "task-1",
+        unitId: "shot-1",
+        role: "start_frame",
+        status: "processing",
+      },
+    ];
+    const recovered = [
+      {
+        taskId: "task-1",
+        unitId: "recovered-image-task-1",
+        role: "recovered_image",
+        status: "completed",
+        resultUrl: "/api/storage/files/image-1.png",
+        recoveredFromMediaTasks: true,
+      },
+    ];
+
+    expect(
+      mergeMarketplaceAutoReviewImageTaskRefs(existing, recovered)
+    ).toEqual([
+      {
+        ...existing[0],
+        status: "completed",
+        resultUrl: "/api/storage/files/image-1.png",
+        recoveredFromMediaTasks: true,
+      },
+    ]);
   });
 });

@@ -5,8 +5,23 @@ export type RecoveredMediaTaskRow = {
   status?: unknown;
   model?: unknown;
   result_url?: unknown;
+  created_at?: unknown;
+  completed_at?: unknown;
   parameters?: unknown;
 };
+
+const RECOVERABLE_IMAGE_TASK_STATUSES = new Set([
+  "queued",
+  "pending",
+  "submitted",
+  "processing",
+  "running",
+  "waiting_provider",
+  "completed",
+  "failed",
+  "cancelled",
+  "canceled",
+]);
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -16,6 +31,13 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function timestampText(value: unknown): string {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return value.toISOString();
+  }
+  return cleanText(value);
 }
 
 function taskExtraParams(parameters: unknown): Record<string, unknown> {
@@ -30,14 +52,15 @@ export function recoverMarketplaceAutoReviewImageTaskRefs(
   return rows.flatMap(row => {
     const id = cleanText(row.id);
     const resultUrl = cleanText(row.result_url);
+    const status = cleanText(row.status).toLowerCase();
     const parameters = taskExtraParams(row.parameters);
     const taggedRunId = cleanText(parameters.__auto_review_run_id);
     if (
       !id ||
       taggedRunId !== runId ||
       cleanText(row.media_type) !== "image" ||
-      cleanText(row.status) !== "completed" ||
-      !resultUrl
+      !RECOVERABLE_IMAGE_TASK_STATUSES.has(status) ||
+      (status === "completed" && !resultUrl)
     ) {
       return [];
     }
@@ -58,8 +81,14 @@ export function recoverMarketplaceAutoReviewImageTaskRefs(
         taskId: id,
         ...(providerTaskId ? { providerTaskId } : {}),
         model: cleanText(row.model),
-        status: "completed",
-        resultUrl,
+        status,
+        ...(resultUrl ? { resultUrl } : {}),
+        ...(timestampText(row.created_at)
+          ? { submittedAt: timestampText(row.created_at) }
+          : {}),
+        ...(timestampText(row.completed_at)
+          ? { completedAt: timestampText(row.completed_at) }
+          : {}),
         recoveredFromMediaTasks: true,
       },
     ];
@@ -71,15 +100,43 @@ export function mergeMarketplaceAutoReviewImageTaskRefs(
   recovered: Array<Record<string, unknown>>
 ): unknown[] {
   const existingRefs = Array.isArray(existing) ? existing : [];
-  const taskIds = new Set(
-    existingRefs.map(item => cleanText(asRecord(item).taskId)).filter(Boolean)
+  const recoveredByTaskId = new Map(
+    recovered
+      .map(ref => [cleanText(ref.taskId), ref] as const)
+      .filter(([taskId]) => Boolean(taskId))
   );
+  const mergedTaskIds = new Set<string>();
+  const mergedExisting = existingRefs.map(item => {
+    const current = asRecord(item);
+    const taskId = cleanText(current.taskId);
+    const latest = recoveredByTaskId.get(taskId);
+    if (!taskId || !latest) return item;
+    mergedTaskIds.add(taskId);
+    return {
+      ...current,
+      ...(cleanText(latest.status)
+        ? { status: cleanText(latest.status) }
+        : {}),
+      ...(cleanText(latest.resultUrl)
+        ? { resultUrl: cleanText(latest.resultUrl) }
+        : {}),
+      ...(cleanText(latest.providerTaskId) && !cleanText(current.providerTaskId)
+        ? { providerTaskId: cleanText(latest.providerTaskId) }
+        : {}),
+      ...(cleanText(latest.completedAt)
+        ? { completedAt: cleanText(latest.completedAt) }
+        : {}),
+      ...(latest.recoveredFromMediaTasks === true
+        ? { recoveredFromMediaTasks: true }
+        : {}),
+    };
+  });
   return [
-    ...existingRefs,
+    ...mergedExisting,
     ...recovered.filter(ref => {
       const taskId = cleanText(ref.taskId);
-      if (!taskId || taskIds.has(taskId)) return false;
-      taskIds.add(taskId);
+      if (!taskId || mergedTaskIds.has(taskId)) return false;
+      mergedTaskIds.add(taskId);
       return true;
     }),
   ];

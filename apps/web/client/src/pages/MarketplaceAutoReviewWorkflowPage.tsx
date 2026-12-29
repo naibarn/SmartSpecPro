@@ -18,6 +18,10 @@ import { MarketplaceAutoReviewLegacyDetails } from "@/components/marketplaceCapt
 import { trpc } from "@/lib/trpc";
 import { savedMarketplaceAiCategoryLabel } from "@/lib/marketplaceSavedAiCategory";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
+import {
+  matchesMarketplaceAutoReviewRunId,
+  shouldPollMarketplaceAutoReviewRun,
+} from "@/lib/marketplaceAutoReviewRunPolling";
 import { isMarketplaceAutoReviewNoProductId } from "@shared/marketplaceAutoReview/productContext";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
@@ -147,19 +151,22 @@ export default function MarketplaceAutoReviewWorkflowPage() {
       staleTime: 5_000,
       refetchInterval: query => {
         // A resumed continuation can reopen a failed parent run. Keep polling
-        // after a transient read error instead of freezing on the stale
-        // terminal status that stopped the normal interval.
-        if (query.state.status === "error") return 12_000;
-        const status = (query.state.data as any)?.status;
-        return status &&
-          TERMINAL_STATUSES.has(String(status)) &&
-          !hasPendingSequentialImageEdit(query.state.data)
-          ? false
-          : 12_000;
+        // after a transient read error, and keep polling terminal runs while
+        // their linked image tasks are still waiting in Media History.
+        return shouldPollMarketplaceAutoReviewRun(
+          query.state.data,
+          query.state.status,
+          hasPendingSequentialImageEdit(query.state.data)
+        )
+          ? 12_000
+          : false;
       },
     }
   );
-  const run = runQuery.data as Record<string, any> | undefined;
+  const fetchedRun = runQuery.data as Record<string, any> | undefined;
+  const run = matchesMarketplaceAutoReviewRunId(runId, fetchedRun)
+    ? fetchedRun
+    : undefined;
   const metadata =
     run?.metadataJson && typeof run.metadataJson === "object"
       ? (run.metadataJson as Record<string, any>)
