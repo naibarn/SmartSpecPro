@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts",
     "typecheck": "tsc --noEmit",
     "test:update": "node --import tsx --test src/shared/*.test.ts",
-    "package:web-dashboard": "npm run build && mkdir -p ../web/client/public/releases && python3 -c \"import json, pathlib, zipfile; src=pathlib.Path('dist'); version=json.loads(pathlib.Path('package.json').read_text())['version']; out=pathlib.Path(f'../web/client/public/releases/smartaihub-companion-extension-{version}.zip'); out.unlink(missing_ok=True); z=zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED); [z.write(p, p.relative_to(src)) for p in src.rglob('*') if p.is_file()]; z.close()\" && npm run verify:dashboard-package",
+    "package:web-dashboard": "npm run build && python3 scripts/package-dashboard-zip.py && npm run verify:dashboard-package",
     "verify:dashboard-package": "python3 scripts/verify-dashboard-package.py"
   },
   "dependencies": {
