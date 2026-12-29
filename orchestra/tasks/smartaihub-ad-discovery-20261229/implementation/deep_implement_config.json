@@ -26,16 +26,16 @@
       "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
     },
     "section-03-extension-ad-mode": {
-      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "checkpoint_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
       "status": "checkpointed",
-      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
-      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+      "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
+      "next_action": "Maintain dashboard release 0.1.175; automated Meta Ads Library page extraction remains gated on prior Meta authorization."
     },
     "section-04-smartaihub-web-mode": {
-      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "checkpoint_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
       "status": "checkpointed",
-      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
-      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+      "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438",
+      "next_action": "SmartAIHub web and Extension 0.1.175 are deployed on legacy-debian-dev; retain manual Thai import while Meta page extraction lacks prior authorization."
     }
   },
   "pre_commit": {
@@ -47,14 +47,14 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-29T06:54:25.685085+00:00",
-  "generation": 9,
-  "updated_at": "2026-12-29T08:03:00.780688+00:00",
+  "generation": 11,
+  "updated_at": "2026-12-29T08:20:24.226389+00:00",
   "progress": {
     "active_section": "section-04-smartaihub-web-mode",
-    "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports.",
+    "next_action": "SmartAIHub web and Extension 0.1.175 are deployed on legacy-debian-dev; retain manual Thai import while Meta page extraction lacks prior authorization.",
     "gaps": [
       "Automatic extraction from Meta Ads Library pages requires prior Meta permission; current Thai fallback is user-entered ad and product URLs"
     ],
-    "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1"
+    "merged_main_sha": "2c4e6c74ed40cc46d14729820d90f7613d254438"
   }
 }
