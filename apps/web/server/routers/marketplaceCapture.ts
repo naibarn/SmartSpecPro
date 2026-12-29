@@ -2127,7 +2127,12 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .query(async ({ input, ctx }) => {
       const auth = authFromCtx(ctx);
-      return getMarketplaceAutoReviewRun(input.runId, auth);
+      const run = await getMarketplaceAutoReviewRun(input.runId, auth);
+      if (run?.metadataJson?.planningArchitecture === "staged_two_skill_v2") {
+        await getStagedAutoReviewCheckpointState(input.runId, auth);
+        return getMarketplaceAutoReviewRun(input.runId, auth);
+      }
+      return run;
     }),
 
   listAutoReviewRuns: protectedProcedure
