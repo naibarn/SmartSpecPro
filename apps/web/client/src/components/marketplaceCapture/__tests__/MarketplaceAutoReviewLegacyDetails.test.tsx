@@ -124,6 +124,34 @@ describe("MarketplaceAutoReviewLegacyDetails", () => {
     expect(onCreateStaged).toHaveBeenCalledTimes(1);
   });
 
+  it("explains how to continue when changed product data blocks a legacy run", () => {
+    render(
+      <MarketplaceAutoReviewLegacyDetails
+        productName="สินค้าทดสอบ"
+        onCreateStaged={vi.fn()}
+        run={{
+          id: "mar-legacy-input-changed",
+          status: "running",
+          currentStage: "product_preflight",
+          errorMessage: "Input changed; Marketplace Auto Review recheck required",
+          statusDetail: {
+            state: "input_change_recheck_required",
+            severity: "blocked",
+            safeMessage: "ข้อมูลสินค้าเปลี่ยนหลังเริ่มงาน",
+            nextAction: "ตรวจสินค้าอีกครั้ง",
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText("รอผู้ใช้ตรวจข้อมูล")).toBeTruthy();
+    expect(screen.getByText("งานหยุดรอตรวจข้อมูลสินค้า")).toBeTruthy();
+    expect(screen.getByText("ข้อมูลสินค้าเปลี่ยนหลังเริ่มงาน")).toBeTruthy();
+    expect(
+      screen.getByText(/ให้กด “เริ่มงานใหม่แบบตรวจทีละช็อต” ด้านบน/)
+    ).toBeTruthy();
+  });
+
   it("shows completed provider image refs when an older run never copied them to frame arrays", () => {
     render(
       <MarketplaceAutoReviewLegacyDetails

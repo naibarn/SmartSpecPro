@@ -349,6 +349,7 @@ export type MarketplaceAutoReviewStatus =
   | "queued"
   | "running"
   | "waiting_provider"
+  | "blocked_needs_user"
   | "completed"
   | "failed"
   | "cancelled";
@@ -1025,6 +1026,11 @@ export function isMarketplaceAutoReviewAdvanceClaimableForTest(
   status: MarketplaceAutoReviewStatus
 ): boolean {
   return ADVANCE_CLAIMABLE_RUN_STATUSES.includes(status);
+}
+export function isMarketplaceAutoReviewRunAutoScannableForTest(
+  status: MarketplaceAutoReviewStatus
+): boolean {
+  return ACTIVE_RUN_STATUSES.includes(status);
 }
 const TERMINAL_RUN_STATUSES_FOR_OPERATIONAL_CLEANUP: MarketplaceAutoReviewStatus[] =
   ["completed", "failed", "cancelled"];
@@ -8284,7 +8290,7 @@ async function persistMarketplaceAutoReviewRecheckRequired(params: {
   await updateRun({
     db: params.db,
     runId: params.run.id,
-    status: "running",
+    status: "blocked_needs_user",
     currentStage: "product_preflight",
     stageIndex: stageIndex("product_preflight", stages),
     stageCount: stages.length,

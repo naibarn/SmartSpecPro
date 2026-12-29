@@ -12,8 +12,60 @@ function asRecord(value: unknown): Record<string, any> {
     : {};
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+function text(...values: unknown[]): string {
+  return (
+    values
+      .find(value => typeof value === "string" && value.trim())
+      ?.toString()
+      .trim() ?? ""
+  );
+}
+
+export function isMarketplaceAutoReviewRunAwaitingUserInput(
+  runValue: unknown
+): boolean {
+  const run = asRecord(runValue);
+  if (text(run.status) === "blocked_needs_user") return true;
+
+  const apiProjection = asRecord(run.apiProjection);
+  const timeline = asRecord(run.timeline);
+  const projectedTimeline = asRecord(apiProjection.timeline);
+  const currentStage = text(
+    run.currentStage,
+    timeline.currentStage,
+    projectedTimeline.currentStage
+  );
+  const stages = Array.isArray(run.stages) ? run.stages.map(asRecord) : [];
+  const timelineItems = Array.isArray(timeline.items)
+    ? timeline.items.map(asRecord)
+    : Array.isArray(projectedTimeline.items)
+      ? projectedTimeline.items.map(asRecord)
+      : [];
+  const currentStageRow = stages.find(
+    stage => text(stage.stageKey) === currentStage
+  );
+  const currentTimelineItem = timelineItems.find(
+    item => text(item.stageKey) === currentStage
+  );
+  const currentDetail = asRecord(
+    currentStageRow?.outputJson?.statusDetail ?? currentTimelineItem?.detail
+  );
+  const runDetail = asRecord(
+    run.statusDetail ??
+      apiProjection.statusDetail ??
+      timeline.statusDetail ??
+      projectedTimeline.statusDetail
+  );
+
+  return (
+    text(currentDetail.state) === "input_change_recheck_required" ||
+    text(runDetail.state) === "input_change_recheck_required" ||
+    (currentStage === "product_preflight" &&
+      [
+        text(currentStageRow?.status),
+        text(currentTimelineItem?.status),
+      ].some(status => ["blocked", "blocked_needs_user"].includes(status)))
+  );
 }
 
 function hasPendingImageTaskRecovery(run: Record<string, any>): boolean {
@@ -62,6 +114,12 @@ export function shouldPollMarketplaceAutoReviewRun(
 
   const run = asRecord(runValue);
   const status = text(run.status).toLowerCase();
+  if (
+    status === "blocked_needs_user" ||
+    isMarketplaceAutoReviewRunAwaitingUserInput(run)
+  ) {
+    return false;
+  }
   if (!status || !TERMINAL_RUN_STATUSES.has(status)) return true;
 
   return (

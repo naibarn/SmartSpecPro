@@ -114,6 +114,44 @@ describe("Marketplace Auto Review Feature 117 contracts", () => {
     ).toContain("เฟรม");
   });
 
+  it("keeps input-change holds visible as user-blocked run status", () => {
+    const projection = buildMarketplaceAutoReviewTimelineProjection(
+      {
+        id: "mar_input_changed",
+        productId: "product_1",
+        outputMode: "full_video",
+        status: "blocked_needs_user",
+        currentStage: "product_preflight",
+        metadataJson: {},
+      },
+      [
+        {
+          stageKey: "product_preflight",
+          stageOrder: 1,
+          status: "blocked_needs_user",
+          outputJson: {
+            statusDetail: {
+              state: "input_change_recheck_required",
+              severity: "blocked",
+              stageKey: "product_preflight",
+              reasonCodes: ["product_changed"],
+              safeMessage: "ข้อมูลสินค้าเปลี่ยนหลังเริ่มงาน",
+              nextAction: "เริ่มงานใหม่หลังตรวจสินค้า",
+              userActionRequired: true,
+              retryable: true,
+            },
+          },
+        },
+      ]
+    );
+
+    expect(projection.status).toBe("blocked_needs_user");
+    expect(projection.statusDetail.state).toBe(
+      "input_change_recheck_required"
+    );
+    expect(projection.statusDetail.severity).toBe("blocked");
+  });
+
   it("projects completed provider images as visual QA instead of generic running", () => {
     const projection = buildMarketplaceAutoReviewTimelineProjection(
       {

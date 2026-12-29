@@ -15,6 +15,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { legacyLayerShots } from "@shared/marketplaceAutoReview/legacyLayerShots";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
+import { isMarketplaceAutoReviewRunAwaitingUserInput } from "@/lib/marketplaceAutoReviewRunPolling";
 import { SequentialShotReviewSection } from "./SequentialShotReviewSection";
 import type {
   SequentialShotEditorCardSaveInput,
@@ -135,6 +136,11 @@ function statusPresentation(status: unknown) {
         Icon: XCircle,
       };
     case "blocked_needs_user":
+      return {
+        label: "รอผู้ใช้ตรวจข้อมูล",
+        className: "border-amber-200 bg-amber-50 text-amber-800",
+        Icon: AlertTriangle,
+      };
     case "blocked":
     case "qa_pending":
     case "repairing":
@@ -332,7 +338,10 @@ export function MarketplaceAutoReviewLegacyDetails({
     projectionTimeline.currentStage,
     run.currentStage
   );
-  const status = statusPresentation(run.status);
+  const awaitingUserInput = isMarketplaceAutoReviewRunAwaitingUserInput(run);
+  const status = statusPresentation(
+    awaitingUserInput ? "blocked_needs_user" : run.status
+  );
   const StatusIcon = status.Icon;
   const errorMessage = text(run.errorMessage, statusDetail.safeMessage);
   const [motionOpen, setMotionOpen] = useState(false);
@@ -480,14 +489,31 @@ export function MarketplaceAutoReviewLegacyDetails({
       </section>
 
       {errorMessage &&
-      (run.status === "failed" || statusDetail.severity === "error") ? (
+      (run.status === "failed" ||
+        statusDetail.severity === "error" ||
+        awaitingUserInput) ? (
         <article
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          className={`rounded-xl p-4 text-sm ${
+            awaitingUserInput
+              ? "border border-amber-200 bg-amber-50 text-amber-900"
+              : "border border-red-200 bg-red-50 text-red-800"
+          }`}
           role="alert"
         >
-          <p className="font-semibold">ข้อความจากระบบ</p>
-          <p className="mt-1 leading-6">{errorMessage}</p>
-          {text(statusDetail.nextAction) ? (
+          <p className="font-semibold">
+            {awaitingUserInput ? "งานหยุดรอตรวจข้อมูลสินค้า" : "ข้อความจากระบบ"}
+          </p>
+          <p className="mt-1 leading-6">
+            {text(statusDetail.safeMessage) || errorMessage}
+          </p>
+          {awaitingUserInput ? (
+            <p className="mt-2 text-xs leading-5">
+              ข้อมูลสินค้าหรือภาพอ้างอิงเปลี่ยนหลังเริ่มงาน ระบบหยุดก่อนสร้างสื่อ
+              เพื่อไม่ให้ใช้เครดิตกับข้อมูลเก่า งาน Legacy นี้ไม่มี checkpoint
+              สำหรับเริ่มต่อแบบตรวจทีละขั้น ให้กด “เริ่มงานใหม่แบบตรวจทีละช็อต”
+              ด้านบนเพื่อทำงานต่อด้วยข้อมูลปัจจุบัน
+            </p>
+          ) : text(statusDetail.nextAction) ? (
             <p className="mt-2 text-xs leading-5">
               ทางไปต่อ: {statusDetail.nextAction}
             </p>

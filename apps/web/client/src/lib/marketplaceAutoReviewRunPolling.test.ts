@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isMarketplaceAutoReviewRunAwaitingUserInput,
   matchesMarketplaceAutoReviewRunId,
   shouldPollMarketplaceAutoReviewRun,
 } from "./marketplaceAutoReviewRunPolling";
@@ -66,6 +67,31 @@ describe("Marketplace Auto Review run polling", () => {
     ).toBe(true);
     expect(
       matchesMarketplaceAutoReviewRunId("run-b", { id: "run-a" })
+    ).toBe(false);
+  });
+
+  it("treats an input-change block as waiting for the user and stops polling", () => {
+    const run = {
+      id: "run-blocked",
+      status: "running",
+      currentStage: "product_preflight",
+      statusDetail: {
+        state: "input_change_recheck_required",
+        severity: "blocked",
+      },
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    expect(isMarketplaceAutoReviewRunAwaitingUserInput(run)).toBe(true);
+    expect(shouldPollMarketplaceAutoReviewRun(run)).toBe(false);
+  });
+
+  it("does not resume polling a run persisted as user-blocked", () => {
+    expect(
+      shouldPollMarketplaceAutoReviewRun({
+        id: "run-blocked",
+        status: "blocked_needs_user",
+      })
     ).toBe(false);
   });
 

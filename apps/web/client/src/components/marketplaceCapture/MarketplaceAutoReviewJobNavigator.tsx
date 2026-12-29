@@ -28,6 +28,7 @@ import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   marketplaceAutoContinuationStageLabel,
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
+import { isMarketplaceAutoReviewRunAwaitingUserInput } from "@/lib/marketplaceAutoReviewRunPolling";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   getMarketplaceAutoReviewEmotionLabelForMode,
@@ -339,6 +340,7 @@ function statusDetailState(run: MarketplaceAutoReviewJobSummary): string {
 }
 
 function isWaitingForUser(run: MarketplaceAutoReviewJobSummary): boolean {
+  if (isMarketplaceAutoReviewRunAwaitingUserInput(run)) return true;
   if (!isStagedRun(run)) return false;
   if (["blocked_needs_user", "blocked", "qa_pending"].includes(text(run.status))) {
     return true;

@@ -41,6 +41,7 @@ export const MARKETPLACE_AUTO_REVIEW_RUN_STATUSES = [
   "queued",
   "running",
   "waiting_provider",
+  "blocked_needs_user",
   "completed",
   "failed",
   "cancelled",

@@ -19,6 +19,7 @@ import { trpc } from "@/lib/trpc";
 import { savedMarketplaceAiCategoryLabel } from "@/lib/marketplaceSavedAiCategory";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
 import {
+  isMarketplaceAutoReviewRunAwaitingUserInput,
   matchesMarketplaceAutoReviewRunId,
   shouldPollMarketplaceAutoReviewRun,
 } from "@/lib/marketplaceAutoReviewRunPolling";
@@ -36,6 +37,8 @@ function statusLabel(status: unknown, isStaged = false) {
       return "ยกเลิกแล้ว";
     case "waiting_provider":
       return "รอผลจากผู้ให้บริการ";
+    case "blocked_needs_user":
+      return "รอตรวจข้อมูลก่อนทำต่อ";
     case "queued":
       return "รอเริ่มงาน";
     case "running":
@@ -56,6 +59,8 @@ function statusClass(status: unknown, isStaged = false) {
     case "cancelled":
       return "border-slate-200 bg-slate-100 text-slate-700";
     case "waiting_provider":
+      return "border-amber-200 bg-amber-50 text-amber-800";
+    case "blocked_needs_user":
       return "border-amber-200 bg-amber-50 text-amber-800";
     case "running":
       return isStaged
@@ -282,6 +287,9 @@ export default function MarketplaceAutoReviewWorkflowPage() {
   const videoEditorLink =
     outputLinks.find((link: any) => link.kind === "video_editor") ?? null;
   const status = String(run?.status ?? "");
+  const awaitingUserInput = Boolean(
+    run && isMarketplaceAutoReviewRunAwaitingUserInput(run)
+  );
   const statusUpdatedAt = run?.updatedAt ?? run?.createdAt;
   const statusUpdatedAtMs =
     statusUpdatedAt instanceof Date
@@ -291,12 +299,17 @@ export default function MarketplaceAutoReviewWorkflowPage() {
         : Date.parse(String(statusUpdatedAt ?? ""));
   const statusHeartbeatStale =
     status === "running" &&
+    !awaitingUserInput &&
     (!isStaged ||
       String(metadata.stagedPipeline?.autoContinuation?.status ?? "") ===
         "running") &&
     Number.isFinite(statusUpdatedAtMs) &&
     Date.now() - statusUpdatedAtMs >= 120_000;
-  const displayedStatus = statusHeartbeatStale ? "stale" : status;
+  const displayedStatus = awaitingUserInput
+    ? "blocked_needs_user"
+    : statusHeartbeatStale
+      ? "stale"
+      : status;
   const [cancelArmed, setCancelArmed] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancelMutation =
