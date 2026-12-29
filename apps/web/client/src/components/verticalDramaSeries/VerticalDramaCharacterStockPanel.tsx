@@ -5385,6 +5385,22 @@ export function VerticalDramaCharacterStockPanel({
     clearPreviewPending,
   ]);
 
+  const getPortraitCandidateCount = (characterId: string) => {
+    const selectedCount = portraitCandidateCountByCharacter[characterId];
+    if (selectedCount != null) return selectedCount;
+    const activeBatch = resolveActivePortraitCandidateBatch({
+      characterId,
+      ephemeral: portraitCandidateBatches[characterId],
+      persisted: persistedPortraitCandidateDraftBatches,
+    });
+    return (
+      activeBatch?.candidates.reduce(
+        (count, candidate) => Math.max(count, candidate.index + 1),
+        0
+      ) || 3
+    );
+  };
+
   /** Entry point for the portrait generate button (card grid + selected-
    *  character detail panel) — replaces the previous direct
    *  `generateImageMutation` call. Still gates on `requireModelSelected()`
@@ -5449,7 +5465,7 @@ export function VerticalDramaCharacterStockPanel({
               ...(useCandidateBatch
                 ? {
                     portraitCandidateCount:
-                      portraitCandidateCountByCharacter[characterId] ?? 3,
+                      getPortraitCandidateCount(characterId),
                   }
                 : {}),
               castingCameraFraming:
@@ -5552,7 +5568,10 @@ export function VerticalDramaCharacterStockPanel({
   const handleCharacterPromptCancel = () =>
     setPendingCharacterPromptPreview(null);
 
-  const handlePortraitCandidateBatchConfirm = (characterId: string) => {
+  const handlePortraitCandidateBatchConfirm = (
+    characterId: string,
+    candidateIds?: string[]
+  ) => {
     const batch = resolveActivePortraitCandidateBatch({
       characterId,
       ephemeral: portraitCandidateBatches[characterId],
@@ -5565,15 +5584,23 @@ export function VerticalDramaCharacterStockPanel({
       !requireHermesConnectionOrToast()
     )
       return;
+    const selectedCandidateIds = candidateIds?.length
+      ? new Set(candidateIds)
+      : undefined;
+    const submitCount = selectedCandidateIds?.size ?? batch.candidates.length;
     confirmCharacterCreditAction(
       characterId,
       t(lang, "ยืนยันสร้างภาพตัวเลือก", "Confirm candidate image generation"),
       t(
         lang,
-        "การสร้างภาพตัวเลือกใช้ AI และอาจหักเครดิต ต้องการดำเนินการต่อหรือไม่?",
-        "Generating candidate images uses AI and may spend credits. Continue?"
+        `ระบบจะเรนเดอร์ภาพ ${submitCount} ภาพจาก prompt ที่พร้อมแล้ว และอาจหักเครดิต ต้องการดำเนินการต่อหรือไม่?`,
+        `The system will render ${submitCount} ready prompts and may spend credits. Continue?`
       ),
-      t(lang, "สร้างภาพตัวเลือก", "Generate candidates"),
+      t(
+        lang,
+        `สร้างภาพ ${submitCount} ภาพ`,
+        `Render ${submitCount} images`
+      ),
       () => {
         setPortraitCandidateBatches(prev => ({
           ...prev,
@@ -5581,7 +5608,11 @@ export function VerticalDramaCharacterStockPanel({
             ...batch,
             candidates: batch.candidates.map(candidate => ({
               ...candidate,
-              status: "submitting",
+              status:
+                !selectedCandidateIds ||
+                selectedCandidateIds.has(candidate.candidateId)
+                  ? "submitting"
+                  : candidate.status,
             })),
           },
         }));
@@ -5589,6 +5620,9 @@ export function VerticalDramaCharacterStockPanel({
           seriesId,
           characterId,
           batchId: batch.batchId,
+          ...(selectedCandidateIds
+            ? { candidateIds: [...selectedCandidateIds] }
+            : {}),
           // Always sent (never conditionally spread) — the server now REJECTS
           // image generation without an explicit `selectedImageModelId` (fail-
           // closed, no more silent `DEFAULT_MODELS.image` fallback). Safe to
@@ -6610,6 +6644,9 @@ export function VerticalDramaCharacterStockPanel({
         persisted: persistedPortraitCandidateDraftBatches,
       })
     : undefined;
+  const selectedPortraitCandidateCount = selectedCharacter
+    ? getPortraitCandidateCount(selectedCharacter.characterId)
+    : 3;
   const selectedPortraitCandidateBatches = useMemo(() => {
     if (!selectedCharacter) return [] as VdPortraitCandidateUiBatch[];
     const characterId = selectedCharacter.characterId;
@@ -10138,8 +10175,8 @@ export function VerticalDramaCharacterStockPanel({
                               >
                                 {t(
                                   lang,
-                                  "เลือกจำนวนใบหน้าให้ระบบสร้างพร้อมกัน",
-                                  "Choose how many different faces to generate together"
+                                  "เลือกจำนวน prompt ที่ต้องการสร้าง",
+                                  "Choose how many prompt options to generate"
                                 )}
                               </p>
                               <Grid
@@ -10154,14 +10191,15 @@ export function VerticalDramaCharacterStockPanel({
                                   const selected =
                                     (portraitCandidateCountByCharacter[
                                       selectedCharacter.characterId
-                                    ] ?? 3) === count;
+                                    ] ?? selectedPortraitCandidateCount) ===
+                                    count;
                                   return (
                                     <SelectableCard
                                       key={count}
                                       label={t(
                                         lang,
-                                        `${count} ภาพ`,
-                                        `${count} image${count > 1 ? "s" : ""}`
+                                        `${count} prompt`,
+                                        `${count} prompt${count > 1 ? "s" : ""}`
                                       )}
                                       isSelected={selected}
                                       onChange={isSelected => {
@@ -10397,11 +10435,11 @@ export function VerticalDramaCharacterStockPanel({
                                 lang,
                                 selectedCharacterSupportsCandidateBatch ||
                                 selectedCharacterHasCastingReferences
-                                  ? `สร้างตัวเลือก ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? 3} ภาพ`
+                                  ? `สร้าง prompt ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? selectedPortraitCandidateCount} รายการ`
                                   : "สร้างภาพตัวละคร",
                                 selectedCharacterSupportsCandidateBatch ||
                                 selectedCharacterHasCastingReferences
-                                  ? `Generate ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? 3} candidates`
+                                  ? `Generate ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? selectedPortraitCandidateCount} prompt options`
                                   : "Generate character image"
                               )}
                             </Button>
@@ -10840,6 +10878,32 @@ export function VerticalDramaCharacterStockPanel({
                                         candidate =>
                                           candidate.status === "previewed"
                                       );
+                                    const readyCandidates =
+                                      batch.candidates.filter(
+                                        candidate =>
+                                          candidate.status === "previewed"
+                                      );
+                                    const renderedCount =
+                                      batch.candidates.filter(
+                                        candidate =>
+                                          Boolean(candidate.imageUrl) ||
+                                          [
+                                            "completed",
+                                            "selected",
+                                            "superseded",
+                                          ].includes(candidate.status)
+                                      ).length;
+                                    const processingCount =
+                                      batch.candidates.filter(candidate =>
+                                        ["queued", "submitting"].includes(
+                                          candidate.status
+                                        )
+                                      ).length;
+                                    const failedCount =
+                                      batch.candidates.filter(
+                                        candidate =>
+                                          candidate.status === "failed"
+                                      ).length;
                                     // Once this batch has a winner, the faces the user
                                     // did NOT pick collapse behind a toggle — they were
                                     // showing up next to the chosen one everywhere and
@@ -10907,6 +10971,17 @@ export function VerticalDramaCharacterStockPanel({
                                             )}
                                           </p>
                                         )}
+
+                                        <p
+                                          className="mb-3 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+                                          data-testid="vd-portrait-candidate-count-summary"
+                                        >
+                                          {t(
+                                            lang,
+                                            `Prompt ${batch.candidates.length} รายการ · ได้ภาพแล้ว ${renderedCount} · พร้อมสร้างภาพ ${readyCandidates.length} · กำลังสร้าง ${processingCount} · ล้มเหลว ${failedCount}`,
+                                            `${batch.candidates.length} prompts · ${renderedCount} images ready · ${readyCandidates.length} ready to render · ${processingCount} rendering · ${failedCount} failed`
+                                          )}
+                                        </p>
 
                                         {isActive && (
                                           <PortraitLeadBeautyWarnings
@@ -11373,15 +11448,19 @@ export function VerticalDramaCharacterStockPanel({
                                             </button>
                                           )}
 
-                                        {isPreviewOnly &&
-                                          areAllCandidatesPreviewed && (
+                                        {isActive &&
+                                          readyCandidates.length > 0 && (
                                           <footer className="mt-3 flex flex-wrap items-center gap-2">
                                             <Button
                                               type="button"
                                               size="sm"
                                               onClick={() =>
                                                 handlePortraitCandidateBatchConfirm(
-                                                  selectedCharacter.characterId
+                                                  selectedCharacter.characterId,
+                                                  readyCandidates.map(
+                                                    candidate =>
+                                                      candidate.candidateId
+                                                  )
                                                 )
                                               }
                                               disabled={
@@ -11406,22 +11485,28 @@ export function VerticalDramaCharacterStockPanel({
                                               )}
                                               {t(
                                                 lang,
-                                                `สร้างทั้ง ${batch.candidates.length} ภาพ`,
-                                                `Generate all ${batch.candidates.length} images`
+                                                areAllCandidatesPreviewed
+                                                  ? `เรนเดอร์ภาพทั้งหมด ${readyCandidates.length} ภาพ`
+                                                  : `เรนเดอร์ภาพที่เหลือ ${readyCandidates.length} ภาพ`,
+                                                areAllCandidatesPreviewed
+                                                  ? `Render all ${readyCandidates.length} images`
+                                                  : `Render the remaining ${readyCandidates.length} images`
                                               )}
                                             </Button>
-                                            <Button
-                                              type="button"
-                                              size="sm"
-                                              variant="ghost"
-                                              onClick={() =>
-                                                handlePortraitCandidateBatchCancel(
-                                                  selectedCharacter.characterId
-                                                )
-                                              }
-                                            >
-                                              {t(lang, "ยกเลิก", "Cancel")}
-                                            </Button>
+                                            {areAllCandidatesPreviewed && (
+                                              <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                  handlePortraitCandidateBatchCancel(
+                                                    selectedCharacter.characterId
+                                                  )
+                                                }
+                                              >
+                                                {t(lang, "ยกเลิก", "Cancel")}
+                                              </Button>
+                                            )}
                                             <span className="text-xs text-muted-foreground">
                                               {t(
                                                 lang,
@@ -12512,8 +12597,8 @@ export function VerticalDramaCharacterStockPanel({
                               >
                                 {t(
                                   lang,
-                                  "จำนวนภาพใหม่",
-                                  "Number of new images"
+                                  "จำนวน prompt ที่ต้องการ",
+                                  "Number of prompt options"
                                 )}
                               </p>
                               <Grid
@@ -12528,14 +12613,15 @@ export function VerticalDramaCharacterStockPanel({
                                   const selected =
                                     (portraitCandidateCountByCharacter[
                                       selectedCharacter.characterId
-                                    ] ?? 3) === count;
+                                    ] ?? selectedPortraitCandidateCount) ===
+                                    count;
                                   return (
                                     <SelectableCard
                                       key={count}
                                       label={t(
                                         lang,
-                                        `${count} ภาพ`,
-                                        `${count} image${count > 1 ? "s" : ""}`
+                                        `${count} prompt`,
+                                        `${count} prompt${count > 1 ? "s" : ""}`
                                       )}
                                       isSelected={selected}
                                       onChange={isSelected => {
@@ -12600,8 +12686,8 @@ export function VerticalDramaCharacterStockPanel({
                               )}
                               {t(
                                 lang,
-                                `สร้าง ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? 3} ภาพใหม่`,
-                                `Generate ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? 3} new images`
+                                `สร้าง prompt ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? selectedPortraitCandidateCount} รายการ`,
+                                `Generate ${portraitCandidateCountByCharacter[selectedCharacter.characterId] ?? selectedPortraitCandidateCount} prompt options`
                               )}
                             </Button>
                             {hasReferenceGuidedPortraitCandidates && (

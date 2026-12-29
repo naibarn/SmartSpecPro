@@ -1116,11 +1116,12 @@ export class VerticalDramaCharacterStockService {
     });
   }
 
-  /** Atomically claims a server-issued draft batch exactly once for image submission. */
+  /** Atomically claims all or a selected subset of previewed candidates. */
   async claimPortraitCandidateBatch(
     owner: VerticalDramaCharacterStockOwner,
     characterId: number,
-    batchId: string
+    batchId: string,
+    candidateIds?: readonly string[]
   ): Promise<ClaimedPortraitCandidate[]> {
     return db.transaction(async tx => {
       const rows = await tx
@@ -1172,8 +1173,32 @@ export class VerticalDramaCharacterStockService {
           "Portrait candidate batch is incomplete or contains duplicate candidates."
         );
       }
+      const requestedIds = candidateIds ? new Set(candidateIds) : null;
+      if (requestedIds && requestedIds.size !== candidateIds?.length) {
+        throw new VerticalDramaCharacterStockError(
+          "candidate_integrity_error",
+          "Portrait candidate submission contains duplicate candidates."
+        );
+      }
+      const selectedParsed = requestedIds
+        ? parsed.filter(({ candidate }) =>
+            requestedIds.has(candidate!.candidateId)
+          )
+        : parsed;
       if (
-        candidates.some(
+        selectedParsed.length === 0 ||
+        (requestedIds && selectedParsed.length !== requestedIds.size)
+      ) {
+        throw new VerticalDramaCharacterStockError(
+          "candidate_not_ready",
+          "One or more portrait candidates are unavailable for submission."
+        );
+      }
+      const selectedCandidates = selectedParsed.map(
+        entry => entry.candidate!
+      );
+      if (
+        selectedCandidates.some(
           candidate => new Date(candidate.expiresAt).getTime() <= Date.now()
         )
       ) {
@@ -1182,7 +1207,9 @@ export class VerticalDramaCharacterStockService {
           "Portrait candidate preview expired; generate a fresh batch."
         );
       }
-      if (candidates.some(candidate => candidate.status !== "previewed")) {
+      if (
+        selectedCandidates.some(candidate => candidate.status !== "previewed")
+      ) {
         throw new VerticalDramaCharacterStockError(
           "candidate_batch_claimed",
           "Portrait candidate batch has already been submitted or superseded."
@@ -1190,7 +1217,7 @@ export class VerticalDramaCharacterStockService {
       }
 
       const claimedAt = new Date().toISOString();
-      for (const { row } of parsed) {
+      for (const { row } of selectedParsed) {
         await tx
           .update(verticalDramaCharacterAssets)
           .set({
@@ -1204,7 +1231,7 @@ export class VerticalDramaCharacterStockService {
           .where(eq(verticalDramaCharacterAssets.id, row.id));
       }
 
-      return parsed
+      return selectedParsed
         .map(({ row, candidate }) => ({
           assetLinkId: row.id,
           batchId: candidate!.batchId,
@@ -1412,11 +1439,12 @@ export class VerticalDramaCharacterStockService {
     });
   }
 
-  /** Read the immutable prompt fields for server-side preflight without claiming the batch. */
+  /** Read immutable prompt fields for all or selected candidates before claim. */
   async getPortraitCandidateBatchForPreflight(
     owner: VerticalDramaCharacterStockOwner,
     characterId: number,
-    batchId: string
+    batchId: string,
+    candidateIds?: readonly string[]
   ): Promise<ClaimedPortraitCandidate[]> {
     const rows: Array<{ metadata: unknown }> = await db
       .select({ metadata: verticalDramaCharacterAssets.metadata })
@@ -1438,8 +1466,36 @@ export class VerticalDramaCharacterStockService {
     if (
       !expectedCount ||
       candidates.length !== expectedCount ||
-      candidates.some(
-        candidate => !candidate || candidate.status !== "previewed"
+      candidates.some(candidate => !candidate)
+    ) {
+      throw new VerticalDramaCharacterStockError(
+        "candidate_batch_not_found",
+        "Portrait candidate batch is unavailable for preflight."
+      );
+    }
+    const parsedCandidates = candidates.filter(
+      (candidate): candidate is PortraitCandidatePrivateMetadata =>
+        Boolean(candidate)
+    );
+    const requestedIds = candidateIds ? new Set(candidateIds) : null;
+    if (requestedIds && requestedIds.size !== candidateIds?.length) {
+      throw new VerticalDramaCharacterStockError(
+        "candidate_integrity_error",
+        "Portrait candidate submission contains duplicate candidates."
+      );
+    }
+    const selectedCandidates = requestedIds
+      ? parsedCandidates.filter(candidate =>
+          requestedIds.has(candidate.candidateId)
+        )
+      : parsedCandidates;
+    if (
+      selectedCandidates.length === 0 ||
+      (requestedIds && selectedCandidates.length !== requestedIds.size) ||
+      selectedCandidates.some(
+        candidate =>
+          candidate.status !== "previewed" ||
+          new Date(candidate.expiresAt).getTime() <= Date.now()
       )
     ) {
       throw new VerticalDramaCharacterStockError(
@@ -1447,10 +1503,7 @@ export class VerticalDramaCharacterStockService {
         "Portrait candidate batch is unavailable for preflight."
       );
     }
-    return candidates
-      .filter((candidate): candidate is PortraitCandidatePrivateMetadata =>
-        Boolean(candidate)
-      )
+    return selectedCandidates
       .map(candidate => ({
         assetLinkId: 0,
         batchId: candidate.batchId,

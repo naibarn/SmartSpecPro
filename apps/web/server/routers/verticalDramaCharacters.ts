@@ -2137,16 +2137,21 @@ export const verticalDramaCharactersRouter = router({
     }),
 
   /** Submit server-authored first-portrait candidates as independent image
-   * tasks. Omitting `candidateId` submits the complete preview batch; passing
-   * it submits only that candidate. */
+   * tasks. Omit both candidate selectors to submit the complete preview batch;
+   * use either selector to submit one or more still-previewed candidates. */
   generatePortraitCandidateBatch: verticalDramaProcedure
     .input(
       seriesScope.extend({
         characterId: z.string().min(1),
         batchId: z.string().uuid(),
-        /** When present, submit only this previewed candidate; omitted keeps
-         * the original all-candidates submit behavior. */
+        /** Submit one previewed candidate. */
         candidateId: z.string().trim().min(1).max(128).optional(),
+        /** Submit a selected group of still-previewed candidates from a batch. */
+        candidateIds: z
+          .array(z.string().trim().min(1).max(128))
+          .min(1)
+          .max(5)
+          .optional(),
         // Required — no server-side fallback; caller must explicitly select
         // an image model (fail-closed, see `resolveCharacterImageModelId`).
         selectedImageModelId: z.string().trim().min(1).max(128),
@@ -2188,6 +2193,24 @@ export const verticalDramaCharactersRouter = router({
           (seriesRow.bible as Record<string, unknown> | null) ?? null
         );
       const owner = { tenantId, userId, seriesId };
+      if (input.candidateId && input.candidateIds?.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Submit either one candidate or a candidate group, not both.",
+        });
+      }
+      const requestedCandidateIds =
+        input.candidateIds ??
+        (input.candidateId ? [input.candidateId] : undefined);
+      if (
+        requestedCandidateIds &&
+        new Set(requestedCandidateIds).size !== requestedCandidateIds.length
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Portrait candidate submission contains duplicate candidates.",
+        });
+      }
       const isFaceLinkedVariant =
         character.parentCharacterId != null ||
         character.sharesFaceWithCharacterId != null;
@@ -2201,8 +2224,8 @@ export const verticalDramaCharactersRouter = router({
 
       let candidateCount: number;
       try {
-        candidateCount = input.candidateId
-          ? 1
+        candidateCount = requestedCandidateIds
+          ? requestedCandidateIds.length
           : await verticalDramaCharacterStockService.getPortraitCandidateBatchCount(
               owner,
               characterId,
@@ -2251,7 +2274,8 @@ export const verticalDramaCharactersRouter = router({
           : await verticalDramaCharacterStockService.getPortraitCandidateBatchForPreflight(
               owner,
               characterId,
-              input.batchId
+              input.batchId,
+              input.candidateIds
             );
       } catch (err) {
         mapStockError(err);
@@ -2391,7 +2415,8 @@ export const verticalDramaCharactersRouter = router({
           : await verticalDramaCharacterStockService.claimPortraitCandidateBatch(
               owner,
               characterId,
-              input.batchId
+              input.batchId,
+              input.candidateIds
             );
       } catch (err) {
         mapStockError(err);
@@ -2413,7 +2438,11 @@ export const verticalDramaCharactersRouter = router({
             batchId: input.batchId,
             candidateCount,
             creditCostPerImage,
-            submitMode: input.candidateId ? "single" : "batch",
+            submitMode: input.candidateId
+              ? "single"
+              : input.candidateIds
+                ? "selected_batch"
+                : "batch",
             type: "reservation",
             modelId: resolvedImageModelId,
           },
