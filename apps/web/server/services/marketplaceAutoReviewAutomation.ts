@@ -45,6 +45,11 @@ import { shouldQueueMarketplaceBasicVideo } from "./marketplaceAutoReviewBasicVi
 import { enqueueMarketplaceAutoReviewWorkerJob, findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
 import { getStagedProductFidelity } from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import {
+  recoverMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewStagedShotImages,
+  type RecoveredMediaTaskRow,
+} from "./marketplaceAutoReviewMediaTaskRecovery";
 
 const ACTIVE_WORKER_STATUSES = [
   "pending",
@@ -558,7 +563,70 @@ export async function resumeStagedAutoReviewAutomation(input: {
   if (stagedMetadataStateDigest(metadata) !== input.expectedStateDigest) {
     throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
   }
-  const pipeline = record(metadata.stagedPipeline);
+  let resumeMetadata = metadata;
+  const initialPipeline = record(metadata.stagedPipeline);
+  const initialContinuation = record(initialPipeline.autoContinuation);
+  if (initialContinuation.stage === "images") {
+    const storyboard = record(metadata.stagedSequentialStoryboard);
+    const shots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+    const checkpoints = Array.isArray(storyboard.reviewCheckpoints)
+      ? storyboard.reviewCheckpoints
+      : [];
+    const tasks = record(initialPipeline.tasks);
+    const taskIds = shots.flatMap(shotValue => {
+      const shot = record(shotValue);
+      const shotId = Number(shot.shotId);
+      if (!Number.isSafeInteger(shotId) || shotId <= 0) return [];
+      const hasActiveResult = checkpoints.some(checkpointValue => {
+        const checkpoint = record(checkpointValue);
+        return (
+          checkpoint.kind === "image_result" &&
+          Number(checkpoint.shotId) === shotId &&
+          checkpoint.state !== "superseded"
+        );
+      });
+      const taskId = text(record(tasks[`image:${shotId}`]).taskId);
+      return !hasActiveResult && taskId ? [taskId] : [];
+    });
+    if (taskIds.length > 0) {
+      const taskResult = await db.execute(sql`
+        SELECT id, task_id, media_type, status, model, result_url, created_at, completed_at, parameters
+        FROM media_tasks
+        WHERE user_id = ${run.userId}
+          AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
+          AND id::text = ANY(${taskIds}::text[])
+          AND media_type = 'image'
+          AND (
+            parameters->>'__auto_review_run_id' = ${run.id}
+            OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+            OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+          )
+      `);
+      const taskResultRecord = record(taskResult);
+      const taskRows = (
+        Array.isArray(taskResult)
+          ? taskResult
+          : Array.isArray(taskResultRecord.rows)
+            ? taskResultRecord.rows
+            : []
+      ) as RecoveredMediaTaskRow[];
+      const recoveredRefs = recoverMarketplaceAutoReviewImageTaskRefs(
+        run.id,
+        taskRows
+      );
+      const recoveredMetadata = recoverMarketplaceAutoReviewStagedShotImages(
+        metadata,
+        recoveredRefs
+      );
+      if (
+        StagedSequentialStoryboardMetadataV1Schema.safeParse(recoveredMetadata)
+          .success
+      ) {
+        resumeMetadata = recoveredMetadata;
+      }
+    }
+  }
+  const pipeline = record(resumeMetadata.stagedPipeline);
   const continuation = record(pipeline.autoContinuation);
   const staleRunningContinuation = isMarketplaceAutoContinuationStale({
     status: continuation.status,
@@ -689,7 +757,7 @@ export async function resumeStagedAutoReviewAutomation(input: {
     },
   };
   const nextMetadata = {
-    ...metadata,
+    ...resumeMetadata,
     stagedPipeline: {
       ...pipeline,
       autoContinuation: nextContinuation,

@@ -1,4 +1,5 @@
 import { buildProductionStableHash } from "../../shared/mediaProduction";
+import { buildStagedCheckpoint } from "./marketplaceAutoReviewStoryArcPlanner";
 
 export type RecoveredMediaTaskRow = {
   id?: unknown;
@@ -209,6 +210,9 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
 
   const storyboard = asRecord(metadata.stagedSequentialStoryboard);
   const rawShots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+  const rawCheckpoints = Array.isArray(storyboard.reviewCheckpoints)
+    ? storyboard.reviewCheckpoints
+    : [];
   const stagedPipeline = asRecord(metadata.stagedPipeline);
   const taskRecords = asRecord(stagedPipeline.tasks);
   if (rawShots.length === 0) return metadata;
@@ -220,6 +224,7 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
   );
   let changed = false;
   const nextTasks = { ...taskRecords };
+  const nextCheckpoints = [...rawCheckpoints];
   const nextShots = rawShots.map(rawShot => {
     const shot = asRecord(rawShot);
     const shotId = Number(shot.shotId);
@@ -262,14 +267,92 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
       };
       changed = true;
     }
-    if (currentUrl && currentHash) return rawShot;
+    let nextShot = shot;
+    if (!currentUrl || !currentHash) {
+      changed = true;
+      nextShot = {
+        ...shot,
+        imageArtifactUrl: nextUrl,
+        ...(nextHash ? { imageArtifactHash: nextHash } : {}),
+      };
+    }
 
-    changed = true;
-    return {
-      ...shot,
-      imageArtifactUrl: nextUrl,
-      ...(nextHash ? { imageArtifactHash: nextHash } : {}),
-    };
+    // A recovered artifact can fill a missing result checkpoint only when it
+    // still matches the exact approved prompt and reference set. Never
+    // replace an active result checkpoint: that may represent a user's
+    // rejection or an explicit review decision.
+    const imageResultCheckpoints = rawCheckpoints
+      .map(asRecord)
+      .filter(
+        checkpoint =>
+          checkpoint.kind === "image_result" &&
+          Number(checkpoint.shotId) === shotId
+      );
+    const hasActiveImageResult = imageResultCheckpoints.some(
+      checkpoint => checkpoint.state !== "superseded"
+    );
+    const promptCheckpoint = rawCheckpoints
+      .map(asRecord)
+      .filter(
+        checkpoint =>
+          checkpoint.kind === "image_prompt" &&
+          Number(checkpoint.shotId) === shotId &&
+          checkpoint.state === "approved"
+      )
+      .sort((a, b) => Number(b.revision) - Number(a.revision))[0];
+    const referenceManifestHash = cleanText(storyboard.referenceManifestHash);
+    const model = cleanText(promptCheckpoint?.approvedModel);
+    const provider = cleanText(promptCheckpoint?.approvedProvider);
+    const promptMatches = Boolean(
+      promptCheckpoint &&
+      cleanText(promptCheckpoint.contentHash) &&
+      cleanText(promptCheckpoint.contentHash) ===
+        cleanText(shot.imagePromptHash) &&
+      promptCheckpoint.approvedHash === promptCheckpoint.contentHash &&
+      promptCheckpoint.approvedSafetyVerdict === "passed" &&
+      referenceManifestHash &&
+      promptCheckpoint.approvedReferenceManifestHash ===
+        referenceManifestHash &&
+      model &&
+      provider &&
+      (!cleanText(recovered.model) || cleanText(recovered.model) === model)
+    );
+    const artifactMatches = nextUrl === resultUrl && nextHash === recoveredHash;
+    if (
+      !hasActiveImageResult &&
+      promptMatches &&
+      artifactMatches &&
+      ["image_prompt_awaiting", "image_result_awaiting"].includes(
+        cleanText(shot.state)
+      )
+    ) {
+      const latestResultRevision = imageResultCheckpoints.reduce(
+        (highest, checkpoint) =>
+          Math.max(highest, Number(checkpoint.revision) || 0),
+        0
+      );
+      const revision = Math.max(
+        1,
+        Number(storyboard.planRevision) || 1,
+        latestResultRevision + 1
+      );
+      nextCheckpoints.push(
+        buildStagedCheckpoint({
+          checkpointId: `image-result:recovered:${taskId}:shot-${shotId}:r${revision}`,
+          kind: "image_result",
+          shotId,
+          revision,
+          contentHash: recoveredHash,
+          model,
+          provider,
+          estimatedCredits: 0,
+          referenceManifestHash,
+        })
+      );
+      nextShot = { ...nextShot, state: "image_result_awaiting" };
+      changed = true;
+    }
+    return changed ? nextShot : rawShot;
   });
 
   if (!changed) return metadata;
@@ -278,6 +361,7 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
     stagedSequentialStoryboard: {
       ...storyboard,
       shots: nextShots,
+      reviewCheckpoints: nextCheckpoints,
     },
     stagedPipeline: {
       ...stagedPipeline,

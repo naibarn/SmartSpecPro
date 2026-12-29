@@ -7,6 +7,7 @@ import {
   recoverMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewStagedShotImages,
 } from "../marketplaceAutoReviewMediaTaskRecovery";
+import { buildProductionStableHash } from "../../../shared/mediaProduction";
 
 describe("Marketplace Auto Review media task recovery", () => {
   it("recovers linked image tasks only for the exact requested run", () => {
@@ -213,6 +214,186 @@ describe("Marketplace Auto Review media task recovery", () => {
       resultUrl: "/api/storage/files/shot-1.png",
     });
     expect(tasks["image:2"].status).toBe("waiting_provider");
+  });
+
+  it("rebuilds a missing image result checkpoint from the exact completed staged shot task", () => {
+    const resultUrl = "/api/storage/files/shot-1.png";
+    const taskId = "task-1";
+    const contentHash = buildProductionStableHash({ taskId, url: resultUrl });
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedSequentialStoryboard: {
+        planRevision: 7,
+        referenceManifestHash: "references-v1",
+        shots: [
+          {
+            shotId: 1,
+            revision: 3,
+            state: "image_prompt_awaiting",
+            imagePrompt: "approved image prompt",
+            imagePromptHash: "prompt-hash-1",
+            imageArtifactUrl: resultUrl,
+            imageArtifactHash: contentHash,
+          },
+        ],
+        reviewCheckpoints: [
+          {
+            checkpointId: "image-prompt:run-1:shot-1:r7",
+            kind: "image_prompt",
+            scope: "shot",
+            shotId: 1,
+            state: "approved",
+            revision: 7,
+            contentHash: "prompt-hash-1",
+            approvedHash: "prompt-hash-1",
+            approvedByUserId: 11,
+            approvedAt: "2026-12-29T01:00:00.000Z",
+            consumedAt: null,
+            consumedByOperationId: null,
+            rejectionReasonCode: null,
+            estimatedCredits: 0,
+            approvedModel: "google-banana-3",
+            approvedProvider: "google",
+            approvedSafetyVerdict: "passed",
+            approvedReferenceManifestHash: "references-v1",
+          },
+        ],
+      },
+      stagedPipeline: {
+        tasks: {
+          "image:1": {
+            taskId,
+            status: "completed",
+            resultUrl,
+          },
+        },
+      },
+    };
+
+    const restored = recoverMarketplaceAutoReviewStagedShotImages(metadata, [
+      {
+        taskId,
+        unitId: "staged-shot-1",
+        status: "completed",
+        resultUrl,
+        model: "google-banana-3",
+        recoveredFromMediaTasks: true,
+      },
+    ]);
+    const storyboard = restored.stagedSequentialStoryboard as any;
+    const resultCheckpoint = storyboard.reviewCheckpoints.find(
+      (checkpoint: any) => checkpoint.kind === "image_result"
+    );
+
+    expect(resultCheckpoint).toMatchObject({
+      kind: "image_result",
+      shotId: 1,
+      state: "awaiting",
+      contentHash,
+      approvedModel: "google-banana-3",
+      approvedProvider: "google",
+      approvedSafetyVerdict: "passed",
+      approvedReferenceManifestHash: "references-v1",
+      estimatedCredits: 0,
+    });
+    expect(storyboard.shots[0].state).toBe("image_result_awaiting");
+    expect(
+      recoverMarketplaceAutoReviewStagedShotImages(restored, [
+        {
+          taskId,
+          unitId: "staged-shot-1",
+          status: "completed",
+          resultUrl,
+          model: "google-banana-3",
+          recoveredFromMediaTasks: true,
+        },
+      ])
+    ).toBe(restored);
+  });
+
+  it("does not replace a rejected image result checkpoint during recovery", () => {
+    const resultUrl = "/api/storage/files/shot-1.png";
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedSequentialStoryboard: {
+        planRevision: 7,
+        referenceManifestHash: "references-v1",
+        shots: [
+          {
+            shotId: 1,
+            revision: 3,
+            state: "image_prompt_awaiting",
+            imagePrompt: "approved image prompt",
+            imagePromptHash: "prompt-hash-1",
+            imageArtifactUrl: resultUrl,
+            imageArtifactHash: buildProductionStableHash({
+              taskId: "task-1",
+              url: resultUrl,
+            }),
+          },
+        ],
+        reviewCheckpoints: [
+          {
+            checkpointId: "image-prompt:run-1:shot-1:r7",
+            kind: "image_prompt",
+            scope: "shot",
+            shotId: 1,
+            state: "approved",
+            revision: 7,
+            contentHash: "prompt-hash-1",
+            approvedHash: "prompt-hash-1",
+            approvedByUserId: 11,
+            approvedAt: "2026-12-29T01:00:00.000Z",
+            consumedAt: null,
+            consumedByOperationId: null,
+            rejectionReasonCode: null,
+            estimatedCredits: 0,
+            approvedModel: "google-banana-3",
+            approvedProvider: "google",
+            approvedSafetyVerdict: "passed",
+            approvedReferenceManifestHash: "references-v1",
+          },
+          {
+            checkpointId: "image-result:run-1:shot-1:r7",
+            kind: "image_result",
+            scope: "shot",
+            shotId: 1,
+            state: "rejected",
+            revision: 7,
+            contentHash: "previous-result-hash",
+            approvedHash: null,
+            approvedByUserId: null,
+            approvedAt: null,
+            consumedAt: null,
+            consumedByOperationId: null,
+            rejectionReasonCode: "image_quality",
+            estimatedCredits: 0,
+            approvedModel: "google-banana-3",
+            approvedProvider: "google",
+            approvedSafetyVerdict: "passed",
+            approvedReferenceManifestHash: "references-v1",
+          },
+        ],
+      },
+      stagedPipeline: {
+        tasks: {
+          "image:1": { taskId: "task-1", status: "completed", resultUrl },
+        },
+      },
+    };
+
+    const restored = recoverMarketplaceAutoReviewStagedShotImages(metadata, [
+      {
+        taskId: "task-1",
+        unitId: "staged-shot-1",
+        status: "completed",
+        resultUrl,
+      },
+    ]);
+
+    expect(
+      (restored.stagedSequentialStoryboard as any).reviewCheckpoints
+    ).toEqual((metadata.stagedSequentialStoryboard as any).reviewCheckpoints);
   });
 
   it("selects only the exact completed post-image task awaiting brand review", () => {
