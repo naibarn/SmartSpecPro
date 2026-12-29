@@ -89,8 +89,6 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
   const [isCreating, setIsCreating] = useState(false);
   const [runnerSlow, setRunnerSlow] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const approvalTab = useRef<Window | null>(null);
-  const openedRelayId = useRef<string | null>(null);
   const relayRequestedAt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -135,37 +133,8 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
     };
   }, [canCreate]);
 
-  const updateWaitingTab = (message: string) => {
-    const tab = approvalTab.current;
-    if (!tab || tab.closed) return;
-    try {
-      tab.document.body.textContent = message;
-    } catch {
-      // The in-app status remains available if the tab cannot be updated.
-    }
-  };
-
-  const openApprovalTab = () => {
-    const existing = approvalTab.current;
-    if (existing && !existing.closed) {
-      existing.focus();
-      return;
-    }
-    const tab = window.open("about:blank", "_blank");
-    if (!tab) return;
-    approvalTab.current = tab;
-    try {
-      tab.opener = null;
-      tab.document.title = t("sidebar.runnerPairingTabTitle");
-      tab.document.body.textContent = t("sidebar.runnerPairingWaiting");
-    } catch {
-      // Keep the returned link available in Chat if the blank tab cannot be updated.
-    }
-  };
-
   const createRelay = async () => {
     if (isCreating || !canCreate) return;
-    openApprovalTab();
     setIsCreating(true);
     setErrorKey(null);
     setRunnerSlow(false);
@@ -180,9 +149,6 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       });
       setRelay(next);
     } catch (error) {
-      const tab = approvalTab.current;
-      if (tab && !tab.closed) tab.close();
-      approvalTab.current = null;
       setErrorKey(errorMessageKey(error instanceof Error ? error.message : "request_failed"));
     } finally {
       setIsCreating(false);
@@ -208,7 +174,6 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
             relayRequestedAt.current ??= Date.now();
             if (Date.now() - relayRequestedAt.current >= 20_000) {
               setRunnerSlow(true);
-              updateWaitingTab(t("sidebar.runnerPairingRunnerSlow"));
             }
           } else {
             setRunnerSlow(false);
@@ -228,26 +193,7 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [relay?.relayId, relay?.status, t]);
-
-  useEffect(() => {
-    const url = relay?.verificationUriComplete;
-    if (!url || !isSafeApprovalUrl(url) || openedRelayId.current === relay?.relayId) return;
-    openedRelayId.current = relay?.relayId ?? null;
-    const tab = approvalTab.current;
-    if (!tab || tab.closed) return;
-    try {
-      tab.location.replace(url);
-      approvalTab.current = null;
-    } catch {
-      // The visible link below remains available when navigation is blocked.
-    }
-  }, [relay?.relayId, relay?.verificationUriComplete]);
-
-  useEffect(() => () => {
-    const tab = approvalTab.current;
-    if (tab && !tab.closed && !openedRelayId.current) tab.close();
-  }, []);
+  }, [relay?.relayId, relay?.status]);
 
   if (!canCreate) return null;
 
@@ -261,7 +207,11 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       ? "sidebar.runnerPairingApproved"
       : relay?.status === "expired" || relay?.status === "failed"
         ? "sidebar.runnerPairingExpired"
-        : null;
+        : relay?.status === "link_ready" && relay.verificationUriComplete
+          ? "sidebar.runnerPairingInvalidLink"
+          : relay?.status === "link_ready"
+            ? "sidebar.runnerPairingWaiting"
+            : null;
   const connectionStatusKey = runnerStatusUnavailable
     ? "sidebar.runnerConnectionStatusUnavailable"
     : !runnerConnection
@@ -297,7 +247,7 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
         size="sm"
         width="100%"
         isLoading={isCreating}
-        isDisabled={isCreating || relay?.status === "link_ready"}
+        isDisabled={isCreating || (relay?.status === "link_ready" && Boolean(safeApprovalUrl))}
         onClick={() => void createRelay()}
       />
       {errorKey ? <Text type="supporting" role="alert">{t(errorKey)}</Text> : null}
