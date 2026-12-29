@@ -3588,12 +3588,12 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "staged_social_product_reference_required",
+    });
+  }
   if (storyBasedImageCopy && !storyReference) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "staged_social_story_reference_required",
-    });
-  }
     });
   }
   const savedSocialCaption = record(
@@ -3641,9 +3641,9 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   const descriptionAlreadyEnhanced = Boolean(
     stagedTextOrEmpty(savedSocialCaption.imageAdCopyDescriptionEnrichedAt) ||
       productDescriptionWasEnriched
-    !storyBasedImageCopy &&
   );
   if (
+    !storyBasedImageCopy &&
     !descriptionAlreadyEnhanced &&
     run.productId &&
     !isMarketplaceAutoReviewNoProductId(run.productId) &&
@@ -6773,11 +6773,11 @@ function resolveStagedSocialCaptionContext(
   const anchors = record(base.referenceAnchors);
   const contentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode: plan.contentMode ?? anchors.contentMode,
+    legacyEmotionalDirection: anchors.emotionalDirection,
+  });
   const productLinked = Boolean(
     run.productId && !isMarketplaceAutoReviewNoProductId(run.productId)
   );
-    legacyEmotionalDirection: anchors.emotionalDirection,
-  });
   const conceptOptions = Array.isArray(plan.conceptOptions)
     ? plan.conceptOptions.map(record)
     : [];
