@@ -1,0 +1,60 @@
+{
+  "plugin_root": "/home/dev/.codex/skills/deep-implement",
+  "sections_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/smartaihub-ad-discovery-20261229/sections",
+  "target_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "state_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/smartaihub-ad-discovery-20261229/implementation",
+  "git_root": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "commit_style": "conventional",
+  "test_command": "uv run pytest",
+  "sections": [
+    "section-01-backend-meta-source",
+    "section-02-candidate-normalization",
+    "section-03-extension-ad-mode",
+    "section-04-smartaihub-web-mode"
+  ],
+  "sections_state": {
+    "section-01-backend-meta-source": {
+      "status": "checkpointed",
+      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports.",
+      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1"
+    },
+    "section-02-candidate-normalization": {
+      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "status": "checkpointed",
+      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+    },
+    "section-03-extension-ad-mode": {
+      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "status": "checkpointed",
+      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+    },
+    "section-04-smartaihub-web-mode": {
+      "checkpoint_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "status": "checkpointed",
+      "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1",
+      "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports."
+    }
+  },
+  "pre_commit": {
+    "present": false,
+    "type": "none",
+    "config_file": null,
+    "native_hook": null,
+    "may_modify_files": false,
+    "detected_formatters": []
+  },
+  "created_at": "2026-12-29T06:54:25.685085+00:00",
+  "generation": 9,
+  "updated_at": "2026-12-29T08:03:00.780688+00:00",
+  "progress": {
+    "active_section": "section-04-smartaihub-web-mode",
+    "next_action": "Keep Meta page extraction disabled unless prior Meta authorization is obtained; use the EU Ads Archive API and manual Thai imports.",
+    "gaps": [
+      "Automatic extraction from Meta Ads Library pages requires prior Meta permission; current Thai fallback is user-entered ad and product URLs"
+    ],
+    "merged_main_sha": "2c9ab789570b90ab1792ece009cf6f37fbe72ac1"
+  }
+}
