@@ -503,6 +503,43 @@ export const imageCandidateSchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
+const metaAdLibraryUrlSchema = z.string().url().max(4096).refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && !url.username
+      && !url.password
+      && /(^|\.)facebook\.com$/i.test(url.hostname)
+      && url.pathname === "/ads/library/"
+      && /^\d{1,40}$/.test(url.searchParams.get("id") ?? "")
+      && Array.from(url.searchParams.keys()).every((key) => key === "id" || key === "country");
+  } catch {
+    return false;
+  }
+}, "Expected a validated HTTPS Meta Ads Library URL");
+
+const adDiscoveryMetadataSchema = z.object({
+  source: z.literal("meta_ads_library"),
+  productKey: z.string().max(260).optional(),
+  titleFromAd: z.string().max(500).optional(),
+  scannedAt: z.string().datetime(),
+  conditions: z.object({
+    searchTerms: z.string().max(100).optional(),
+    country: z.string().regex(/^[A-Z]{2}$/).optional(),
+    sourceMode: z.enum(["api", "manual"]).optional(),
+    activeStatus: z.literal("ACTIVE").optional(),
+  }),
+  ads: z.array(z.object({
+    libraryId: z.string().regex(/^\d{1,40}$/),
+    libraryUrl: metaAdLibraryUrlSchema,
+    startedOn: z.string().max(64).optional(),
+    daysRunning: z.number().int().min(0).optional(),
+  })).max(200),
+  adCount: z.number().int().min(0).max(200),
+  affiliateCheckStatus: z.enum(["not_checked", "checking", "checked", "failed"]),
+  destinationResolution: z.enum(["resolved", "manual_needed"]),
+});
+
 export const categoryCandidateSchema = z.object({
   platform: z.enum(marketplacePlatforms),
   sourceUrl: z.string().url(),
@@ -533,6 +570,7 @@ export const categoryCandidateSchema = z.object({
   boundingBox: domRectLikeSchema.optional(),
   score: z.number().int().min(0).max(100).default(0),
   scoreReasons: z.array(z.string().max(200)).default([]),
+  adDiscovery: adDiscoveryMetadataSchema.optional(),
 });
 
 export const createMarketplaceCaptureDraftSchema = z.object({

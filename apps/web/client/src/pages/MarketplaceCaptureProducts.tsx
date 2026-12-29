@@ -912,6 +912,9 @@ export default function MarketplaceCaptureProducts() {
                 <h1 className="truncate text-lg font-bold">{copy.title}</h1>
                 <p className="line-clamp-2 text-xs text-slate-500 sm:line-clamp-1">{copy.subtitle}</p>
               </div>
+              <AstryxLink href="/marketplace-capture/ads" isStandalone>
+                ค้นหาจากโฆษณา
+              </AstryxLink>
             </div>
             <LocaleToggle className="hidden sm:inline-flex" />
           </div>

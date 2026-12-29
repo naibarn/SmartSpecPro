@@ -61,6 +61,7 @@ from app.api import (
     oauth,  # OAuth Social Login
     telegram_webhook,  # Telegram bot webhook for account linking
     meta_oauth,  # Meta Pages OAuth flow
+    meta_ad_library,  # Meta Ads Archive search for Companion product discovery
     meta_pages,  # Meta Pages internal management
     meta_analytics,  # Meta Page and post Insights
     meta_messages,  # Meta internal outbound message send API
@@ -397,6 +398,7 @@ app.include_router(media_advanced.router, prefix="/api/v1/media/tasks", tags=["M
 app.include_router(webhooks.router, prefix="/api/v1", tags=["Webhooks"])
 app.include_router(telegram_webhook.router, prefix="/webhook", tags=["Telegram Webhook"])
 app.include_router(meta_oauth.router, tags=["Meta OAuth"])
+app.include_router(meta_ad_library.router, tags=["Meta Ads Library"])
 app.include_router(meta_pages.router, tags=["Meta Pages"])
 app.include_router(meta_analytics.router, tags=["Meta Analytics"])
 app.include_router(meta_webhooks.router, tags=["Meta Webhooks"])

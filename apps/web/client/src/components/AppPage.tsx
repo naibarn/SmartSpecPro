@@ -42,9 +42,15 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { Card } from "@astryxdesign/core/Card";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table } from "@astryxdesign/core/Table";
+import { Link } from "@astryxdesign/core/Link";
 
 // Pages use this facade so app-wide layouts keep a single Astryx entrypoint.
-export { HStack, VStack, Heading, Text, Section, ProgressBar, TabList, Tab, TextArea, Card, Grid, Collapsible, StatusDot };
+export { HStack, VStack, Heading, Text, Section, ProgressBar, TabList, Tab, TextArea, Card, Grid, Collapsible, StatusDot, TextInput, DateInput, Selector, Table, Link, Banner };
+export type { ISODateString } from "@astryxdesign/core/Calendar";
 export { AstryxButton as AppButton };
 
 /** A single breadcrumb entry. Omit `href` for a non-link (plain text) crumb. */

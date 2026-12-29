@@ -7,6 +7,7 @@ import {
   parseSoldCount,
   parseThaiPrice,
   marketplaceCaptureInsightSyncSchema,
+  categoryCandidateSchema,
   marketplaceConfirmProductSchema,
   marketplaceServerInsightGenerationSchema,
   marketplaceServerInsightGenerationResponseSchema,
@@ -17,6 +18,41 @@ import {
 } from "./marketplaceCapture";
 
 describe("marketplace capture parsers", () => {
+  it("preserves validated optional Meta ad provenance on uploaded product candidates", () => {
+    const candidate = categoryCandidateSchema.parse({
+      platform: "shopee",
+      sourceUrl: "https://shopee.co.th/product/1/2",
+      title: "ข้อความโฆษณา: Lamp",
+      url: "https://shopee.co.th/product/1/2",
+      score: 0,
+      scoreReasons: [],
+      adDiscovery: {
+        source: "meta_ads_library",
+        scannedAt: "2026-12-29T00:00:00.000Z",
+        conditions: { sourceMode: "manual" },
+        ads: [{ libraryId: "12345", libraryUrl: "https://www.facebook.com/ads/library/?id=12345" }],
+        adCount: 1,
+        affiliateCheckStatus: "not_checked",
+        destinationResolution: "resolved",
+      },
+    });
+    expect(candidate.adDiscovery?.ads[0]?.libraryId).toBe("12345");
+    expect(() => categoryCandidateSchema.parse({
+      ...candidate,
+      adDiscovery: {
+        ...candidate.adDiscovery,
+        ads: [{ libraryId: "12345", libraryUrl: "https://facebook.com.attacker.example/ads/library/?id=12345" }],
+      },
+    })).toThrow();
+    expect(() => categoryCandidateSchema.parse({
+      ...candidate,
+      adDiscovery: {
+        ...candidate.adDiscovery,
+        ads: [{ libraryId: "12345", libraryUrl: "https://www.facebook.com/ads/library/?id=12345&access_token=secret" }],
+      },
+    })).toThrow();
+  });
+
   it("parses Thai marketplace price text", () => {
     expect(parseThaiPrice("฿74")).toBe(74);
     expect(parseThaiPrice("฿ 1,250.50")).toBe(1250.5);

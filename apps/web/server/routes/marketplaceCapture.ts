@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "../db";
+import { fetchWithResilience } from "../_core/fetchWithResilience";
 import {
   libraryItems,
   marketplaceAutoReviewRuns,
@@ -30,10 +31,12 @@ import {
   listMarketplaceInsightsByProduct,
   syncMarketplaceInsight,
 } from "../services/marketplaceInsightService";
-import { getMarketplaceCaptureConfig, isAllowedMarketplaceOrigin } from "../services/marketplaceCaptureConfig";
+import { getMarketplaceCaptureConfig, isAllowedMarketplaceOrigin, marketplaceCaptureError } from "../services/marketplaceCaptureConfig";
 import { requireMarketplaceAuth } from "../services/marketplaceExtensionAuthService";
+import { getAppRuntimeConfig, getPreferredInternalToken } from "../services/appRuntimeConfig";
 import { marketplaceOwnerTenantScope } from "../services/marketplaceTenantScope";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
+import { requireMarketplaceAdsDiscoveryAuth } from "../services/marketplaceAdsDiscoveryAuth";
 import { consumeSocialGrowthCompanionHandoff } from "../services/socialGrowth/productIntelligence";
 import { getProductionSpace, isProductionSpaceStorageUnavailable } from "../services/productionSpaceService";
 import {
@@ -117,6 +120,18 @@ const productHistoryLookupQuerySchema = z.object({
   externalProductId: optionalLookupText(128),
   externalShopId: optionalLookupText(128),
   sourceUrl: optionalLookupText(2048),
+});
+
+const META_REGULAR_AD_COUNTRIES = [
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR",
+  "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+] as const;
+
+const metaAdLibrarySearchSchema = z.object({
+  searchTerms: z.string().trim().min(1).max(100).default("shopee.co.th"),
+  country: z.enum(META_REGULAR_AD_COUNTRIES).default("FR"),
+  cursor: z.string().trim().min(1).max(512).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
 });
 
 function marketplaceCors(req: Request, res: Response, next: NextFunction) {
@@ -1360,6 +1375,78 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
     try {
       const auth = await requireMarketplaceAuth(req, "marketplace:capture");
       res.status(201).json(await saveMarketplaceCandidateBatch(req.body, auth));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/ads-discovery/meta/search", async (req, res) => {
+    try {
+      const auth = await requireMarketplaceAdsDiscoveryAuth(req);
+      const input = metaAdLibrarySearchSchema.parse(req.body ?? {});
+      const [runtime, internalToken] = await Promise.all([
+        getAppRuntimeConfig(),
+        getPreferredInternalToken(),
+      ]);
+      if (!internalToken) {
+        throw marketplaceCaptureError("meta_ads_service_unavailable", "Meta ad search is temporarily unavailable", 503, true);
+      }
+      const upstreamAbort = new AbortController();
+      const abortIfClientClosed = () => {
+        if (!res.writableEnded) upstreamAbort.abort();
+      };
+      res.once("close", abortIfClientClosed);
+      let upstream: Awaited<ReturnType<typeof fetchWithResilience>>;
+      try {
+        upstream = await fetchWithResilience(
+          `${runtime.pythonBackendUrl}/api/internal/meta/ads-library/search`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-internal-token": internalToken,
+            },
+            body: JSON.stringify({
+              tenant_id: auth.tenantId,
+              user_id: auth.userId,
+              search_terms: input.searchTerms,
+              country: input.country,
+              ...(input.cursor ? { after: input.cursor } : {}),
+              limit: input.limit,
+            }),
+            timeoutMs: 20_000,
+            retryPolicy: "transient",
+            label: "marketplaceCapture.metaAdsLibrarySearch",
+            signal: upstreamAbort.signal,
+          },
+        );
+      } catch (error) {
+        if (upstreamAbort.signal.aborted) return;
+        throw error;
+      } finally {
+        res.off("close", abortIfClientClosed);
+      }
+      let payload: Record<string, unknown>;
+      try {
+        const body = await upstream.json();
+        payload = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
+      } catch {
+        payload = {};
+      }
+      if (!upstream.ok) {
+        const detail = typeof payload.detail === "string" ? payload.detail : "Meta ad search could not be completed";
+        const status = upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502;
+        return res.status(status).json({
+          error: {
+            code: typeof payload.code === "string" ? payload.code : "meta_ads_search_failed",
+            message: sanitizeMarketplaceErrorMessage(detail),
+            retryable: status === 429 || status >= 500,
+            requestId: res.locals.requestId ?? undefined,
+          },
+        });
+      }
+      res.setHeader("cache-control", "no-store");
+      return res.json(payload);
     } catch (error) {
       sendError(res, error);
     }

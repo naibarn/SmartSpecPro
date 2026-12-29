@@ -2,6 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import type { CategoryProductCandidate, ImageCandidate, PageDetection, ProductCapturePayload } from "../shared/types";
 import {
+  attachShopeeProductUrl,
+  createManualMetaAdCandidate,
+  mergeAdDiscoveryMetadata,
+  META_REGULAR_AD_COUNTRIES,
+  normalizeMetaAdsToCandidates,
+  type MetaAdsLibraryAd,
+} from "../shared/metaAdDiscovery";
+import {
   PRODUCT_REFERENCE_CATEGORY_OPTIONS,
   inferProductReferenceCategory,
   normalizeProductReferenceCategory,
@@ -73,6 +81,10 @@ interface CandidateFilters {
   freeShippingOnly: boolean;
   excludeSponsored: boolean;
 }
+
+type ProductSourceMode = "normal" | "ads";
+type AdAffiliateFilter = "all" | "checked" | "not_checked" | "extra_commission" | "no_extra_commission";
+type AdSortMode = "ads" | "oldest" | "newest" | "days" | "commission" | "sales";
 
 interface EditableProduct {
   productName: string;
@@ -1940,6 +1952,8 @@ function normalizedAffiliateUrl(value: string | null | undefined): string | null
 
 function candidateStableKey(candidate: CategoryProductCandidate): string {
   if (candidate.externalProductId) return `${candidate.platform}:product:${candidate.externalShopId || "*"}:${candidate.externalProductId}`;
+  const libraryId = candidate.adDiscovery?.ads[0]?.libraryId;
+  if (libraryId) return `${candidate.platform}:meta-ad:${libraryId}`;
   const urlKey = candidateUrlIdentityKey(candidate);
   if (urlKey) return `${candidate.platform}:url:${urlKey}`;
   const contentKey = candidateContentKey(candidate);
@@ -1954,6 +1968,7 @@ function candidateIdentity(candidate: CategoryProductCandidate) {
 function candidateMergeKeys(candidate: CategoryProductCandidate): string[] {
   const keys: string[] = [];
   if (candidate.externalProductId) keys.push(`${candidate.platform}:product:${candidate.externalShopId || "*"}:${candidate.externalProductId}`);
+  for (const ad of candidate.adDiscovery?.ads ?? []) keys.push(`${candidate.platform}:meta-ad:${ad.libraryId}`);
   const urlKey = candidateUrlIdentityKey(candidate);
   if (urlKey) keys.push(`${candidate.platform}:url:${urlKey}`);
   const contentKey = candidateContentKey(candidate);
@@ -2001,6 +2016,7 @@ function mergeCandidateRecord(previous: CategoryProductCandidate, candidate: Cat
     score,
     scoreReasons: Array.from(new Set([...(previous.scoreReasons ?? []), ...(candidate.scoreReasons ?? [])])),
     position: Math.min(previous.position ?? candidate.position, candidate.position ?? previous.position),
+    adDiscovery: mergeAdDiscoveryMetadata(previous.adDiscovery, candidate.adDiscovery),
   };
 }
 
@@ -2039,8 +2055,14 @@ function candidateListSignature(candidates: CategoryProductCandidate[]) {
       candidate.title,
       candidate.priceText,
       candidate.soldCountText,
+      candidate.commissionRatePercent,
+      candidate.commissionRateText,
+      candidate.affiliateLinkAvailable,
+      ...(candidate.badges ?? []),
+      candidate.adDiscovery?.affiliateCheckStatus,
       candidate.imageUrl,
       ...(candidate.imageUrls ?? []),
+      ...(candidate.adDiscovery?.ads.map((ad) => ad.libraryId) ?? []),
     ].filter(Boolean).join("~"))
     .join("|");
 }
@@ -2403,6 +2425,28 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<PanelTab>("capture");
   const [page, setPage] = useState<PageDetection | null>(null);
   const [candidates, setCandidates] = useState<CategoryProductCandidate[]>([]);
+  const [productSourceMode, setProductSourceMode] = useState<ProductSourceMode>("normal");
+  const [adSearchTerms, setAdSearchTerms] = useState("shopee.co.th");
+  const [adCountry, setAdCountry] = useState("FR");
+  const [adCandidates, setAdCandidates] = useState<CategoryProductCandidate[]>([]);
+  const [adNextCursor, setAdNextCursor] = useState<string | null>(null);
+  const [adScannedCount, setAdScannedCount] = useState(0);
+  const [adScannedAt, setAdScannedAt] = useState("");
+  const [adSearchLoading, setAdSearchLoading] = useState(false);
+  const [adSearchError, setAdSearchError] = useState("");
+  const [adResultKeyword, setAdResultKeyword] = useState("");
+  const [adMultiOnly, setAdMultiOnly] = useState(false);
+  const [adMinDays, setAdMinDays] = useState("");
+  const [adAffiliateFilter, setAdAffiliateFilter] = useState<AdAffiliateFilter>("all");
+  const [adMinCommission, setAdMinCommission] = useState("");
+  const [adMinSales, setAdMinSales] = useState("");
+  const [adSortMode, setAdSortMode] = useState<AdSortMode>("ads");
+  const [adManualUrls, setAdManualUrls] = useState<Record<string, string>>({});
+  const [manualAdLibraryUrl, setManualAdLibraryUrl] = useState("");
+  const [manualAdProductUrl, setManualAdProductUrl] = useState("");
+  const [manualAdTitle, setManualAdTitle] = useState("");
+  const [manualAdStartedOn, setManualAdStartedOn] = useState("");
+  const adSearchAbortRef = useRef<AbortController | null>(null);
   const [ignoredUrls, setIgnoredUrls] = useState<Set<string>>(new Set());
   const [queue, setQueue] = useState<CategoryProductCandidate[]>([]);
   const [filters, setFilters] = useState<CandidateFilters>({
@@ -3176,16 +3220,120 @@ export default function App() {
       .sort((a, b) => b.score - a.score);
   }, [candidates, filters, ignoredUrls]);
 
+  const filteredAdCandidates = useMemo(() => {
+    const keyword = adResultKeyword.trim().toLocaleLowerCase();
+    const minDays = Number(adMinDays) || 0;
+    const minCommission = Number(adMinCommission) || 0;
+    const minSales = Number(adMinSales) || 0;
+    return adCandidates
+      .filter((item) => Boolean(item.adDiscovery))
+      .filter((item) => !keyword || `${item.title} ${item.adDiscovery?.titleFromAd ?? ""}`.toLocaleLowerCase().includes(keyword))
+      .filter((item) => !adMultiOnly || (item.adDiscovery?.adCount ?? 0) > 1)
+      .filter((item) => !minDays || (item.adDiscovery?.ads.some((ad) => (ad.daysRunning ?? -1) >= minDays) ?? false))
+      .filter((item) => {
+        const checkStatus = item.adDiscovery?.affiliateCheckStatus ?? "not_checked";
+        const hasExtraCommission = item.badges.some((badge) => /extra[_\s-]?commission/i.test(badge));
+        if (adAffiliateFilter === "checked") return checkStatus === "checked";
+        if (adAffiliateFilter === "not_checked") return checkStatus === "not_checked";
+        if (adAffiliateFilter === "extra_commission") return checkStatus === "checked" && hasExtraCommission;
+        if (adAffiliateFilter === "no_extra_commission") return checkStatus === "checked" && !hasExtraCommission;
+        return true;
+      })
+      .filter((item) => !minCommission || (item.commissionRatePercent ?? 0) >= minCommission)
+      .filter((item) => !minSales || (item.soldCountValue ?? parseNumber(item.soldCountText) ?? 0) >= minSales)
+      .sort((left, right) => {
+        if (adSortMode === "oldest" || adSortMode === "newest") {
+          const leftStart = Math.min(...(left.adDiscovery?.ads ?? []).map((ad) => Date.parse(ad.startedOn ?? "") || Number.POSITIVE_INFINITY));
+          const rightStart = Math.min(...(right.adDiscovery?.ads ?? []).map((ad) => Date.parse(ad.startedOn ?? "") || Number.POSITIVE_INFINITY));
+          return adSortMode === "oldest" ? leftStart - rightStart : rightStart - leftStart;
+        }
+        if (adSortMode === "days") {
+          const leftDays = Math.max(...(left.adDiscovery?.ads ?? []).map((ad) => ad.daysRunning ?? -1));
+          const rightDays = Math.max(...(right.adDiscovery?.ads ?? []).map((ad) => ad.daysRunning ?? -1));
+          return rightDays - leftDays;
+        }
+        if (adSortMode === "commission") return (right.commissionRatePercent ?? -1) - (left.commissionRatePercent ?? -1);
+        if (adSortMode === "sales") return (right.soldCountValue ?? parseNumber(right.soldCountText) ?? -1) - (left.soldCountValue ?? parseNumber(left.soldCountText) ?? -1);
+        return (right.adDiscovery?.adCount ?? 0) - (left.adDiscovery?.adCount ?? 0);
+      });
+  }, [adAffiliateFilter, adCandidates, adMinCommission, adMinDays, adMinSales, adMultiOnly, adResultKeyword, adSortMode]);
+
+  const resolvedAdCandidates = useMemo(
+    () => filteredAdCandidates.filter((candidate) => candidate.adDiscovery?.destinationResolution === "resolved" && candidate.externalProductId && candidate.externalShopId),
+    [filteredAdCandidates],
+  );
+
   useEffect(() => {
-    if (activeTab !== "products" || filteredCandidates.length === 0) return;
+    if (candidates.length === 0 || adCandidates.length === 0) return;
+    const updated = adCandidates.map((adCandidate) => {
+      if (!adCandidate.externalProductId || !adCandidate.externalShopId || !adCandidate.adDiscovery) return adCandidate;
+      const affiliateCandidate = candidates.find((candidate) =>
+        candidate.externalProductId === adCandidate.externalProductId
+        && candidate.externalShopId === adCandidate.externalShopId,
+      );
+      if (!affiliateCandidate) return adCandidate;
+      const merged = mergeCandidateRecord(adCandidate, affiliateCandidate);
+      const withAffiliateState = {
+        ...merged,
+        adDiscovery: merged.adDiscovery ? {
+          ...merged.adDiscovery,
+          affiliateCheckStatus: affiliateCandidate.commissionRateText || affiliateCandidate.commissionRatePercent != null || affiliateCandidate.affiliateUrl
+            ? "checked" as const
+            : merged.adDiscovery.affiliateCheckStatus,
+        } : undefined,
+      };
+      return candidateListSignature([withAffiliateState]) === candidateListSignature([adCandidate]) ? adCandidate : withAffiliateState;
+    });
+    if (updated.some((candidate, index) => candidate !== adCandidates[index])) {
+      setAdCandidates(mergeCandidates([], updated));
+    }
+  }, [adCandidates, candidates]);
+
+  useEffect(() => {
+    const productId = product?.externalProductId;
+    const shopId = product?.externalShopId;
+    if (!productId || !shopId) return;
+    const hasAffiliateEvidence = Boolean(product.commissionRateText || product.commissionRatePercent != null || product.affiliateUrl);
+    const updateCandidate = (candidate: CategoryProductCandidate): CategoryProductCandidate => {
+      if (candidate.externalProductId !== productId || candidate.externalShopId !== shopId || !candidate.adDiscovery) return candidate;
+      return {
+        ...candidate,
+        priceText: product.priceCurrentText || candidate.priceText,
+        soldCountText: product.soldCountText || candidate.soldCountText,
+        soldCountValue: product.soldCountValue ?? candidate.soldCountValue,
+        ratingText: product.ratingScoreText || candidate.ratingText,
+        commissionRatePercent: product.commissionRatePercent ?? candidate.commissionRatePercent,
+        commissionRateText: product.commissionRateText || candidate.commissionRateText,
+        affiliateUrl: product.affiliateUrl || candidate.affiliateUrl,
+        adDiscovery: {
+          ...candidate.adDiscovery,
+          affiliateCheckStatus: hasAffiliateEvidence ? "checked" : candidate.adDiscovery.affiliateCheckStatus,
+        },
+      };
+    };
+    setAdCandidates((current) => {
+      const updated = current.map(updateCandidate);
+      return updated.some((candidate, index) => candidate !== current[index]) ? mergeCandidates([], updated) : current;
+    });
+    setQueue((current) => {
+      const updated = current.map(updateCandidate);
+      if (!updated.some((candidate, index) => candidate !== current[index])) return current;
+      const next = mergeCandidates([], updated);
+      saveQueue(next).catch(() => undefined);
+      return next;
+    });
+  }, [product?.commissionRatePercent, product?.commissionRateText, product?.externalProductId, product?.externalShopId, product?.affiliateUrl, product?.priceCurrentText, product?.ratingScoreText, product?.soldCountText, product?.soldCountValue]);
+
+  useEffect(() => {
+    if (activeTab !== "products" || productSourceMode !== "normal" || filteredCandidates.length === 0) return;
     const timer = window.setTimeout(() => {
       void prepareProductTabMediaFiles(filteredCandidates);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [activeTab, filteredCandidates]);
+  }, [activeTab, filteredCandidates, productSourceMode]);
 
   useEffect(() => {
-    if (activeTab !== "products" || candidates.length > 0 || !isScannableListPage(page) || !page?.url) return;
+    if (activeTab !== "products" || productSourceMode !== "normal" || candidates.length > 0 || !isScannableListPage(page) || !page?.url) return;
     if (forceCaptureReviewUntilRef.current > Date.now()) return;
     if (autoProductListScanUrlRef.current === page.url) return;
     autoProductListScanUrlRef.current = page.url;
@@ -3193,7 +3341,7 @@ export default function App() {
       void run(scanCategory);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [activeTab, candidates.length, page?.pageType, page?.url]);
+  }, [activeTab, candidates.length, page?.pageType, page?.url, productSourceMode]);
 
   useEffect(() => {
     if (!product || forceCaptureReviewUntilRef.current <= Date.now()) return;
@@ -3811,6 +3959,7 @@ export default function App() {
         }
         : item;
       setCandidates((current) => mergeCandidates([], current.map(updateCandidate)));
+      setAdCandidates((current) => mergeCandidates([], current.map(updateCandidate)));
       setQueue((current) => {
         const next = mergeCandidates([], current.map(updateCandidate));
         saveQueue(next).catch(() => undefined);
@@ -3883,6 +4032,112 @@ export default function App() {
     });
     if (!response.ok) throw new Error(await response.text());
     setStatus(`Sent ${filteredCandidates.length} candidates`);
+  }
+
+  async function searchMetaAdsLibrary(cursor?: string, append = false) {
+    const searchTerms = adSearchTerms.trim();
+    if (!searchTerms) {
+      setAdSearchError("กรุณาใส่คำค้นโฆษณา");
+      return;
+    }
+    adSearchAbortRef.current?.abort();
+    const controller = new AbortController();
+    adSearchAbortRef.current = controller;
+    setAdSearchLoading(true);
+    setAdSearchError("");
+    try {
+      const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/ads-discovery/meta/search`, {
+        method: "POST",
+        headers: await extensionAuthHeaders("application/json"),
+        body: JSON.stringify({ searchTerms, country: adCountry, cursor, limit: 50 }),
+        signal: controller.signal,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = payload?.error?.message || payload?.detail || "Meta Ads Library search could not be completed";
+        throw new Error(String(message));
+      }
+      const ads = Array.isArray(payload?.ads) ? payload.ads as MetaAdsLibraryAd[] : [];
+      const scannedAt = new Date().toISOString();
+      const normalized = normalizeMetaAdsToCandidates({
+        ads,
+        conditions: { sourceMode: "api", searchTerms, country: adCountry, activeStatus: "ACTIVE" },
+        scannedAt,
+      });
+      setAdCandidates((current) => {
+        const base = append ? current : current.filter((candidate) => candidate.adDiscovery?.conditions.sourceMode === "manual");
+        return mergeCandidates(base, normalized);
+      });
+      setAdNextCursor(typeof payload?.nextCursor === "string" ? payload.nextCursor : null);
+      setAdScannedCount((current) => append ? current + (Number(payload?.scannedCount) || ads.length) : Number(payload?.scannedCount) || ads.length);
+      setAdScannedAt(scannedAt);
+    } catch (requestError) {
+      if (requestError instanceof DOMException && requestError.name === "AbortError") return;
+      setAdSearchError(requestError instanceof Error ? requestError.message : "Meta Ads Library search failed");
+    } finally {
+      if (adSearchAbortRef.current === controller) {
+        adSearchAbortRef.current = null;
+        setAdSearchLoading(false);
+      }
+    }
+  }
+
+  function cancelMetaAdsSearch() {
+    adSearchAbortRef.current?.abort();
+    adSearchAbortRef.current = null;
+    setAdSearchLoading(false);
+  }
+
+  function attachManualAdProduct(candidate: CategoryProductCandidate) {
+    const key = candidateStableKey(candidate);
+    const attached = attachShopeeProductUrl(candidate, adManualUrls[key] ?? "");
+    if (!attached) {
+      setAdSearchError("ลิงก์ต้องเป็นสินค้า Shopee ประเทศไทยที่มีรหัสร้านและรหัสสินค้า");
+      return;
+    }
+    setAdSearchError("");
+    setAdCandidates((current) => mergeCandidates([], current.map((item) => candidateStableKey(item) === key ? attached : item)));
+    setAdManualUrls((current) => ({ ...current, [key]: "" }));
+  }
+
+  function addManualMetaAdCandidate() {
+    const candidate = createManualMetaAdCandidate({
+      libraryUrl: manualAdLibraryUrl,
+      productUrl: manualAdProductUrl,
+      title: manualAdTitle,
+      startedOn: manualAdStartedOn,
+      conditions: { sourceMode: "manual" },
+      scannedAt: new Date().toISOString(),
+    });
+    if (!candidate) {
+      setAdSearchError("กรุณาใส่ลิงก์ Meta Ads Library ที่มี Ad Library ID และ URL สินค้า Shopee ที่ถูกต้อง (ถ้ามี)");
+      return;
+    }
+    setAdSearchError("");
+    setAdCandidates((current) => mergeCandidates(current, [candidate]));
+    setManualAdLibraryUrl("");
+    setManualAdProductUrl("");
+    setManualAdTitle("");
+    setManualAdStartedOn("");
+  }
+
+  async function sendAdCandidatesToSmartSpec() {
+    if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
+    if (resolvedAdCandidates.length === 0) throw new Error("ไม่มีสินค้าที่ระบุรหัส Shopee แล้ว");
+    const sourceUrl = resolvedAdCandidates[0]?.canonicalUrl || resolvedAdCandidates[0]?.url || await getActiveTabUrl();
+    if (!sourceUrl) throw new Error("ไม่พบ URL ของโฆษณาต้นทาง");
+    const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/category-candidates`, {
+      method: "POST",
+      headers: await extensionAuthHeaders("application/json"),
+      body: JSON.stringify({
+        platform: "shopee",
+        sourceUrl,
+        filters: { source: "meta_ads_library", searchTerms: adSearchTerms, country: adCountry },
+        candidates: resolvedAdCandidates.slice(0, 100),
+      }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    setStatus(`Sent ${resolvedAdCandidates.length} resolved ad candidates`);
   }
 
   function addQueue(candidate: CategoryProductCandidate) {
@@ -5990,6 +6245,16 @@ export default function App() {
 
       {activeTab === "products" ? (
       <div className="tab-panel" role="tabpanel" aria-label="Product List">
+        <section className="section">
+          <p><strong>แหล่งค้นหาสินค้า</strong></p>
+          <nav className="row" aria-label="Product discovery source">
+            <button type="button" className={productSourceMode === "normal" ? "button primary" : "button"} aria-pressed={productSourceMode === "normal"} onClick={() => setProductSourceMode("normal")}>ค้นหาปกติ</button>
+            <button type="button" className={productSourceMode === "ads" ? "button primary" : "button"} aria-pressed={productSourceMode === "ads"} onClick={() => setProductSourceMode("ads")}>สินค้าที่มีโฆษณา</button>
+          </nav>
+        </section>
+
+        {productSourceMode === "normal" ? (
+        <section>
         <div className="section">
           <div className="row">
             <div>
@@ -6099,6 +6364,123 @@ export default function App() {
         ) : (
           <div className="section muted">Scan a category, search, or shop page to collect product recommendations.</div>
         )}
+        </section>
+        ) : null}
+
+        {productSourceMode === "ads" ? (
+        <section className="section">
+          <strong>ค้นหาสินค้าจาก Meta Ads Library</strong>
+          <p className="muted">ค้นผ่าน API ได้เฉพาะโฆษณาทั่วไปที่ส่งใน EU ตามขอบเขตของ Meta; โฆษณาไทยให้นำเข้าลิงก์เองโดยไม่อ่านหน้าเว็บหรือ session ของ Meta</p>
+          <form className="grid" onSubmit={(event) => { event.preventDefault(); void searchMetaAdsLibrary(); }}>
+            <label className="muted">คำค้น
+              <input className="input" value={adSearchTerms} maxLength={100} onChange={(event) => setAdSearchTerms(event.target.value)} placeholder="shopee.co.th" />
+            </label>
+            <label className="muted">ประเทศ
+              <select className="input" value={adCountry} onChange={(event) => setAdCountry(event.target.value)}>
+                {META_REGULAR_AD_COUNTRIES.map((country) => <option value={country} key={country}>{country}</option>)}
+              </select>
+            </label>
+            <label className="muted">สถานะโฆษณา
+              <input className="input" value="Active" readOnly />
+            </label>
+            <section className="row" aria-label="Meta ad search actions">
+              <button type="submit" className="button primary" disabled={adSearchLoading || !settings.token}>{adSearchLoading ? "กำลังค้นหา..." : "ค้นหาโฆษณา"}</button>
+              {adSearchLoading ? <button type="button" className="button" onClick={cancelMetaAdsSearch}>ยกเลิก</button> : null}
+              {adNextCursor ? <button type="button" className="button" disabled={adSearchLoading} onClick={() => void searchMetaAdsLibrary(adNextCursor, true)}>โหลดผลเพิ่ม</button> : null}
+              <button type="button" className="button" disabled={resolvedAdCandidates.length === 0} onClick={() => run(sendAdCandidatesToSmartSpec)}>ส่งสินค้าที่ระบุแล้ว</button>
+            </section>
+          </form>
+          {!settings.token ? <p className="warning">เชื่อมต่อ Extension กับ SmartAIHub ก่อนค้นหา</p> : null}
+          {adSearchError ? <p className="warning" role="alert">{adSearchError}</p> : null}
+          {adScannedAt ? (
+            <p className="muted">สแกนเมื่อ {formatDateTime(adScannedAt)} · คำค้น “{adSearchTerms}” · ประเทศ {adCountry} · Active · อ่านได้ {adScannedCount} โฆษณาในผลค้นหานี้</p>
+          ) : null}
+          <p className="warning">การค้นผ่าน API ไม่ครอบคลุมโฆษณาสินค้าทั่วไปในไทย; จำนวนโฆษณาไม่ใช่ยอดขายหรือหลักฐานผลประกอบการ</p>
+
+          <section className="section" aria-label="Import an ad manually">
+            <strong>นำเข้าโฆษณาไทยด้วยตนเอง</strong>
+            <p className="muted">เปิด Meta Ads Library, คัดลอก URL ของโฆษณาที่ต้องการ แล้ววางด้านล่าง; ถ้ามี URL สินค้า Shopee ระบบจะสร้าง candidate ให้ตรวจ Affiliate ต่อ</p>
+            <button type="button" className="button" onClick={() => chrome.tabs.create({ url: "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=TH&q=shopee.co.th" })}>เปิด Meta Ads Library ประเทศไทย</button>
+            <form className="grid" onSubmit={(event) => { event.preventDefault(); addManualMetaAdCandidate(); }}>
+              <label className="muted">URL โฆษณาใน Meta Ads Library
+                <input className="input" type="url" required value={manualAdLibraryUrl} onChange={(event) => setManualAdLibraryUrl(event.target.value)} placeholder="https://www.facebook.com/ads/library/?id=..." />
+              </label>
+              <label className="muted">ข้อความโฆษณา (ถ้ามี)
+                <input className="input" value={manualAdTitle} onChange={(event) => setManualAdTitle(event.target.value)} placeholder="ชื่อหรือข้อความที่อ่านจากโฆษณา" />
+              </label>
+              <label className="muted">URL สินค้า Shopee (ถ้าระบุได้)
+                <input className="input" type="url" value={manualAdProductUrl} onChange={(event) => setManualAdProductUrl(event.target.value)} placeholder="https://shopee.co.th/.../i.shop_id.item_id" />
+              </label>
+              <label className="muted">วันที่เริ่มแสดง (ถ้ามี)
+                <input className="input" type="date" value={manualAdStartedOn} onChange={(event) => setManualAdStartedOn(event.target.value)} />
+              </label>
+              <button type="submit" className="button primary">เพิ่มโฆษณาในรายการ</button>
+            </form>
+          </section>
+
+          {adCandidates.length > 0 ? (
+            <section className="section">
+              <strong>ตัวกรองและการเรียงผล</strong>
+              <div className="grid">
+                <input className="input" aria-label="ค้นในข้อความโฆษณา" placeholder="ค้นในข้อความโฆษณา" value={adResultKeyword} onChange={(event) => setAdResultKeyword(event.target.value)} />
+                <label className="muted"><input type="checkbox" checked={adMultiOnly} onChange={(event) => setAdMultiOnly(event.target.checked)} /> มีโฆษณาหลายรายการ</label>
+                <input className="input" aria-label="จำนวนวันโฆษณาขั้นต่ำ" inputMode="numeric" placeholder="วันโฆษณาขั้นต่ำ" value={adMinDays} onChange={(event) => setAdMinDays(event.target.value)} />
+                <select className="input" aria-label="สถานะตรวจ Affiliate" value={adAffiliateFilter} onChange={(event) => setAdAffiliateFilter(event.target.value as AdAffiliateFilter)}>
+                  <option value="all">ทุกสถานะ Affiliate</option><option value="checked">ตรวจ Affiliate แล้ว</option><option value="not_checked">ยังไม่ได้ตรวจ</option><option value="extra_commission">มี Extra Commission</option><option value="no_extra_commission">ไม่มี Extra Commission</option>
+                </select>
+                <input className="input" aria-label="ค่าคอมขั้นต่ำ" inputMode="decimal" placeholder="ค่าคอมขั้นต่ำ %" value={adMinCommission} onChange={(event) => setAdMinCommission(event.target.value)} />
+                <input className="input" aria-label="ยอดขายขั้นต่ำ" inputMode="numeric" placeholder="ยอดขายขั้นต่ำ" value={adMinSales} onChange={(event) => setAdMinSales(event.target.value)} />
+                <select className="input" aria-label="เรียงลำดับผลโฆษณา" value={adSortMode} onChange={(event) => setAdSortMode(event.target.value as AdSortMode)}>
+                  <option value="ads">จำนวนโฆษณามากสุด</option><option value="oldest">เริ่มโฆษณาเก่าสุด</option><option value="newest">เริ่มโฆษณาใหม่สุด</option><option value="days">แสดงมานานสุด</option><option value="commission">ค่าคอมสูงสุด</option><option value="sales">ยอดขายสูงสุด</option>
+                </select>
+              </div>
+            </section>
+          ) : null}
+
+          {adCandidates.length === 0 && adScannedAt && !adSearchLoading ? <p className="muted">ไม่พบโฆษณาในผลที่ API ส่งกลับสำหรับเงื่อนไขนี้; การครอบคลุมของ Meta อาจไม่ครบ</p> : null}
+          {adCandidates.length > 0 && filteredAdCandidates.length === 0 ? <p className="muted">ไม่มีรายการตรงกับตัวกรองปัจจุบัน</p> : null}
+          {filteredAdCandidates.slice(0, 50).map((candidate) => {
+            const candidateKey = candidateStableKey(candidate);
+            const resolved = candidate.adDiscovery?.destinationResolution === "resolved" && Boolean(candidate.externalProductId);
+            return (
+              <article className="candidate" key={candidateKey}>
+                <p><strong>{candidate.title}</strong></p>
+                <p className="muted">พบจากโฆษณา{candidate.adDiscovery?.conditions.sourceMode === "manual" ? " · นำเข้าโดยผู้ใช้" : ` · Meta API ${candidate.adDiscovery?.conditions.country ?? ""}`} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ยังระบุสินค้าไม่ได้"}</p>
+                {candidate.priceText || candidate.commissionRateText || candidate.soldCountText ? (
+                  <p className="muted">ข้อมูลจากการตรวจสินค้า: ราคา {candidate.priceText ?? "-"} · คอมมิชชัน {candidate.commissionRateText ?? "-"} · ยอดขาย {appendNormalizedCount(candidate.soldCountText) || "-"}</p>
+                ) : null}
+                <ul className="claim-list">
+                  {(candidate.adDiscovery?.ads ?? []).map((ad) => (
+                    <li className="claim-item" key={ad.libraryId}>
+                      <a className="candidate-url" href={ad.libraryUrl} target="_blank" rel="noreferrer">เปิด Meta Ad Library #{ad.libraryId}</a>
+                      <p className="muted">{ad.startedOn ? `เริ่ม ${formatDateTime(ad.startedOn)} · ${ad.daysRunning ?? "-"} วัน` : "ไม่พบวันเริ่มแสดง"}</p>
+                    </li>
+                  ))}
+                </ul>
+                {resolved ? (
+                  <section className="row" aria-label="Resolved ad product actions">
+                    <button className="button primary" onClick={() => run(() => openCandidateProductForReview(candidate))}>ตรวจใน Capture Review</button>
+                    {candidate.affiliateLinkAvailable && !candidate.affiliateUrl ? (
+                      <button className="button" disabled={affiliateLinkBusy[candidateIdentity(candidate)]} onClick={() => run(() => requestShopeeAffiliateLink(candidate))}>
+                        {affiliateLinkBusy[candidateIdentity(candidate)] ? "กำลังดึง Affiliate link..." : "สร้าง Affiliate link"}
+                      </button>
+                    ) : null}
+                    {candidate.affiliateUrl ? <button className="button" onClick={() => navigator.clipboard?.writeText(candidate.affiliateUrl || "").then(() => setStatus("Affiliate link copied")).catch(() => setStatus("Could not copy affiliate link"))}>คัดลอก Affiliate link</button> : null}
+                    <button className="button" onClick={() => addQueue(candidate)}>เพิ่มเข้า Queue</button>
+                  </section>
+                ) : (
+                  <form className="row" onSubmit={(event) => { event.preventDefault(); attachManualAdProduct(candidate); }}>
+                    <label className="muted">วาง URL สินค้า Shopee
+                      <input className="input" type="url" placeholder="https://shopee.co.th/.../i.shop_id.item_id" value={adManualUrls[candidateKey] ?? ""} onChange={(event) => setAdManualUrls((current) => ({ ...current, [candidateKey]: event.target.value }))} />
+                    </label>
+                    <button className="button" type="submit">ผูกสินค้า</button>
+                  </form>
+                )}
+              </article>
+            );
+          })}
+        </section>
+        ) : null}
 
         {queue.length > 0 ? (
           <div className="section">

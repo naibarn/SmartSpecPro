@@ -161,6 +161,9 @@ const MarketplaceCapturePreview = lazy(
 const MarketplaceCaptureProducts = lazy(
   () => import("./pages/MarketplaceCaptureProducts")
 );
+const MarketplaceAdsDiscovery = lazy(
+  () => import("./pages/MarketplaceAdsDiscovery")
+);
 const MarketplaceCaptureProductDetail = lazy(
   () => import("./pages/MarketplaceCaptureProductDetail")
 );
@@ -838,6 +841,11 @@ function Router() {
           <Route path="/marketplace-capture/products/:productId/compliance">
             <RequireAuth>
               <MarketplaceProductCompliancePage />
+            </RequireAuth>
+          </Route>
+          <Route path="/marketplace-capture/ads">
+            <RequireAuth>
+              <MarketplaceAdsDiscovery />
             </RequireAuth>
           </Route>
           <Route path="/marketplace-capture/products/:productId">

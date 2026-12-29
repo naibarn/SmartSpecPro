@@ -9,6 +9,32 @@ export type MarketplaceUrlFormat =
   | "view_product_url"
   | "not_found";
 
+export interface MetaAdDiscoveryConditions {
+  searchTerms?: string;
+  country?: string;
+  sourceMode?: "api" | "manual";
+  activeStatus?: "ACTIVE";
+}
+
+export interface MetaAdDiscoveryRecord {
+  libraryId: string;
+  libraryUrl: string;
+  startedOn?: string;
+  daysRunning?: number;
+}
+
+export interface AdDiscoveryMetadata {
+  source: "meta_ads_library";
+  productKey?: string;
+  titleFromAd?: string;
+  scannedAt: string;
+  conditions: MetaAdDiscoveryConditions;
+  ads: MetaAdDiscoveryRecord[];
+  adCount: number;
+  affiliateCheckStatus: "not_checked" | "checking" | "checked" | "failed";
+  destinationResolution: "resolved" | "manual_needed";
+}
+
 export interface ImageCandidate {
   url: string;
   kind: "main" | "description" | "review" | "related" | "unknown";
@@ -62,6 +88,7 @@ export interface CategoryProductCandidate {
   boundingBox?: Record<string, number>;
   score: number;
   scoreReasons: string[];
+  adDiscovery?: AdDiscoveryMetadata;
 }
 
 export interface ProductCapturePayload {
