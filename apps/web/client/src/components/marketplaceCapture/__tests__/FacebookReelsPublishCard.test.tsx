@@ -259,6 +259,32 @@ describe("FacebookReelsPublishCard", () => {
     });
   });
 
+  it("shows and lets the user select a generated social image while brand review needs judgment", () => {
+    mocks.photoReadiness.imageVariants = [
+      {
+        variant: "caption_source",
+        status: "review_required",
+        imageUrl: "/brand-review-required.png",
+        sourceLabel: "Caption image",
+        errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+      },
+    ];
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอแบบแบ่งจอ 1:1" }));
+
+    expect(screen.getByRole("radio", { name: /ภาพจาก Caption/ })).toBeEnabled();
+    expect(screen.getByText(/ระบบตรวจโลโก้และแบรนด์ได้ไม่ชัด/)).toBeInTheDocument();
+    const renderButton = screen.getByRole("button", { name: "Render Reel แบ่งจอ" });
+    expect(renderButton).toBeEnabled();
+    fireEvent.click(renderButton);
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-1",
+      imageVariant: "caption_source",
+      compositionMode: "split_screen",
+    }));
+  });
+
   it("selects the series Page for both formats and records only a deliberate override", () => {
     const linked = { ...mocks.readiness.pages[0], id: 44, label: "Series Page" };
     mocks.readiness.pages.push(linked);

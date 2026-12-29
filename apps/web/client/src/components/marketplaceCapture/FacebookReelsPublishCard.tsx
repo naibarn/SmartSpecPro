@@ -37,6 +37,9 @@ const PHOTO_VARIANT_LABELS = {
   carousel_4: "ภาพชุดที่ 4", carousel_5: "ภาพชุดที่ 5", carousel_6: "ภาพชุดที่ 6",
 } as const;
 type PhotoVariant = keyof typeof PHOTO_VARIANT_LABELS;
+function photoVariantIsUsable(image: { status: string; imageUrl: string | null }) {
+  return Boolean(image.imageUrl && (image.status === "completed" || image.status === "review_required"));
+}
 type OverlayPosition = "bottom_center" | "bottom_left" | "bottom_right" | "top_left" | "top_center" | "top_right";
 const OVERLAY_POSITION_OPTIONS = [
   { value: "bottom_center", label: "ล่างกลาง" },
@@ -646,19 +649,19 @@ export function FacebookReelsPublishCard(props: {
 
   useEffect(() => {
     if (!photoReadiness.data) return;
-    const firstReady = photoReadiness.data?.imageVariants.find(image => image.status === "completed");
-    if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === photoVariant && image.status === "completed")) {
+    const firstReady = photoReadiness.data?.imageVariants.find(photoVariantIsUsable);
+    if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === photoVariant && photoVariantIsUsable(image))) {
       setPhotoVariant(firstReady.variant);
       setPhotoVariants([firstReady.variant as PhotoVariant]);
     }
-    if (photoVariants.length && !photoVariants.every(variant => photoReadiness.data?.imageVariants.some(image => image.variant === variant && image.status === "completed"))) {
+    if (photoVariants.length && !photoVariants.every(variant => photoReadiness.data?.imageVariants.some(image => image.variant === variant && photoVariantIsUsable(image)))) {
       setPhotoVariants(firstReady ? [firstReady.variant as PhotoVariant] : []);
     }
   }, [photoReadiness.data, photoVariant, photoVariants]);
 
   useEffect(() => {
-    const firstReady = photoReadiness.data?.imageVariants.find(image => image.status === "completed" && image.imageUrl);
-    if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === compositionImageVariant && image.status === "completed" && image.imageUrl)) {
+    const firstReady = photoReadiness.data?.imageVariants.find(photoVariantIsUsable);
+    if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === compositionImageVariant && photoVariantIsUsable(image))) {
       setCompositionImageVariant(firstReady.variant as PhotoVariant);
     }
   }, [photoReadiness.data, compositionImageVariant]);
@@ -810,7 +813,7 @@ export function FacebookReelsPublishCard(props: {
     else if (scheduleIsBeforeQueueSuggestion) reelBlockers.push("เวลาที่เลือกอยู่ก่อนคิวของเพจ กรุณาเลือกเวลาที่ระบบแนะนำหรือช้ากว่า");
   }
   const reelDisabled = activePublication || selectedSourceAlreadyPublished || reelBlockers.length > 0;
-  const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
+  const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(photoVariantIsUsable) ?? [];
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
   const selectedPhotoPage = (photoReadiness.data?.pages ?? []).find(page => String(page.id) === pageId);
   const selectedPhotoHistory = (photoHistory.data ?? []).filter(item => {
@@ -910,6 +913,11 @@ export function FacebookReelsPublishCard(props: {
                     </Card>
                   ))}
                 </Grid>
+                {readyPhotoVariants.filter(image => image.status === "review_required").map(image => (
+                  <Banner key={`brand-review-${image.variant}`} title={`ตรวจภาพก่อนใช้: ${PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}`} collapsible={false}>
+                    <Text>{marketplaceSocialImageFailureMessage(image.errorCode)}</Text>
+                  </Banner>
+                ))}
                 <Text type="supporting" color={photoVariants.length === 1 || (photoVariants.length >= 4 && photoVariants.length <= 6) ? "secondary" : "primary"}>
                   เลือกอยู่ {photoVariants.length} ภาพ · โพสต์ชุดต้องเลือก 4–6 ภาพ
                 </Text>
@@ -1267,6 +1275,11 @@ export function FacebookReelsPublishCard(props: {
                 ))}
               </RadioList>
             ) : <Text>ยังไม่มีภาพที่สร้างเสร็จ เลือกใช้รูปแบบเดิมได้ หรือกลับมาสร้าง Reel แบ่งจอภายหลัง</Text>}
+            {readyPhotoVariants.filter(image => image.status === "review_required").map(image => (
+              <Banner key={`brand-review-${image.variant}`} title={`ตรวจภาพก่อนใช้: ${PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}`} collapsible={false}>
+                <Text>{marketplaceSocialImageFailureMessage(image.errorCode)}</Text>
+              </Banner>
+            ))}
             {readyPhotoVariants.filter(image => image.repairRequested).map(image => (
               <Text key={`repairing-${image.variant}`} type="supporting" color="secondary">
                 กำลังสร้างภาพทดแทน {PHOTO_VARIANT_LABELS[image.variant] ?? image.variant} — ใช้ภาพเดิม render ได้ระหว่างนี้

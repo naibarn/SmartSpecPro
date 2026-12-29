@@ -107,7 +107,7 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
     )).toBeDefined();
   });
 
-  it("resolves only a completed image stored under the same tenant and Auto Review run", () => {
+  it("resolves a completed image stored under the same tenant and Auto Review run", () => {
     expect(resolveMarketplaceAutoReviewPhotoVariant(runMetadata(), {
       tenantId: TENANT_ID,
       runId: RUN_ID,
@@ -118,6 +118,8 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
       imageUrl: `/api/storage/files/${IMAGE_KEY.split("/").map(encodeURIComponent).join("/")}`,
       sourceLabel: "ภาพจากต้นฉบับ",
       repairRequested: false,
+      status: "completed",
+      errorCode: null,
     });
     expect(() => resolveMarketplaceAutoReviewPhotoVariant(runMetadata(), {
       tenantId: TENANT_ID,
@@ -129,6 +131,49 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
       runId: RUN_ID,
       variant: "caption_source",
     })).toThrow("PHOTO_VARIANT_SCOPE_MISMATCH");
+  });
+
+  it("lets the user use a generated image when brand review requires their judgment", () => {
+    const metadata: any = runMetadata();
+    metadata.stagedPipeline.socialCaption.postImages.variants.caption_source = {
+      status: "review_required",
+      imageStorageKey: IMAGE_KEY,
+      sourceLabel: "ภาพจากต้นฉบับ",
+      errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+    };
+
+    expect(resolveMarketplaceAutoReviewPhotoVariant(metadata, {
+      tenantId: TENANT_ID,
+      runId: RUN_ID,
+      variant: "caption_source",
+    })).toMatchObject({
+      variant: "caption_source",
+      storageKey: IMAGE_KEY,
+      status: "review_required",
+      errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+    });
+    expect(() => resolveMarketplaceAutoReviewPhotoVariant(metadata, {
+      tenantId: "tenant-2",
+      runId: RUN_ID,
+      variant: "caption_source",
+    })).toThrow("PHOTO_VARIANT_SCOPE_MISMATCH");
+  });
+
+  it("counts a brand-review image as available in Photo Post readiness", async () => {
+    const metadata: any = runMetadata();
+    metadata.stagedPipeline.socialCaption.postImages.variants.caption_source.status = "review_required";
+    metadata.stagedPipeline.socialCaption.postImages.variants.caption_source.errorCode = "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN";
+    listPublishingPages.mockResolvedValue([{ id: 7, provider: "meta", publishingReady: true }]);
+    getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({
+      limit: async () => [{ id: RUN_ID, tenantId: TENANT_ID, userId: 41, productId: null, metadataJson: metadata }],
+    }) }) }) });
+
+    await expect(getMarketplaceAutoReviewPhotoPostReadiness({ tenantId: TENANT_ID, userId: 41, runId: RUN_ID })).resolves.toMatchObject({
+      ready: true,
+      imageVariants: expect.arrayContaining([
+        expect.objectContaining({ variant: "caption_source", status: "review_required", imageUrl: expect.any(String) }),
+      ]),
+    });
   });
 
   it("allows a generated photo independently of final video status and enforces run ownership", () => {

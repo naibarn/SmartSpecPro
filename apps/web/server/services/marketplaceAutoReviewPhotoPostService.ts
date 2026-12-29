@@ -144,7 +144,8 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
   const repairInProgressWithPreviousImage =
     image.repairRequested === true &&
     (image.status === "pending" || image.status === "running");
-  if (image.status !== "completed" && !repairInProgressWithPreviousImage) {
+  const imageAvailableForUserReview = image.status === "review_required";
+  if (image.status !== "completed" && !imageAvailableForUserReview && !repairInProgressWithPreviousImage) {
     throw new Error("PHOTO_VARIANT_NOT_COMPLETED");
   }
   const storageKey = text(image.imageStorageKey);
@@ -157,12 +158,15 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
     name.includes(`-${input.variant}-`),
   );
   if (!storageKey || !validKey) throw new Error("PHOTO_VARIANT_SCOPE_MISMATCH");
+  const rawErrorCode = text(image.errorCode);
   return {
     variant: input.variant,
     storageKey,
     imageUrl: photoPreviewUrl(storageKey),
     sourceLabel: text(image.sourceLabel) ?? input.variant,
     repairRequested: repairInProgressWithPreviousImage,
+    status: imageAvailableForUserReview ? "review_required" as const : "completed" as const,
+    errorCode: /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode ?? "") ? rawErrorCode : null,
   };
 }
 
@@ -327,20 +331,20 @@ function projectPhotoVariants(metadata: unknown, tenantId: string, runId: string
     const status = text(record(variants[variant]).status) ?? "pending";
     try {
       const resolved = resolveMarketplaceAutoReviewPhotoVariant(metadata, { tenantId, runId, variant });
-      return { ...resolved, status: "completed" as const };
+      return resolved;
     } catch {
       const entry = record(variants[variant]);
       const rawErrorCode = text(entry.errorCode);
-      const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode ?? "")
-        ? rawErrorCode
-        : status === "completed"
-          ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
+      const errorCode = status === "completed" || status === "review_required"
+        ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
+        : /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode ?? "")
+          ? rawErrorCode
           : status === "failed"
             ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
             : null;
       return {
         variant,
-        status: status === "completed" ? "failed" : status,
+        status: status === "completed" || status === "review_required" ? "failed" : status,
         imageUrl: null,
         errorCode,
         sourceLabel: text(entry.sourceLabel) ?? variant,
@@ -360,7 +364,7 @@ export async function getMarketplaceAutoReviewPhotoPostReadiness(input: { tenant
     .filter(page => page.provider === "meta");
   if ("error" in pkg) return { ready: false, reason: pkg.error, pages, imageVariants: [] };
   const imageVariants = projectPhotoVariants(pkg.runMetadata, input.tenantId, pkg.run.id);
-  const hasImage = imageVariants.some(image => image.status === "completed");
+  const hasImage = imageVariants.some(image => image.status === "completed" || image.status === "review_required");
   const hasPage = pages.some(page => page.publishingReady);
   return {
     ready: hasImage && hasPage,
