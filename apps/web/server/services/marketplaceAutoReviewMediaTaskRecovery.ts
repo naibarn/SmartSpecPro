@@ -12,6 +12,34 @@ export type RecoveredMediaTaskRow = {
   parameters?: unknown;
 };
 
+export type SocialPostImageRecoveryCandidate = {
+  taskId: string;
+  unitId: string;
+  variant: SocialPostImageVariant;
+  resultUrl: string;
+  status: "completed";
+};
+
+export type DurableSocialPostImageRecovery =
+  SocialPostImageRecoveryCandidate & {
+    storageKey: string;
+  };
+
+const SOCIAL_POST_IMAGE_VARIANTS = [
+  "caption_source",
+  "character_reference",
+  "product_reference",
+  "carousel_1",
+  "carousel_2",
+  "carousel_3",
+  "carousel_4",
+  "carousel_5",
+  "carousel_6",
+] as const;
+type SocialPostImageVariant = (typeof SOCIAL_POST_IMAGE_VARIANTS)[number];
+const SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE =
+  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE";
+
 const RECOVERABLE_IMAGE_TASK_STATUSES = new Set([
   "queued",
   "pending",
@@ -141,9 +169,7 @@ export function mergeMarketplaceAutoReviewImageTaskRefs(
     mergedTaskIds.add(taskId);
     return {
       ...current,
-      ...(cleanText(latest.status)
-        ? { status: cleanText(latest.status) }
-        : {}),
+      ...(cleanText(latest.status) ? { status: cleanText(latest.status) } : {}),
       ...(cleanText(latest.resultUrl)
         ? { resultUrl: cleanText(latest.resultUrl) }
         : {}),
@@ -219,7 +245,8 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
     const currentHash = cleanText(shot.imageArtifactHash);
     const recoveredHash = buildProductionStableHash({ taskId, url: resultUrl });
     const nextUrl = currentUrl || resultUrl;
-    const nextHash = currentHash || (nextUrl === resultUrl ? recoveredHash : "");
+    const nextHash =
+      currentHash || (nextUrl === resultUrl ? recoveredHash : "");
     const currentStatus = cleanText(currentTask.status).toLowerCase();
     const recoveredAt = cleanText(recovered.completedAt);
 
@@ -255,6 +282,157 @@ export function recoverMarketplaceAutoReviewStagedShotImages(
     stagedPipeline: {
       ...stagedPipeline,
       tasks: nextTasks,
+    },
+  };
+}
+
+function stagedSocialPostImageEntries(metadataValue: unknown) {
+  const metadata = asRecord(metadataValue);
+  const stagedPipeline = asRecord(metadata.stagedPipeline);
+  const socialCaption = asRecord(stagedPipeline.socialCaption);
+  const postImages = asRecord(socialCaption.postImages);
+  const batchId = cleanText(postImages.batchId);
+  const variants = asRecord(postImages.variants);
+  return {
+    metadata,
+    stagedPipeline,
+    socialCaption,
+    postImages,
+    batchId,
+    variants,
+    isStaged: metadata.planningArchitecture === "staged_two_skill_v2",
+  };
+}
+
+function isSocialPostImageAwaitingBrandReview(entry: Record<string, unknown>) {
+  const status = cleanText(entry.status).toLowerCase();
+  const failureCode =
+    cleanText(entry.errorCode) || cleanText(entry.lastFailureCode);
+  return (
+    (status === "failed" || status === "review_required") &&
+    failureCode === SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE &&
+    cleanText(entry.failureStage) === "brand_review" &&
+    entry.brandReviewPassed !== true &&
+    !cleanText(entry.imageStorageKey) &&
+    Boolean(cleanText(entry.taskId))
+  );
+}
+
+/**
+ * Returns only media task IDs still linked to a post-image variant that made
+ * it through provider generation but could not complete brand review. The
+ * task IDs are used to bound the Media History lookup; run/variant labels
+ * alone are not sufficient when tabs create similar outputs concurrently.
+ */
+export function getMarketplaceAutoReviewSocialPostImageRecoveryTaskIds(
+  metadataValue: unknown
+): string[] {
+  const { batchId, variants, isStaged } =
+    stagedSocialPostImageEntries(metadataValue);
+  if (!isStaged || !batchId) return [];
+  return SOCIAL_POST_IMAGE_VARIANTS.flatMap(variant => {
+    const entry = asRecord(variants[variant]);
+    return isSocialPostImageAwaitingBrandReview(entry)
+      ? [cleanText(entry.taskId)]
+      : [];
+  });
+}
+
+export function findMarketplaceAutoReviewSocialPostImageRecoveryCandidates(
+  metadataValue: unknown,
+  recoveredRefs: Array<Record<string, unknown>>
+): SocialPostImageRecoveryCandidate[] {
+  const { batchId, variants, isStaged } =
+    stagedSocialPostImageEntries(metadataValue);
+  if (!isStaged || !batchId) return [];
+  const recoveredByTaskId = new Map(
+    recoveredRefs
+      .map(ref => [cleanText(ref.taskId), ref] as const)
+      .filter(([taskId]) => Boolean(taskId))
+  );
+  return SOCIAL_POST_IMAGE_VARIANTS.flatMap(variant => {
+    const entry = asRecord(variants[variant]);
+    if (!isSocialPostImageAwaitingBrandReview(entry)) return [];
+    const taskId = cleanText(entry.taskId);
+    const unitId = `social-post-${batchId}-${variant}`;
+    const recovered = recoveredByTaskId.get(taskId);
+    const resultUrl = cleanText(recovered?.resultUrl);
+    if (
+      !recovered ||
+      cleanText(recovered.unitId) !== unitId ||
+      cleanText(recovered.status).toLowerCase() !== "completed" ||
+      !resultUrl
+    ) {
+      return [];
+    }
+    return [{ taskId, unitId, variant, resultUrl, status: "completed" }];
+  });
+}
+
+/**
+ * Stores recovered results as previews that still require brand review.
+ * Re-checks the original task ID and failure state before changing metadata,
+ * so a retry started in another tab cannot receive a stale task's image.
+ */
+export function applyMarketplaceAutoReviewSocialPostImageRecovery(
+  metadataValue: unknown,
+  recovered: DurableSocialPostImageRecovery[]
+): Record<string, unknown> {
+  const {
+    metadata,
+    stagedPipeline,
+    socialCaption,
+    postImages,
+    batchId,
+    variants,
+    isStaged,
+  } = stagedSocialPostImageEntries(metadataValue);
+  if (!isStaged || !batchId || recovered.length === 0) return metadata;
+
+  let changed = false;
+  const nextVariants = { ...variants };
+  for (const item of recovered) {
+    const variant = SOCIAL_POST_IMAGE_VARIANTS.find(
+      candidate => candidate === item.variant
+    );
+    const entry = variant ? asRecord(variants[variant]) : {};
+    const storageKey = cleanText(item.storageKey).replace(/^\/+/, "");
+    if (
+      !variant ||
+      item.unitId !== `social-post-${batchId}-${variant}` ||
+      item.status !== "completed" ||
+      cleanText(entry.taskId) !== item.taskId ||
+      !isSocialPostImageAwaitingBrandReview(entry) ||
+      !storageKey.startsWith("marketplace-auto-review/") ||
+      storageKey.split("/").some(segment => segment === ".." || !segment)
+    ) {
+      continue;
+    }
+    nextVariants[variant] = {
+      ...entry,
+      status: "review_required",
+      progress: 100,
+      imageStorageKey: storageKey,
+      brandReviewPassed: false,
+      recoveredFromMediaTasks: true,
+    };
+    changed = true;
+  }
+
+  if (!changed) return metadata;
+  return {
+    ...metadata,
+    stagedPipeline: {
+      ...stagedPipeline,
+      socialCaption: {
+        ...socialCaption,
+        postImages: {
+          ...postImages,
+          status: "review_required",
+          updatedAt: new Date().toISOString(),
+          variants: nextVariants,
+        },
+      },
     },
   };
 }

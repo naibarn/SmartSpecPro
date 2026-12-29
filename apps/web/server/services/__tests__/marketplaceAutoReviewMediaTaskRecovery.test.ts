@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyMarketplaceAutoReviewSocialPostImageRecovery,
+  findMarketplaceAutoReviewSocialPostImageRecoveryCandidates,
+  getMarketplaceAutoReviewSocialPostImageRecoveryTaskIds,
   mergeMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewStagedShotImages,
@@ -210,5 +213,172 @@ describe("Marketplace Auto Review media task recovery", () => {
       resultUrl: "/api/storage/files/shot-1.png",
     });
     expect(tasks["image:2"].status).toBe("waiting_provider");
+  });
+
+  it("selects only the exact completed post-image task awaiting brand review", () => {
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedPipeline: {
+        socialCaption: {
+          postImages: {
+            batchId: "batch-1",
+            variants: {
+              character_reference: {
+                status: "failed",
+                taskId: "task-current",
+                errorCode:
+                  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+                failureStage: "brand_review",
+                brandReviewPassed: false,
+              },
+              product_reference: {
+                status: "failed",
+                taskId: "task-no-review-failure",
+                errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+              },
+              caption_source: {
+                status: "failed",
+                taskId: "task-already-stored",
+                imageStorageKey:
+                  "marketplace-auto-review/tenant/run/media/image/social-post-batch-1-caption_source-abc.png",
+                errorCode:
+                  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(
+      getMarketplaceAutoReviewSocialPostImageRecoveryTaskIds(metadata)
+    ).toEqual(["task-current"]);
+
+    const candidates =
+      findMarketplaceAutoReviewSocialPostImageRecoveryCandidates(metadata, [
+        {
+          taskId: "older-task-same-unit",
+          unitId: "social-post-batch-1-character_reference",
+          status: "completed",
+          resultUrl: "https://media.example/old.png",
+        },
+        {
+          taskId: "task-current",
+          unitId: "social-post-batch-1-character_reference-other-variant",
+          status: "completed",
+          resultUrl: "https://media.example/wrong-unit.png",
+        },
+        {
+          taskId: "task-current",
+          unitId: "social-post-batch-1-character_reference",
+          status: "completed",
+          resultUrl: "https://media.example/current.png",
+        },
+      ]);
+
+    expect(candidates).toEqual([
+      {
+        taskId: "task-current",
+        unitId: "social-post-batch-1-character_reference",
+        variant: "character_reference",
+        resultUrl: "https://media.example/current.png",
+        status: "completed",
+      },
+    ]);
+  });
+
+  it("restores a completed social image as review-required without marking it approved", () => {
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedPipeline: {
+        socialCaption: {
+          postImages: {
+            batchId: "batch-1",
+            status: "failed",
+            variants: {
+              character_reference: {
+                status: "failed",
+                taskId: "task-current",
+                errorCode:
+                  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+                failureStage: "brand_review",
+                brandReviewPassed: false,
+              },
+            },
+          },
+        },
+      },
+    };
+    const restored = applyMarketplaceAutoReviewSocialPostImageRecovery(
+      metadata,
+      [
+        {
+          taskId: "task-current",
+          unitId: "social-post-batch-1-character_reference",
+          variant: "character_reference",
+          status: "completed",
+          resultUrl: "https://media.example/current.png",
+          storageKey:
+            "marketplace-auto-review/tenant/run/media/image/social-post-batch-1-character_reference-abc.png",
+        },
+      ]
+    );
+    const postImages = (restored.stagedPipeline as any).socialCaption
+      .postImages;
+
+    expect(postImages).toMatchObject({ status: "review_required" });
+    expect(postImages.variants.character_reference).toMatchObject({
+      status: "review_required",
+      taskId: "task-current",
+      imageStorageKey:
+        "marketplace-auto-review/tenant/run/media/image/social-post-batch-1-character_reference-abc.png",
+      brandReviewPassed: false,
+      recoveredFromMediaTasks: true,
+    });
+  });
+
+  it("does not attach a late result after another tab replaced the variant task", () => {
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedPipeline: {
+        socialCaption: {
+          postImages: {
+            batchId: "batch-1",
+            status: "running",
+            variants: {
+              character_reference: {
+                status: "running",
+                taskId: "new-task-from-another-tab",
+                errorCode:
+                  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+                failureStage: "brand_review",
+                brandReviewPassed: false,
+                reviewRequested: true,
+              },
+            },
+          },
+        },
+      },
+    };
+    const restored = applyMarketplaceAutoReviewSocialPostImageRecovery(
+      metadata,
+      [
+        {
+          taskId: "old-task",
+          unitId: "social-post-batch-1-character_reference",
+          variant: "character_reference",
+          status: "completed",
+          resultUrl: "https://media.example/old.png",
+          storageKey:
+            "marketplace-auto-review/tenant/run/media/image/social-post-batch-1-character_reference-abc.png",
+        },
+      ]
+    );
+
+    expect(restored).toBe(metadata);
+    expect(
+      (restored.stagedPipeline as any).socialCaption.postImages.variants
+        .character_reference
+    ).toMatchObject({ taskId: "new-task-from-another-tab", status: "running" });
   });
 });

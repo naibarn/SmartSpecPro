@@ -17,6 +17,7 @@ import {
 } from "./marketplaceAutoReviewStagedRemotionRender";
 
 import { getDb } from "../db";
+import { ensureMarketplaceAutoReviewMediaUrlDurable } from "./marketplaceAutoReviewMediaAssetService";
 import { promptRetryBlock } from "./marketplaceAutoReviewPromptRetry";
 import {
   MarketplaceAutoReviewStateWriteConflict,
@@ -79,8 +80,12 @@ import {
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import { normalizeStagedDialogueTranscript } from "../../shared/marketplaceAutoReview/stagedDialogue";
 import {
+  applyMarketplaceAutoReviewSocialPostImageRecovery,
+  findMarketplaceAutoReviewSocialPostImageRecoveryCandidates,
+  getMarketplaceAutoReviewSocialPostImageRecoveryTaskIds,
   recoverMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewStagedShotImages,
+  type DurableSocialPostImageRecovery,
   type RecoveredMediaTaskRow,
 } from "./marketplaceAutoReviewMediaTaskRecovery";
 import {
@@ -1842,30 +1847,34 @@ export async function getStagedAutoReviewCheckpointState(
   const persisted = true;
 
   const initialPipelineTasks = record(record(metadata.stagedPipeline).tasks);
-  const hasMissingLinkedImageResult =
-    metadata.stagedSequentialStoryboard.shots.some(shot => {
+  const missingStoryboardTaskIds =
+    metadata.stagedSequentialStoryboard.shots.flatMap(shot => {
       const task = record(initialPipelineTasks[`image:${shot.shotId}`]);
-      return Boolean(
-        stagedTextOrEmpty(task.taskId) &&
-          (stagedTextOrEmpty(task.status) !== "completed" ||
-            !stagedTextOrEmpty(shot.imageArtifactUrl) ||
-            !stagedTextOrEmpty(shot.imageArtifactHash))
-      );
+      return stagedTextOrEmpty(task.taskId) &&
+        (stagedTextOrEmpty(task.status) !== "completed" ||
+          !stagedTextOrEmpty(shot.imageArtifactUrl) ||
+          !stagedTextOrEmpty(shot.imageArtifactHash))
+        ? [stagedTextOrEmpty(task.taskId)]
+        : [];
     });
-  if (hasMissingLinkedImageResult) {
+  const socialPostImageTaskIds =
+    getMarketplaceAutoReviewSocialPostImageRecoveryTaskIds(metadata);
+  const recoveryTaskIds = [
+    ...new Set([...missingStoryboardTaskIds, ...socialPostImageTaskIds]),
+  ];
+  if (recoveryTaskIds.length > 0) {
     const taskResult = await db.execute(sql`
       SELECT id, task_id, media_type, status, model, result_url, created_at, completed_at, parameters
       FROM media_tasks
       WHERE user_id = ${run.userId}
         AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
         AND media_type = 'image'
+        AND id::text = ANY(${recoveryTaskIds}::text[])
         AND (
           parameters->>'__auto_review_run_id' = ${run.id}
           OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
           OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
         )
-      ORDER BY created_at DESC
-      LIMIT 100
     `);
     const taskResultRecord = record(taskResult);
     const taskRows = (
@@ -1879,9 +1888,47 @@ export async function getStagedAutoReviewCheckpointState(
       run.id,
       taskRows
     );
-    const recoveredMetadata = recoverMarketplaceAutoReviewStagedShotImages(
+    const recoveredStoryboardMetadata = recoverMarketplaceAutoReviewStagedShotImages(
       metadata,
       recoveredRefs
+    ) as typeof metadata;
+    const socialCandidates =
+      findMarketplaceAutoReviewSocialPostImageRecoveryCandidates(
+        metadata,
+        recoveredRefs
+      );
+    const durableSocialRecoveries: DurableSocialPostImageRecovery[] = [];
+    if (socialCandidates.length > 0) {
+      const tenantId = requireStagedTenantId(auth.tenantId, run.tenantId);
+      for (const candidate of socialCandidates) {
+        try {
+          const durable = await ensureMarketplaceAutoReviewMediaUrlDurable({
+            tenantId,
+            runId: run.id,
+            sourceUrl: candidate.resultUrl,
+            mediaType: "image",
+            purpose: candidate.unitId,
+            identity: candidate.taskId,
+          });
+          const storageKey = safeSocialPostImageStorageKey({
+            tenantId,
+            runId: run.id,
+            variant: candidate.variant,
+            value: durable.storageKey,
+          });
+          if (!storageKey) continue;
+          durableSocialRecoveries.push({ ...candidate, storageKey });
+        } catch {
+          console.warn("[auto-review] completed social image recovery storage failed", {
+            runId: run.id,
+            taskId: candidate.taskId,
+          });
+        }
+      }
+    }
+    const recoveredMetadata = applyMarketplaceAutoReviewSocialPostImageRecovery(
+      recoveredStoryboardMetadata,
+      durableSocialRecoveries
     ) as typeof metadata;
     if (JSON.stringify(recoveredMetadata) !== JSON.stringify(metadata)) {
       // Compare the complete JSON value before writing so a prompt edit or a
