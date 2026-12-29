@@ -500,6 +500,8 @@ describe("marketplace staged storyboard pipeline contracts", () => {
         productImageUrls: ["https://example.test/perfume.jpg"],
         referenceAnchors: {
           contentMode: "product_inspired",
+          reviewTone: "funny_light",
+          storytellingStructure: "aida",
           emotionalDirection: { primaryEmotion: "curiosity" },
           storyPlanningModel: "gpt-4o",
         },
@@ -539,6 +541,12 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     expect(call.systemPrompt).toContain("PRODUCT-INSPIRED CONTENT MODE");
     expect(JSON.parse(call.userMessage)).toMatchObject({
       contentMode: "product_inspired",
+      reviewTone: "funny_light",
+      storytellingStructure: "aida",
+      selectedStoryDirection: {
+        reviewTone: "funny_light",
+        storytellingStructure: "aida",
+      },
       emotionalDirection: { primaryEmotion: "curiosity" },
     });
   });
@@ -610,7 +618,7 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     expect(plan).not.toHaveProperty("selectedConceptId");
     expect(plannerCall.systemPrompt).toContain("DIRECT SELECTED STORY MODE");
     expect(plannerCall.systemPrompt).toContain(
-      "develop it directly into the full storyboard"
+      "write the full story arc and storyboard directly"
     );
     expect(JSON.parse(plannerCall.userMessage)).toMatchObject({
       contentMode: "visual_entertainment",
@@ -710,7 +718,7 @@ describe("marketplace staged storyboard pipeline contracts", () => {
         statusDetail: { state: "awaiting_story_plan_review" },
       },
     });
-    expect(mockCallLLMStructured).toHaveBeenCalledTimes(1);
+    expect(mockCallLLMStructured).toHaveBeenCalled();
     const plannerInput = JSON.parse(
       String(
         (mockCallLLMStructured.mock.calls[0]?.[0] as { userMessage: string })

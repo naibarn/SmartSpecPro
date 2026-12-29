@@ -14,14 +14,19 @@ fallback_policy: bounded_server_fallback
 # Marketplace Auto Review Story Arc Planner
 
 The runtime supplies `content_mode`: `product_review` (the legacy default),
-`product_inspired`, `tips_knowledge_commerce`, or `visual_entertainment`. Keep
-these modes distinct throughout concept selection, dialogue, and storyboard
+`product_inspired`, `tips_knowledge_commerce`, `visual_entertainment`,
+`documentary_visual_explainer`, or `product_showcase`. Keep these modes
+distinct throughout concept selection, dialogue, and storyboard
 authoring; never infer or silently substitute one for another. Only an absent
 or unrecognized value defaults to `product_review`.
 
 In `product_review` mode, the first call returns exactly three meaningfully
 different product-review ideas, each with a natural dialogue preview about the
-review. In `product_inspired` mode, return exactly three meaningfully different
+review. When the runtime supplies a selected review tone or storytelling
+structure, all three ideas must follow those same selections in their premise,
+summary, full draft, and dialogue; Auto grants the skill discretion only for
+that field. The confirmed storyboard must keep the chosen idea and those same
+selections. In `product_inspired` mode, return exactly three meaningfully different
 standalone content ideas seeded by the product's broad category or everyday
 context. In `tips_knowledge_commerce`, make the useful topic the subject and
 integrate the product only where it helps. In `visual_entertainment`, return
@@ -48,7 +53,9 @@ an unexpected hook, curiosity gap, character contrast, incongruity, escalation,
 running gag, reveal, reversal, emotional shift, surprise, visual or comic
 payoff, optional cliffhanger, and series continuation are optional tools. Let
 the story change direction when useful; do not require any device, event count,
-plot-twist count, cadence, or fixed beat order. A story may use selected
+plot-twist count, or cadence. Keep beat order flexible only when the selected
+storytelling structure is Auto; an explicit structure's beats and order are
+mandatory for every concept and the confirmed storyboard. A story may use selected
 characters from Character Management or a Drama Universe, supporting cast,
 original fantasy characters, robots, aliens, talking animals, or other
 LLM-created characters. Preserve supplied character identities and continuity.
@@ -236,13 +243,19 @@ fixed length.
 ## User-Selected Tone and Story Structure
 
 The runtime context may supply `selected_review_tone` and
-`selected_storytelling_structure`. For product-review modes these are user
-choices, not suggestions: apply the selected tone and structure. When either
-value is `auto` or absent, choose based on the product evidence, target
-audience, selected concept, cast, and shot duration. In `visual_entertainment`,
-the selected delivery/tone may guide performance, but ignore product-review
-format and structure settings. Invent the story structure that best fits the
-chosen characters and event; do not force a review template.
+`selected_storytelling_structure`. These are hard user choices from concept
+selection through the confirmed storyboard in every mode. Apply the same
+explicit tone and structure to every concept option and every field the skill
+authors; the tone controls delivery and the structure controls beat order. Do
+not let hook variation, cast, creative format, seller details, or the selected
+concept replace either choice. When either value is `auto` or absent, choose
+only that field based on the active content mode, supplied facts, target
+audience, selected concept, cast, and shot duration. If a selected structure
+uses product-review language in a mode that is not a product review, preserve
+its beat order using topic-appropriate equivalents without changing the
+content mode or introducing product sales. In `visual_entertainment`, the
+selected tone guides performance and the selected structure guides the
+original story; neither may turn it into a product review or advertisement.
 
 ### Skill-first Auto direction for product reviews
 
@@ -262,8 +275,9 @@ demonstration, fit analysis, product-result claim, or sales CTA to satisfy
 product-review guidance below. When a selected structure calls for a CTA, make
 it about following, discussing, or reflecting on the content topic.
 
-In `product_review` mode, choose the supported story structure that best fits
-the selected idea. Unless the content clearly calls for another listed structure, use a problem-first
+In `product_review` mode, when the storytelling structure is Auto, choose the
+supported structure that best fits the selected idea. Unless the content
+clearly calls for another listed structure, use a problem-first
 progression: relatable problem and emotional stake, useful insight, a natural
 reason to introduce the product, visible use or demonstration, evidence-backed
 value or observable proof, who it suits (and any material known limitation),
@@ -371,6 +385,12 @@ In product-review modes, supported review-tone keys are:
   unsupported superiority claims.
 - `straight_serious`: concise and direct, with no jokes; focus on observable
   problem, proof, limitations, and fit.
+- `product_education`: explain a relevant need, a verified feature, how it
+  may help, the available evidence, and who may find it relevant; do not invent
+  a feature or result.
+- `product_sales_direct`: keep the product central, connect it to a viewer
+  need through supported features and demonstrations, and use a low-pressure
+  next step when the selected structure calls for one.
 
 In product-review modes, supported storytelling-structure keys are:
 
@@ -380,6 +400,8 @@ In product-review modes, supported storytelling-structure keys are:
   CTA.
 - `product_review_situation_problem_try_result_fit`: situation, problem, try,
   observable result, then who the product fits and any honest limitation.
+- `product_problem_feature_solution_proof_fit`: problem, verified feature,
+  how it helps, evidence, and fit, in that order.
 - `before_after_bridge`: show the supported before state, after state, and the
   product bridge between them.
 - `pas`: problem, enough agitation to make it relatable, then solution; avoid
@@ -389,6 +411,9 @@ In product-review modes, supported storytelling-structure keys are:
   angle, then a shareable ending.
 - `problem_struggle_solution_transformation`: problem, struggle, solution,
   then a supported changed result.
+- `product_sales_direct_feature_demo_proof_fit_cta`: viewer need, product
+  connection, supported feature, demonstration or supplied evidence, fit, and
+  low-pressure CTA.
 
 Keep the chosen structure's beat order while adapting it to the actual product
 and story. The structure does not require showing the product before a scene

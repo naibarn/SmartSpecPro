@@ -134,7 +134,13 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(call.systemPrompt).toContain("skill authored natural dialogue");
     expect(call.systemPrompt).toContain("FIRST THREE SECONDS");
     expect(call.systemPrompt).toContain("Vary the hook mechanism across options");
-    expect(call.systemPrompt).toContain("complete short-video draft");
+    expect(call.systemPrompt).toContain("PRODUCT REVIEW IDEA VARIETY (Auto direction)");
+    expect(call.systemPrompt).not.toContain(
+      "Traditional product review is one valid option, not the default format."
+    );
+    expect(call.systemPrompt).toContain(
+      "PRODUCT REVIEW CONCEPT DETAIL (Auto direction)"
+    );
     expect(plan.conceptOptions?.[0]).toMatchObject({
       storyDraft: expect.any(String),
       dialogueDraft: expect.any(String),
@@ -284,12 +290,85 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     };
     expect(call.systemPrompt).toContain("EDUCATIONAL PRODUCT REVIEW (selected user direction)");
     expect(call.systemPrompt).toContain("Never invent a feature, problem solved, test, result, or firsthand experience");
-    expect(call.systemPrompt).toContain("product and its real features central across the story");
+    expect(call.systemPrompt).toContain(
+      "Keep the actual product and its supported features central."
+    );
+    expect(call.systemPrompt).toContain("EDUCATIONAL PRODUCT REVIEW CONCEPT VARIETY");
+    expect(call.systemPrompt).toContain("EDUCATIONAL PRODUCT REVIEW CONCEPT DETAIL");
+    expect(call.systemPrompt).toContain("shipping-origin");
     expect(JSON.parse(call.userMessage)).toMatchObject({
       productName: "Travel bottle",
       productSpecs: { volume: "500 ml", material: "stainless steel" },
       reviewTone: "product_education",
       storytellingStructure: "product_problem_feature_solution_proof_fit",
+    });
+  });
+
+  it("locks a selected tone and structure through concept generation and storyboard authoring", async () => {
+    const base = {
+      runId: "run-selected-tone-structure",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-selected-tone-structure",
+      product: {
+        productId: "product-bottle",
+        productName: "Travel bottle",
+        description: "A leak-resistant bottle for commuting.",
+        specs: { volume: "500 ml", material: "stainless steel" },
+        imageUrls: [],
+      },
+      reviewTone: "funny_light",
+      storytellingStructure: "aida",
+    } as const;
+
+    await generateStagedStoryArcPlanWithLLM({ ...base, conceptsOnly: true });
+    const conceptCall = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(conceptCall.systemPrompt).toContain(
+      "EXPLICIT USER-SELECTED STORY DIRECTION LOCK"
+    );
+    expect(conceptCall.systemPrompt).toContain(
+      "All concept options must follow the same explicit tone and structure."
+    );
+    expect(conceptCall.systemPrompt).toContain(
+      "Selected review tone: funny_light"
+    );
+    expect(JSON.parse(conceptCall.userMessage)).toMatchObject({
+      reviewTone: "funny_light",
+      storytellingStructure: "aida",
+      selectedStoryDirection: {
+        reviewTone: "funny_light",
+        storytellingStructure: "aida",
+      },
+    });
+
+    const storyboardCallIndex = mockCallLLMStructured.mock.calls.length;
+    await generateStagedStoryArcPlanWithLLM({
+      ...base,
+      conceptsOnly: false,
+      selectedConcept: concepts[0],
+    });
+    const storyboardCall = mockCallLLMStructured.mock.calls[storyboardCallIndex]?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(storyboardCall.systemPrompt).toContain(
+      "EXPLICIT USER-SELECTED STORY DIRECTION LOCK"
+    );
+    expect(storyboardCall.systemPrompt).toContain(
+      "After the user confirms a concept, continue that premise while keeping the same selected tone and structure."
+    );
+    expect(JSON.parse(storyboardCall.userMessage)).toMatchObject({
+      reviewTone: "funny_light",
+      storytellingStructure: "aida",
+      selectedConcept: { conceptId: "idea-1" },
+      selectedStoryDirection: {
+        reviewTone: "funny_light",
+        storytellingStructure: "aida",
+      },
     });
   });
 
@@ -466,20 +545,26 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       conceptsOnly: true,
     });
 
-    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+    const call = [...mockCallLLMStructured.mock.calls]
+      .reverse()
+      .find(([request]) =>
+        String(request.systemPrompt).includes(
+          "EXPLICIT USER-SELECTED STORY DIRECTION LOCK"
+        )
+      )?.[0] as {
       systemPrompt: string;
     };
     expect(call.systemPrompt).toContain(
-      "Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge."
+      "EXPLICIT USER-SELECTED STORY DIRECTION LOCK"
     );
     expect(call.systemPrompt).toContain(
-      "Traditional feature review remains one possible approach, not a required outline."
+      "SELECTED PRODUCT REVIEW IDEA VARIETY"
     );
     expect(call.systemPrompt).toContain(
       "recommendations and direct selling are optional"
     );
     expect(call.systemPrompt).toContain(
-      "Keep all stated product facts and references accurate."
+      "Keep the review about a relevant product need, verified product facts"
     );
     expect(call.systemPrompt).toContain(
       "recommendations and direct selling are optional unless the user explicitly selected that style."
@@ -499,6 +584,8 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
         imageUrls: [],
       },
       contentMode: "visual_entertainment",
+      reviewTone: "funny_light",
+      storytellingStructure: "relatable_story",
       conceptsOnly: true,
       cast: [{
         castId: "cast-1",
@@ -537,6 +624,12 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(call.systemPrompt).toContain("one central unusual idea");
     expect(call.systemPrompt).toContain("playful, curious, charming, or uplifting");
     expect(call.systemPrompt).toContain("STANDALONE CAST IDENTITY LOCK");
+    expect(call.systemPrompt).toContain(
+      "Selected review tone: funny_light"
+    );
+    expect(call.systemPrompt).toContain(
+      "Selected storytelling structure: relatable_story"
+    );
     expect(call.systemPrompt).toContain("Use only the selected reference image for appearance");
     expect(call.systemPrompt).not.toContain("SOURCE_BACKSTORY_MARKER");
     expect(call.systemPrompt).not.toContain("SOURCE_RELATIONSHIP_MARKER");
@@ -549,6 +642,14 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       wardrobeContext: "navy pajamas with cream piping",
       identityReferenceOnly: true,
     }]);
+    expect(userMessage).toMatchObject({
+      reviewTone: "funny_light",
+      storytellingStructure: "relatable_story",
+      selectedStoryDirection: {
+        reviewTone: "funny_light",
+        storytellingStructure: "relatable_story",
+      },
+    });
     expect(userMessage).not.toHaveProperty("dramaUniverse");
     expect(JSON.stringify(userMessage)).not.toContain("SOURCE_");
   });
@@ -596,8 +697,9 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       secondInput.creativeVariationSeed
     );
     expect(firstInput.usedReviewConcepts).toEqual([]);
-    expect(firstCall.systemPrompt).toContain("CONCEPT OPTION DETAIL");
-    expect(firstCall.systemPrompt).toContain("complete short-video draft");
+    expect(firstCall.systemPrompt).toContain(
+      "PRODUCT REVIEW CONCEPT DETAIL (Auto direction)"
+    );
     expect(firstCall.systemPrompt).toContain("storyDraft");
     expect(firstCall.systemPrompt).toContain("dialogueDraft");
     expect(firstCall.systemPrompt).toContain(
