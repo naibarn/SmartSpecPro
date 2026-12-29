@@ -139,13 +139,18 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
     setErrorKey(null);
     setRunnerSlow(false);
     relayRequestedAt.current = Date.now();
+    const retryRelayId = relay?.relayId &&
+      ["requested", "claimed", "link_ready"].includes(relay.status) &&
+      (!relay.verificationUriComplete || !isSafeApprovalUrl(relay.verificationUriComplete))
+        ? relay.relayId
+        : undefined;
     try {
       const next = await fetchRelayResponse("/api/runners/pairing-relay", {
         method: "POST",
         credentials: "include",
         cache: "no-store",
         headers: { "content-type": "application/json" },
-        body: "{}",
+        body: JSON.stringify(retryRelayId ? { retryRelayId } : {}),
       });
       setRelay(next);
     } catch (error) {
@@ -200,6 +205,11 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
   const safeApprovalUrl = relay?.verificationUriComplete && isSafeApprovalUrl(relay.verificationUriComplete)
     ? relay.verificationUriComplete
     : null;
+  const canRetryRelay = Boolean(
+    relay?.relayId &&
+      ["requested", "claimed", "link_ready"].includes(relay.status) &&
+      !safeApprovalUrl,
+  );
   const isActive = relay && ["requested", "claimed", "link_ready"].includes(relay.status);
   const statusKey = relay?.status === "requested" || relay?.status === "claimed"
     ? "sidebar.runnerPairingWaiting"
@@ -237,7 +247,7 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       <Button
         label={isCreating
           ? t("sidebar.runnerPairingCreating")
-          : relay?.status === "requested" || relay?.status === "claimed"
+          : canRetryRelay
             ? t("sidebar.runnerPairingRetryLink")
             : runnerConnection?.state === "connected"
               ? t("sidebar.runnerPairingCreateLinkConnected")

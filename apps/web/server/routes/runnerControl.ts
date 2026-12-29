@@ -2467,11 +2467,19 @@ export function registerRunnerControlRoutes(
       if (!config) {
         return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
       }
+      const retryRelayId = String(req.body?.retryRelayId ?? "").trim();
+      if (
+        retryRelayId &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(retryRelayId)
+      ) {
+        return res.status(400).json({ error: "invalid_request" });
+      }
       try {
         const relay = await createRunnerPairingRelay({
           tenantId: auth.tenantId,
           userId: auth.userId,
           runnerId: config.runnerId,
+          ...(retryRelayId ? { retryRelayId } : {}),
         });
         return res
           .status(relay.status === "link_ready" ? 200 : 202)

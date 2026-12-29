@@ -47,6 +47,7 @@ export async function createRunnerPairingRelay(input: {
   tenantId: string;
   userId: number;
   runnerId: string;
+  retryRelayId?: string;
   now?: Date;
 }): Promise<RunnerPairingRelayResult> {
   const db = getDb();
@@ -82,6 +83,23 @@ export async function createRunnerPairingRelay(input: {
           gt(smartaihubRunnerPairingRelays.expiresAt, now),
         ),
       );
+
+    // A user retry replaces only their own pending request. Without this,
+    // create below returns the same unresponsive relay until its TTL expires.
+    if (input.retryRelayId) {
+      await tx
+        .update(smartaihubRunnerPairingRelays)
+        .set({ status: "failed", updatedAt: now })
+        .where(
+          and(
+            eq(smartaihubRunnerPairingRelays.id, input.retryRelayId),
+            eq(smartaihubRunnerPairingRelays.tenantId, input.tenantId),
+            eq(smartaihubRunnerPairingRelays.requestedBy, input.userId),
+            eq(smartaihubRunnerPairingRelays.runnerId, input.runnerId),
+            inArray(smartaihubRunnerPairingRelays.status, ACTIVE_RELAY_STATUSES),
+          ),
+        );
+    }
 
     const [existing] = await tx
       .select()
