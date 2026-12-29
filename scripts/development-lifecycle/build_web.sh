@@ -16,6 +16,7 @@ if [[ ! -d node_modules/.pnpm ]]; then
   "${PNPM[@]}" install --frozen-lockfile
 fi
 
+"${PNPM[@]}" --dir apps/extension run package:web-dashboard
 "${PNPM[@]}" --filter @smartspec/remotion-render build
 "${PNPM[@]}" --filter @smartspec/web build
 bash apps/web/scripts/materialize-public-releases.sh "$REPO_ROOT/apps/web"
