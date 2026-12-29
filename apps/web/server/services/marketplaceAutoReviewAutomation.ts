@@ -594,7 +594,10 @@ export async function resumeStagedAutoReviewAutomation(input: {
         FROM media_tasks
         WHERE user_id = ${run.userId}
           AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
-          AND id::text = ANY(${taskIds}::text[])
+          AND id::text IN (${sql.join(
+            taskIds.map(taskId => sql`${taskId}`),
+            sql`, `
+          )})
           AND media_type = 'image'
           AND (
             parameters->>'__auto_review_run_id' = ${run.id}
