@@ -42,7 +42,20 @@ function timestampText(value: unknown): string {
 
 function taskExtraParams(parameters: unknown): Record<string, unknown> {
   const record = asRecord(parameters);
-  return asRecord(record.extra_params ?? record.extraParams ?? record);
+  return {
+    ...record,
+    ...asRecord(record.extra_params),
+    ...asRecord(record.extraParams),
+  };
+}
+
+function taskTaggedRunIds(parameters: unknown): string[] {
+  const record = asRecord(parameters);
+  return [
+    cleanText(record.__auto_review_run_id),
+    cleanText(asRecord(record.extra_params).__auto_review_run_id),
+    cleanText(asRecord(record.extraParams).__auto_review_run_id),
+  ].filter(Boolean);
 }
 
 export function recoverMarketplaceAutoReviewImageTaskRefs(
@@ -54,10 +67,11 @@ export function recoverMarketplaceAutoReviewImageTaskRefs(
     const resultUrl = cleanText(row.result_url);
     const status = cleanText(row.status).toLowerCase();
     const parameters = taskExtraParams(row.parameters);
-    const taggedRunId = cleanText(parameters.__auto_review_run_id);
+    const taggedRunIds = taskTaggedRunIds(row.parameters);
     if (
       !id ||
-      taggedRunId !== runId ||
+      taggedRunIds.length === 0 ||
+      taggedRunIds.some(taggedRunId => taggedRunId !== runId) ||
       cleanText(row.media_type) !== "image" ||
       !RECOVERABLE_IMAGE_TASK_STATUSES.has(status) ||
       (status === "completed" && !resultUrl)

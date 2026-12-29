@@ -30,6 +30,26 @@ describe("Marketplace Auto Review media task recovery", () => {
         parameters: { __auto_review_run_id: "run-2" },
       },
       {
+        id: "task-conflicting-run-tags",
+        media_type: "image",
+        status: "completed",
+        result_url: "https://media.example/wrong-run.png",
+        parameters: {
+          __auto_review_run_id: "run-1",
+          extra_params: { __auto_review_run_id: "run-2" },
+        },
+      },
+      {
+        id: "task-top-level-run-tag",
+        media_type: "image",
+        status: "completed",
+        result_url: "https://media.example/top-level.png",
+        parameters: {
+          __auto_review_run_id: "run-1",
+          extra_params: { __unit_id: "staged-shot-3" },
+        },
+      },
+      {
         id: "task-pending",
         media_type: "image",
         status: "processing",
@@ -62,6 +82,18 @@ describe("Marketplace Auto Review media task recovery", () => {
         model: "google-banana-3",
         status: "completed",
         resultUrl: "https://media.example/image.png",
+        recoveredFromMediaTasks: true,
+      },
+      {
+        unitId: "staged-shot-3",
+        mediaType: "image",
+        stageKey: "image_generation",
+        role: "recovered_image",
+        attempt: 1,
+        taskId: "task-top-level-run-tag",
+        model: "",
+        status: "completed",
+        resultUrl: "https://media.example/top-level.png",
         recoveredFromMediaTasks: true,
       },
       {
