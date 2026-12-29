@@ -810,28 +810,6 @@ export default function SocialChannels() {
           t={t}
         />
 
-        <DashboardCard className="border-slate-200/80 bg-white/90 shadow-sm">
-          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <Heading level={5}>Threads</Heading>
-              <Text type="supporting">
-                {threadsStatusQuery.data?.status === "connected"
-                  ? (threadsStatusQuery.data.accounts ?? []).map(account => `@${account.username}`).join(", ")
-                  : "ใช้ Meta App ที่เลือก โดยเปิด Threads API use case และสิทธิ์ threads_basic กับ threads_content_publish ก่อนเชื่อมบัญชี"}
-              </Text>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void handleConnectThreads()}
-              disabled={(!activeMetaAppConfigId && !canConnectWithPlatformApp) || threadsAuthUrlQuery.isFetching}
-            >
-              <MessageCircle className="mr-2 h-4 w-4" />
-              {threadsStatusQuery.data?.status === "connected" ? "เชื่อม Threads เพิ่ม" : "เชื่อม Threads"}
-            </Button>
-          </div>
-        </DashboardCard>
-
         {connectionQuery.isLoading ? (
           <DashboardCard className="border-slate-200 bg-white/90 shadow-sm">
             <div className="p-6 text-sm text-slate-600">
@@ -875,6 +853,24 @@ export default function SocialChannels() {
           </>
         ) : (
           <>
+            <div className="grid gap-4">
+              {pages.map((page: MetaPage) => (
+                <PageSettingsCard
+                  key={page.pageId}
+                  t={t}
+                  page={page}
+                  pages={pages}
+                  series={seriesQuery.data}
+                  seriesLoadError={seriesQuery.isError}
+                  saving={saveSettingsMutation.isPending && saveSettingsMutation.variables?.pageId === page.pageId}
+                  syncing={syncPageMutation.isPending && syncPageMutation.variables?.pageId === page.pageId}
+                  disconnecting={disconnectPageMutation.isPending && disconnectPageMutation.variables?.pageId === page.pageId}
+                  onSave={(next) => handleSavePage(page.pageId, next)}
+                  onSync={() => handleSyncPage(page.pageId)}
+                  onDisconnect={() => handleDisconnectPage(page.pageId)}
+                />
+              ))}
+            </div>
             {connection.connection.configuration ? (
               <DashboardCard>
                 <VStack gap={1}>
@@ -930,26 +926,30 @@ export default function SocialChannels() {
               </DashboardCard>
             </div>
 
-            <div className="grid gap-4">
-              {pages.map((page: MetaPage) => (
-                <PageSettingsCard
-                  key={page.pageId}
-                  t={t}
-                  page={page}
-                  pages={pages}
-                  series={seriesQuery.data}
-                  seriesLoadError={seriesQuery.isError}
-                  saving={saveSettingsMutation.isPending && saveSettingsMutation.variables?.pageId === page.pageId}
-                  syncing={syncPageMutation.isPending && syncPageMutation.variables?.pageId === page.pageId}
-                  disconnecting={disconnectPageMutation.isPending && disconnectPageMutation.variables?.pageId === page.pageId}
-                  onSave={(next) => handleSavePage(page.pageId, next)}
-                  onSync={() => handleSyncPage(page.pageId)}
-                  onDisconnect={() => handleDisconnectPage(page.pageId)}
-                />
-              ))}
-            </div>
           </>
         )}
+
+        <DashboardCard className="border-slate-200/80 bg-white/90 shadow-sm">
+          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <Heading level={5}>Threads</Heading>
+              <Text type="supporting">
+                {threadsStatusQuery.data?.status === "connected"
+                  ? (threadsStatusQuery.data.accounts ?? []).map(account => `@${account.username}`).join(", ")
+                  : "ใช้ Meta App ที่เลือก โดยเปิด Threads API use case และสิทธิ์ threads_basic กับ threads_content_publish ก่อนเชื่อมบัญชี"}
+              </Text>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleConnectThreads()}
+              disabled={(!activeMetaAppConfigId && !canConnectWithPlatformApp) || threadsAuthUrlQuery.isFetching}
+            >
+              <MessageCircle className="mr-2 h-4 w-4" />
+              {threadsStatusQuery.data?.status === "connected" ? "เชื่อม Threads เพิ่ม" : "เชื่อม Threads"}
+            </Button>
+          </div>
+        </DashboardCard>
 
         <Separator className="bg-slate-200/80" />
 
