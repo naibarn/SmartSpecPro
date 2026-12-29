@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mergeMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewStagedShotImages,
 } from "../marketplaceAutoReviewMediaTaskRecovery";
 
 describe("Marketplace Auto Review media task recovery", () => {
@@ -37,6 +38,17 @@ describe("Marketplace Auto Review media task recovery", () => {
         parameters: {
           __auto_review_run_id: "run-1",
           extra_params: { __auto_review_run_id: "run-2" },
+        },
+      },
+      {
+        id: "task-conflicting-unit-tags",
+        media_type: "image",
+        status: "completed",
+        result_url: "https://media.example/wrong-shot.png",
+        parameters: {
+          __auto_review_run_id: "run-1",
+          __unit_id: "staged-shot-1",
+          extra_params: { __unit_id: "staged-shot-2" },
         },
       },
       {
@@ -152,5 +164,51 @@ describe("Marketplace Auto Review media task recovery", () => {
         recoveredFromMediaTasks: true,
       },
     ]);
+  });
+
+  it("restores staged shot results only for the task ID already linked to that shot", () => {
+    const metadata = {
+      planningArchitecture: "staged_two_skill_v2",
+      stagedSequentialStoryboard: {
+        shots: [
+          { shotId: 1, imagePrompt: "first shot", imageArtifactUrl: null },
+          { shotId: 2, imagePrompt: "second shot", imageArtifactUrl: null },
+        ],
+      },
+      stagedPipeline: {
+        tasks: {
+          "image:1": { taskId: "task-1", status: "waiting_provider" },
+          "image:2": { taskId: "task-2", status: "waiting_provider" },
+        },
+      },
+    };
+    const restored = recoverMarketplaceAutoReviewStagedShotImages(metadata, [
+      {
+        taskId: "other-task-for-shot-1",
+        unitId: "staged-shot-1",
+        status: "completed",
+        resultUrl: "/api/storage/files/wrong.png",
+      },
+      {
+        taskId: "task-1",
+        unitId: "staged-shot-1",
+        status: "completed",
+        resultUrl: "/api/storage/files/shot-1.png",
+        completedAt: "2026-12-29T01:00:00.000Z",
+        recoveredFromMediaTasks: true,
+      },
+    ]);
+    const shots = (restored.stagedSequentialStoryboard as any).shots;
+    const tasks = (restored.stagedPipeline as any).tasks;
+
+    expect(shots[0].imageArtifactUrl).toBe("/api/storage/files/shot-1.png");
+    expect(shots[0].imageArtifactHash).toBeTruthy();
+    expect(shots[1].imageArtifactUrl).toBeNull();
+    expect(tasks["image:1"]).toMatchObject({
+      taskId: "task-1",
+      status: "completed",
+      resultUrl: "/api/storage/files/shot-1.png",
+    });
+    expect(tasks["image:2"].status).toBe("waiting_provider");
   });
 });

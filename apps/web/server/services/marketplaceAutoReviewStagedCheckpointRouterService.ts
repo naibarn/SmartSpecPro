@@ -79,6 +79,11 @@ import {
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import { normalizeStagedDialogueTranscript } from "../../shared/marketplaceAutoReview/stagedDialogue";
 import {
+  recoverMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewStagedShotImages,
+  type RecoveredMediaTaskRow,
+} from "./marketplaceAutoReviewMediaTaskRecovery";
+import {
   normalizeEmotionalDirectionConfig,
   normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
   resolveMarketplaceAutoReviewContentMode,
@@ -1833,8 +1838,69 @@ export async function getStagedAutoReviewCheckpointState(
     };
   }
   const run = initialRun;
-  const metadata = parsedMetadata.data;
+  let metadata = parsedMetadata.data;
   const persisted = true;
+
+  const initialPipelineTasks = record(record(metadata.stagedPipeline).tasks);
+  const hasMissingLinkedImageResult =
+    metadata.stagedSequentialStoryboard.shots.some(shot => {
+      const task = record(initialPipelineTasks[`image:${shot.shotId}`]);
+      return Boolean(
+        stagedTextOrEmpty(task.taskId) &&
+          (stagedTextOrEmpty(task.status) !== "completed" ||
+            !stagedTextOrEmpty(shot.imageArtifactUrl) ||
+            !stagedTextOrEmpty(shot.imageArtifactHash))
+      );
+    });
+  if (hasMissingLinkedImageResult) {
+    const taskResult = await db.execute(sql`
+      SELECT id, task_id, media_type, status, model, result_url, created_at, completed_at, parameters
+      FROM media_tasks
+      WHERE user_id = ${run.userId}
+        AND tenant_id IS NOT DISTINCT FROM ${run.tenantId}
+        AND media_type = 'image'
+        AND (
+          parameters->>'__auto_review_run_id' = ${run.id}
+          OR parameters->'extra_params'->>'__auto_review_run_id' = ${run.id}
+          OR parameters->'extraParams'->>'__auto_review_run_id' = ${run.id}
+        )
+      ORDER BY created_at DESC
+      LIMIT 100
+    `);
+    const taskResultRecord = record(taskResult);
+    const taskRows = (
+      Array.isArray(taskResult)
+        ? taskResult
+        : Array.isArray(taskResultRecord.rows)
+          ? taskResultRecord.rows
+          : []
+    ) as RecoveredMediaTaskRow[];
+    const recoveredRefs = recoverMarketplaceAutoReviewImageTaskRefs(
+      run.id,
+      taskRows
+    );
+    const recoveredMetadata = recoverMarketplaceAutoReviewStagedShotImages(
+      metadata,
+      recoveredRefs
+    ) as typeof metadata;
+    if (JSON.stringify(recoveredMetadata) !== JSON.stringify(metadata)) {
+      // Compare the complete JSON value before writing so a prompt edit or a
+      // parallel tab's task replacement cannot be overwritten by this repair.
+      const repaired = await db
+        .update(marketplaceAutoReviewRuns)
+        .set({ metadataJson: recoveredMetadata, updatedAt: new Date() })
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.id, run.id),
+            eq(marketplaceAutoReviewRuns.userId, auth.userId),
+            sql`${marketplaceAutoReviewRuns.tenantId} IS NOT DISTINCT FROM ${run.tenantId}`,
+            sql`${marketplaceAutoReviewRuns.metadataJson} = ${JSON.stringify(initialRun.metadataJson)}::jsonb`
+          )
+        )
+        .returning({ id: marketplaceAutoReviewRuns.id });
+      if (repaired.length > 0) metadata = recoveredMetadata;
+    }
+  }
 
   const base = record(run.metadataJson);
   const finalRenderSettings = readStagedFinalRenderSettings(metadata, { includeSuggestions: true });
@@ -1856,10 +1922,7 @@ export async function getStagedAutoReviewCheckpointState(
   const languagePlan = requireStagedLanguagePlanFromMetadata(
     metadata as Record<string, any>
   );
-  const stagedPipeline =
-    run.metadataJson && typeof run.metadataJson === "object"
-      ? (run.metadataJson as Record<string, any>).stagedPipeline
-      : null;
+  const stagedPipeline = metadata.stagedPipeline;
   const affiliateLinkRows = run.productId
     ? await db
         .select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })

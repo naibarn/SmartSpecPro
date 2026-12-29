@@ -46,6 +46,7 @@ import {
 import {
   mergeMarketplaceAutoReviewImageTaskRefs,
   recoverMarketplaceAutoReviewImageTaskRefs,
+  recoverMarketplaceAutoReviewStagedShotImages,
   type RecoveredMediaTaskRow,
 } from "./marketplaceAutoReviewMediaTaskRecovery";
 import {
@@ -21857,16 +21858,22 @@ export async function getMarketplaceAutoReviewRun(
   );
   if (recoveredRefs.length === 0) return serializeRun(run, stages);
 
+  const metadataWithRecoveredTasks = {
+    ...metadata,
+    directImageTasks: mergeMarketplaceAutoReviewImageTaskRefs(
+      metadata.directImageTasks,
+      recoveredRefs
+    ),
+  };
+  const recoveredMetadata = recoverMarketplaceAutoReviewStagedShotImages(
+    metadataWithRecoveredTasks,
+    recoveredRefs
+  );
+
   return serializeRun(
     {
       ...run,
-      metadataJson: {
-        ...metadata,
-        directImageTasks: mergeMarketplaceAutoReviewImageTaskRefs(
-          metadata.directImageTasks,
-          recoveredRefs
-        ),
-      },
+      metadataJson: recoveredMetadata as typeof run.metadataJson,
     },
     stages
   );
@@ -24689,11 +24696,80 @@ export async function listMarketplaceAutoReviewRuns(
       stage,
     ]);
   }
-  return runs.map(run =>
-    serializeRun(run, stagesByRun.get(run.id) ?? [], {
-      includeHeavyMetadata: !input.summary,
-    })
-  );
+  const runsNeedingImageRecovery = runs.filter(run => {
+    const metadata = asRecord(run.metadataJson);
+    if (metadata.planningArchitecture !== "staged_two_skill_v2") return false;
+    const tasks = asRecord(asRecord(metadata.stagedPipeline).tasks);
+    const shots = Array.isArray(
+      asRecord(metadata.stagedSequentialStoryboard).shots
+    )
+      ? (asRecord(metadata.stagedSequentialStoryboard).shots as unknown[])
+      : [];
+    return shots.some(rawShot => {
+      const shot = asRecord(rawShot);
+      const shotId = Number(shot.shotId);
+      const task = asRecord(tasks[`image:${shotId}`]);
+      return Boolean(
+        Number.isSafeInteger(shotId) &&
+          shotId > 0 &&
+          cleanText(task.taskId) &&
+          (cleanText(task.status) !== "completed" ||
+            !cleanText(shot.imageArtifactUrl) ||
+            !cleanText(shot.imageArtifactHash))
+      );
+    });
+  });
+  const recoveredMediaRows: RecoveredMediaTaskRow[] = [];
+  if (runsNeedingImageRecovery.length > 0) {
+    const runIds = runsNeedingImageRecovery.map(run => run.id);
+    const runIdList = sql.join(
+      runIds.map(runId => sql`${runId}`),
+      sql`, `
+    );
+    const recoveryResult = await db.execute(sql`
+      SELECT id, task_id, media_type, status, model, result_url, created_at, completed_at, parameters
+      FROM media_tasks
+      WHERE user_id = ${auth.userId}
+        AND tenant_id IS NOT DISTINCT FROM ${auth.tenantId ?? null}
+        AND media_type = 'image'
+        AND status = 'completed'
+        AND result_url IS NOT NULL
+        AND BTRIM(result_url) <> ''
+        AND (
+          parameters->>'__auto_review_run_id' IN (${runIdList})
+          OR parameters->'extra_params'->>'__auto_review_run_id' IN (${runIdList})
+          OR parameters->'extraParams'->>'__auto_review_run_id' IN (${runIdList})
+        )
+      ORDER BY created_at DESC
+      LIMIT ${Math.min(runIds.length * 100, 5_000)}
+    `);
+    const recoveryRecord = asRecord(recoveryResult);
+    recoveredMediaRows.push(
+      ...(Array.isArray(recoveryResult)
+        ? (recoveryResult as RecoveredMediaTaskRow[])
+        : Array.isArray(recoveryRecord.rows)
+          ? (recoveryRecord.rows as RecoveredMediaTaskRow[])
+          : [])
+    );
+  }
+
+  return runs.map(run => {
+    const recoveredRefs = recoverMarketplaceAutoReviewImageTaskRefs(
+      run.id,
+      recoveredMediaRows
+    );
+    const metadataJson = recoverMarketplaceAutoReviewStagedShotImages(
+      run.metadataJson,
+      recoveredRefs
+    ) as typeof run.metadataJson;
+    return serializeRun(
+      { ...run, metadataJson },
+      stagesByRun.get(run.id) ?? [],
+      {
+        includeHeavyMetadata: !input.summary,
+      }
+    );
+  });
 }
 
 export async function listMarketplaceAutoReviewRunProducts(auth: AuthContext) {

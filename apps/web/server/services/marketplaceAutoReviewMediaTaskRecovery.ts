@@ -1,3 +1,5 @@
+import { buildProductionStableHash } from "../../shared/mediaProduction";
+
 export type RecoveredMediaTaskRow = {
   id?: unknown;
   task_id?: unknown;
@@ -58,6 +60,15 @@ function taskTaggedRunIds(parameters: unknown): string[] {
   ].filter(Boolean);
 }
 
+function taskTaggedUnitIds(parameters: unknown): string[] {
+  const record = asRecord(parameters);
+  return [
+    cleanText(record.__unit_id),
+    cleanText(asRecord(record.extra_params).__unit_id),
+    cleanText(asRecord(record.extraParams).__unit_id),
+  ].filter(Boolean);
+}
+
 export function recoverMarketplaceAutoReviewImageTaskRefs(
   runId: string,
   rows: RecoveredMediaTaskRow[]
@@ -68,10 +79,12 @@ export function recoverMarketplaceAutoReviewImageTaskRefs(
     const status = cleanText(row.status).toLowerCase();
     const parameters = taskExtraParams(row.parameters);
     const taggedRunIds = taskTaggedRunIds(row.parameters);
+    const taggedUnitIds = taskTaggedUnitIds(row.parameters);
     if (
       !id ||
       taggedRunIds.length === 0 ||
       taggedRunIds.some(taggedRunId => taggedRunId !== runId) ||
+      new Set(taggedUnitIds).size > 1 ||
       cleanText(row.media_type) !== "image" ||
       !RECOVERABLE_IMAGE_TASK_STATUSES.has(status) ||
       (status === "completed" && !resultUrl)
@@ -154,4 +167,94 @@ export function mergeMarketplaceAutoReviewImageTaskRefs(
       return true;
     }),
   ];
+}
+
+/**
+ * Restores staged shot image fields only when the shot's persisted task ID
+ * matches the completed Media History row. A run ID alone is not enough here:
+ * retries and parallel tabs can produce several images with the same shape.
+ */
+export function recoverMarketplaceAutoReviewStagedShotImages(
+  metadataValue: unknown,
+  recoveredRefs: Array<Record<string, unknown>>
+): Record<string, unknown> {
+  const metadata = asRecord(metadataValue);
+  if (metadata.planningArchitecture !== "staged_two_skill_v2") return metadata;
+
+  const storyboard = asRecord(metadata.stagedSequentialStoryboard);
+  const rawShots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+  const stagedPipeline = asRecord(metadata.stagedPipeline);
+  const taskRecords = asRecord(stagedPipeline.tasks);
+  if (rawShots.length === 0) return metadata;
+
+  const recoveredByTaskId = new Map(
+    recoveredRefs
+      .map(ref => [cleanText(ref.taskId), ref] as const)
+      .filter(([taskId]) => Boolean(taskId))
+  );
+  let changed = false;
+  const nextTasks = { ...taskRecords };
+  const nextShots = rawShots.map(rawShot => {
+    const shot = asRecord(rawShot);
+    const shotId = Number(shot.shotId);
+    if (!Number.isSafeInteger(shotId) || shotId <= 0) return rawShot;
+
+    const taskKey = `image:${shotId}`;
+    const currentTask = asRecord(taskRecords[taskKey]);
+    const taskId = cleanText(currentTask.taskId);
+    if (!taskId) return rawShot;
+
+    const recovered = recoveredByTaskId.get(taskId);
+    const resultUrl = cleanText(recovered?.resultUrl);
+    if (
+      !recovered ||
+      cleanText(recovered.unitId) !== `staged-shot-${shotId}` ||
+      cleanText(recovered.status).toLowerCase() !== "completed" ||
+      !resultUrl
+    ) {
+      return rawShot;
+    }
+
+    const currentUrl = cleanText(shot.imageArtifactUrl);
+    const currentHash = cleanText(shot.imageArtifactHash);
+    const recoveredHash = buildProductionStableHash({ taskId, url: resultUrl });
+    const nextUrl = currentUrl || resultUrl;
+    const nextHash = currentHash || (nextUrl === resultUrl ? recoveredHash : "");
+    const currentStatus = cleanText(currentTask.status).toLowerCase();
+    const recoveredAt = cleanText(recovered.completedAt);
+
+    if (
+      currentStatus !== "completed" ||
+      cleanText(currentTask.resultUrl) !== resultUrl
+    ) {
+      nextTasks[taskKey] = {
+        ...currentTask,
+        status: "completed",
+        resultUrl,
+        ...(recoveredAt ? { completedAt: recoveredAt } : {}),
+      };
+      changed = true;
+    }
+    if (currentUrl && currentHash) return rawShot;
+
+    changed = true;
+    return {
+      ...shot,
+      imageArtifactUrl: nextUrl,
+      ...(nextHash ? { imageArtifactHash: nextHash } : {}),
+    };
+  });
+
+  if (!changed) return metadata;
+  return {
+    ...metadata,
+    stagedSequentialStoryboard: {
+      ...storyboard,
+      shots: nextShots,
+    },
+    stagedPipeline: {
+      ...stagedPipeline,
+      tasks: nextTasks,
+    },
+  };
 }
