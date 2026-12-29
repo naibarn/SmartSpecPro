@@ -852,6 +852,72 @@ describe("automatic image results", () => {
     expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
   });
 
+  it("queues another bounded image recovery after two failed recovery attempts", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row, workerReads } = imageResultRun("paused_error");
+    const continuation = row.metadataJson.stagedPipeline.autoContinuation!;
+    continuation.status = "running";
+    continuation.errorCode = undefined;
+    continuation.workerJobIds = {
+      images: "failed-image-generation",
+      imageResultRecoveryAttempts: 2,
+    };
+    const shot = row.metadataJson.stagedSequentialStoryboard.shots[0];
+    shot.imageArtifactHash = null;
+    shot.imageArtifactUrl = null;
+    row.metadataJson.stagedPipeline.tasks["image:1"] = {
+      status: "failed",
+      taskId: "failed-image-task",
+    };
+    workerReads.push([], [{ status: "failed" }]);
+    vi.mocked(startStagedAutoReviewBulkGeneration).mockResolvedValueOnce({
+      workerJobId: "image-recovery-3",
+    } as Awaited<ReturnType<typeof startStagedAutoReviewBulkGeneration>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(startStagedAutoReviewBulkGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targets: [expect.objectContaining({ shotId: 1, stage: "image" })],
+      })
+    );
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      workerJobIds: {
+        images: "image-recovery-3",
+        imageResultRecoveryAttempts: 3,
+      },
+    });
+  });
+
+  it("still pauses after the bounded image recovery budget is exhausted", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row, workerReads } = imageResultRun("paused_error");
+    const continuation = row.metadataJson.stagedPipeline.autoContinuation!;
+    continuation.status = "running";
+    continuation.errorCode = undefined;
+    continuation.workerJobIds = {
+      images: "failed-image-generation",
+      imageResultRecoveryAttempts: 4,
+    };
+    const shot = row.metadataJson.stagedSequentialStoryboard.shots[0];
+    shot.imageArtifactHash = null;
+    shot.imageArtifactUrl = null;
+    row.metadataJson.stagedPipeline.tasks["image:1"] = {
+      status: "failed",
+      taskId: "failed-image-task",
+    };
+    workerReads.push([], [{ status: "failed" }]);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "paused_error",
+      errorCode: "image_generation_failed",
+    });
+  });
+
   it("resumes a stalled run after a user story edit that kept the existing image", async () => {
     const { auth, db, row } = imageResultRun("paused_error");
     const metadata = row.metadataJson;

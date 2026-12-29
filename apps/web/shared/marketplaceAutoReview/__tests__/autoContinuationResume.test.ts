@@ -38,6 +38,18 @@ describe("manual auto-continuation resume availability", () => {
     ).toMatch(/เลือกใช้หรือสร้างใหม่จากปุ่มของแต่ละช็อต/);
   });
 
+  it("explains how to recover when generated image provenance is incomplete", () => {
+    expect(
+      marketplaceAutoContinuationFailureCopy({
+        stage: "images",
+        errorCode: "image_result_integrity_unavailable",
+      })
+    ).toMatchObject({
+      safeMessage: expect.stringContaining("ข้อมูลยืนยันภาพบางช็อต"),
+      nextAction: expect.stringContaining("ตรวจผลภาพรายช็อต"),
+    });
+  });
+
   it("explains the wardrobe approval wait and automatic wake-up", () => {
     expect(
       marketplaceAutoContinuationWaitingCopy({

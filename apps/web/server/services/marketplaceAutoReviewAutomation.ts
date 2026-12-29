@@ -69,6 +69,8 @@ const TASK_IN_FLIGHT_STATUSES = new Set([
   "retry_scheduled",
 ]);
 
+const AUTO_CONTINUATION_IMAGE_RESULT_RECOVERY_ATTEMPTS = 4;
+
 type AutoContinuationStage =
   | "story_draft"
   | "image_prompts"
@@ -2307,6 +2309,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         );
       };
       let generationAttempt = Number(record(automation.workerJobIds).imageResultRecoveryAttempts ?? 0);
+      const retryLimit = AUTO_CONTINUATION_IMAGE_RESULT_RECOVERY_ATTEMPTS;
       const failedTask = taskStates.some(({ task }) =>
         ["failed", "cancelled", "canceled", "expired", "completed"].includes(text(task.status))
       );
@@ -2319,7 +2322,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           return;
         }
         if (!job && (!failedTask || generationAttempt > 0)) break;
-        if (generationAttempt >= 2) {
+        if (generationAttempt >= retryLimit) {
           await pauseContinuation(db, input, "image_generation_failed");
           return;
         }

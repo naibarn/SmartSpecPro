@@ -85,6 +85,8 @@ const FAILURE_MESSAGES: Record<string, string> = {
   image_generation_failed: "งานสร้างภาพไม่สำเร็จ",
   image_results_incomplete:
     "ภาพยังสร้างไม่ครบ หรือยังรอให้คุณเลือกใช้ภาพที่สร้างแล้ว",
+  image_result_integrity_unavailable:
+    "ระบบสร้างภาพแล้ว แต่ข้อมูลยืนยันภาพบางช็อตตรวจสอบไม่ครบ",
   speaker_match_image_unavailable:
     "มีช็อตที่ยังไม่มีไฟล์ภาพ จึงจับคู่ผู้พูดจากภาพนั้นไม่ได้",
   staged_story_concept_selection_required:
@@ -150,6 +152,8 @@ export function marketplaceAutoContinuationFailureCopy(input: {
               ? "เลือกโมเดลที่พร้อมใช้งานก่อนเริ่มทำงานต่อ"
               : errorCode === "image_results_incomplete"
                 ? "ตรวจภาพที่สร้างแล้วเลือกใช้หรือสร้างใหม่จากปุ่มของแต่ละช็อต เมื่อเลือกครบระบบจะทำงานต่อให้อัตโนมัติ"
+                : errorCode === "image_result_integrity_unavailable"
+                  ? "เปิดตรวจผลภาพรายช็อต แล้วเลือกใช้หรือสร้างใหม่เฉพาะช็อตที่ตรวจไม่ผ่าน จากนั้นกดทำต่อจาก Run เดิม"
               : stage
                 ? NEXT_ACTION_BY_STAGE[stage]
                 : "ตรวจช็อตที่ยังขาดด้านล่าง แล้วทำขั้นตอนที่ระบุซ้ำ",
