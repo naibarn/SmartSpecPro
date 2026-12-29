@@ -1218,6 +1218,12 @@ export function StagedSocialCaptionComposer(props: {
                     ((image?.status === "pending" ||
                       image?.status === "running") &&
                       previousPostImageJobIsTerminal);
+                  const canRetryBrandReview = image?.status === "review_required" &&
+                    (image.errorCode === "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE" ||
+                      image.errorCode === "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN");
+                  const brandReviewInProgress = Boolean(
+                    image?.reviewRequested && activePostImageJob
+                  );
                   return (
                     <Card key={variant.key} variant="muted">
                       <VStack gap={2}>
@@ -1227,9 +1233,11 @@ export function StagedSocialCaptionComposer(props: {
                             กำลังสร้างภาพทดแทนเฉพาะใบนี้ วิดีโอและภาพใบอื่นทำงานต่อได้
                           </Text>
                         ) : null}
-                        {image?.status === "failed" ? (
+                        {image?.status === "failed" || image?.status === "review_required" || brandReviewInProgress ? (
                           <Text type="supporting" color="secondary">
-                            สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
+                            {brandReviewInProgress
+                              ? "กำลังตรวจแบรนด์ภาพที่สร้างไว้"
+                              : `สาเหตุ: ${marketplaceSocialImageFailureMessage(image?.errorCode)}`}
                           </Text>
                         ) : null}
                         {image?.lastRepairStatus === "failed" ? (
@@ -1291,6 +1299,22 @@ export function StagedSocialCaptionComposer(props: {
                                 : "รอสร้างภาพ"}
                           </Text>
                         )}
+                        {canRetryBrandReview && image?.status === "review_required" && !brandReviewInProgress && !activePostImageJob ? (
+                          <Button
+                            label="ตรวจแบรนด์ภาพนี้ซ้ำ"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={!postImages.batchId || !postImages.requestHash || !postImages.modelId || postImagesMutation.isPending}
+                            onClick={() => generateSocialPostImages({
+                              batchId: postImages.batchId,
+                              expectedRequestHash: postImages.requestHash,
+                              variants: [variant.key],
+                              modelId: postImages.modelId,
+                              aspectRatio: postImages.aspectRatio,
+                              reviewExistingImages: true,
+                            })}
+                          />
+                        ) : null}
                         {adCopy ? (
                           <VStack gap={1}>
                             <Text type="supporting" color="secondary">

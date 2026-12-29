@@ -3893,11 +3893,6 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       userId: input.auth.userId,
       transparentOverlay: imageSet === "video_overlay",
     });
-  } else if (imageSet !== "video_overlay") {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "staged_social_image_review_existing_requires_video_overlay",
-    });
   }
   if (
     input.expectedRequestHash &&

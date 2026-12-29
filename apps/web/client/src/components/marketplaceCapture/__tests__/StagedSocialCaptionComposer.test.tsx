@@ -588,6 +588,61 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
   });
 
+  it("shows a generated post image awaiting brand review and retries review without regenerating", () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={
+          stateFixture({
+            socialCaption: {
+              postImages: {
+                batchId: "post-batch-1",
+                requestHash: "post-hash-1",
+                modelId: "image-model-a",
+                aspectRatio: "4:5",
+                status: "review_required",
+                variants: {
+                  caption_source: {
+                    status: "review_required",
+                    imageUrl: "/api/storage/files/post.png",
+                    sourceLabel: "Shot 1",
+                    errorCode:
+                      "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+                  },
+                  character_reference: { status: "pending", imageUrl: null },
+                  product_reference: { status: "pending", imageUrl: null },
+                },
+              },
+            },
+          }) as any
+        }
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(screen.getByAltText(/โฆษณาเล่าเรื่องจากภาพต้นทาง/)).toHaveAttribute(
+      "src",
+      "/api/storage/files/post.png"
+    );
+    expect(
+      screen.getByText(/ภาพสร้างเสร็จแล้ว แต่ระบบตรวจโลโก้และแบรนด์ไม่สำเร็จ/)
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ตรวจแบรนด์ภาพนี้ซ้ำ" })
+    );
+
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: "run-social-1",
+        batchId: "post-batch-1",
+        expectedRequestHash: "post-hash-1",
+        variants: ["caption_source"],
+        reviewExistingImages: true,
+      })
+    );
+  });
+
   it("shows generated variants with accessible lightbox triggers and authenticated download", async () => {
     const state = stateFixture({
       socialCaption: {

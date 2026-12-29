@@ -34,6 +34,7 @@ import {
   buildStagedShotPromptContextDigestForTest as buildShotPromptContextDigest,
   classifyStagedDemonstrationTypeForTest,
   computeRetryStagedAutoReviewFinalAssemblyMetadata,
+  generateStagedAutoReviewSocialPostImages,
   areAllWorkerTargetsPromptOnlyForTest,
   assertStagedShotMediaSettledBeforePromptApply,
   assertStagedVideoPromptImageReadyForTest,
@@ -46,6 +47,7 @@ import {
   removeStagedTasksInvalidatedByPromptForTest,
   redraftStagedAutoReviewPlan,
   retryStagedAutoReviewInitialization,
+  resolveStagedSocialPostImagesContextForTest,
 } from "../marketplaceAutoReviewStagedCheckpointRouterService";
 import { stagedMetadataStateDigest } from "../marketplaceAutoReviewStagedCheckpointOperations";
 import { buildSequentialSingleShotRefreshContractForTest } from "../productReviewSequentialStoryboardSkillRunner";
@@ -213,6 +215,138 @@ describe("staged initialization retry", () => {
       })
     ).rejects.toMatchObject({ message: "staged_auto_review_initialization_worker_active" });
     expect(workerJobMocks.enqueueInTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("staged social image brand review recovery", () => {
+  it("queues review of an existing social post image for the exact run and batch", async () => {
+    const metadata: any = {
+      planningArchitecture: "staged_two_skill_v2",
+      planningArchitectureVersion: 1,
+      humanApprovalPolicy: "all_checkpoints_required",
+      planReview: {
+        required: true,
+        status: "approved",
+        planRevision: 1,
+        approvedRevision: 1,
+        redraftCount: 0,
+        lastOperationId: null,
+      },
+      stagedSequentialStoryboard: {
+        storyPlanStatus: "approved",
+        planRevision: 1,
+        storyPlanHash: "plan-hash-1",
+        referenceManifestHash: null,
+        shots: [],
+        reviewCheckpoints: [],
+      },
+      stagedPipeline: {
+        plan: { product: { productName: "Daily Cream", imageUrls: [] } },
+        socialCaption: {
+          caption: "A daily skincare routine",
+          sourceType: "product",
+          referenceIndex: 1,
+          postImages: {
+            batchId: "post-batch-1",
+            requestHash: "pending-hash",
+            modelId: "image-model-a",
+            aspectRatio: "4:5",
+            status: "review_required",
+            variants: {
+              caption_source: {
+                status: "review_required",
+                imageStorageKey: `marketplace-auto-review/tenant-1/mar-social-review-1/media/image/social-post-post-batch-1-caption_source-${"a".repeat(64)}.png`,
+                sourceLabel: "Daily Cream",
+                errorCode:
+                  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+              },
+              character_reference: { status: "failed" },
+              product_reference: { status: "failed" },
+            },
+          },
+        },
+      },
+      customReferenceManifest: [
+        {
+          index: 1,
+          role: "product",
+          label: "Daily Cream",
+          url: "https://example.test/product.png",
+          active: true,
+        },
+      ],
+    };
+    const run: any = {
+      id: "mar-social-review-1",
+      userId: 41,
+      tenantId: "tenant-1",
+      productId: "product-1",
+      metadataJson: metadata,
+    };
+    const parsedMetadata = metadata;
+    const context = resolveStagedSocialPostImagesContextForTest({
+      run,
+      metadata: parsedMetadata,
+      modelId: "image-model-a",
+      aspectRatio: "4:5",
+    });
+    metadata.stagedPipeline.socialCaption.postImages.requestHash =
+      context.requestHash;
+
+    const tx: any = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            for: () => ({ limit: async () => [run] }),
+          }),
+        }),
+      }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+    };
+    databaseMocks.getDb.mockResolvedValue({
+      select: () => ({
+        from: () => ({ where: () => ({ limit: async () => [run] }) }),
+      }),
+      transaction: (callback: (transaction: any) => Promise<unknown>) =>
+        callback(tx),
+    });
+    workerJobMocks.findByIdempotencyKey.mockResolvedValue(null);
+    workerJobMocks.enqueueInTransaction.mockResolvedValue({
+      jobId: "social-image-brand-review-job",
+    });
+
+    await expect(
+      generateStagedAutoReviewSocialPostImages({
+        runId: run.id,
+        batchId: "post-batch-1",
+        expectedStateDigest: stagedMetadataStateDigest(metadata),
+        expectedRequestHash: context.requestHash,
+        requestIdempotencyKey: "post-image-brand-review-1",
+        modelId: "image-model-a",
+        aspectRatio: "4:5",
+        reviewExistingImages: true,
+        variants: ["caption_source"],
+        auth: { userId: 41, tenantId: "tenant-1" },
+      })
+    ).resolves.toMatchObject({
+      runId: "mar-social-review-1",
+      batchId: "post-batch-1",
+      workerJobId: "social-image-brand-review-job",
+      operation: "staged_social_post_images_generation",
+      status: "queued",
+    });
+    expect(workerJobMocks.enqueueInTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        admission: expect.objectContaining({
+          operation: expect.objectContaining({
+            runId: "mar-social-review-1",
+            batchId: "post-batch-1",
+            reviewExistingImages: true,
+            variants: ["caption_source"],
+          }),
+        }),
+      })
+    );
   });
 });
 
