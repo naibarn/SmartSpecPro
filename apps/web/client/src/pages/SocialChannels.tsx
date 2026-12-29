@@ -509,6 +509,13 @@ export default function SocialChannels() {
     },
     onError: (error) => setNotice(error.message),
   });
+  const syncPagesMutation = trpc.metaChannels.syncPages.useMutation({
+    onSuccess: async (result) => {
+      setNotice(t("channels.notice.pagesSynced", { count: result.pageCount }));
+      await utils.metaChannels.getConnectionStatus.invalidate();
+    },
+    onError: (error) => setNotice(error.message),
+  });
 
   const pages: MetaPage[] = connection?.status === "connected"
     ? connection.connection.pages
@@ -786,11 +793,21 @@ export default function SocialChannels() {
             type="button"
             variant="outline"
             className="gap-2 rounded-xl border-slate-200 bg-white"
-            onClick={() => void connectionQuery.refetch()}
-            disabled={connectionQuery.isFetching}
+            onClick={() => {
+              if (connection?.status === "connected") {
+                syncPagesMutation.mutate(
+                  activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
+                );
+              } else {
+                void connectionQuery.refetch();
+              }
+            }}
+            disabled={connectionQuery.isFetching || syncPagesMutation.isPending}
           >
-            <RefreshCcw className={`h-4 w-4 ${connectionQuery.isFetching ? "animate-spin" : ""}`} />
-            {t("channels.refresh")}
+            <RefreshCcw className={`h-4 w-4 ${connectionQuery.isFetching || syncPagesMutation.isPending ? "animate-spin" : ""}`} />
+            {connection?.status === "connected"
+              ? (syncPagesMutation.isPending ? t("channels.syncingPages") : t("channels.syncPages"))
+              : t("channels.refresh")}
           </Button>
         </>
       }

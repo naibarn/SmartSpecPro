@@ -41,6 +41,8 @@ META_REELS_REQUIRED_SCOPES = ["pages_show_list", "pages_manage_posts", "pages_re
 META_INSTAGRAM_REELS_REQUIRED_SCOPES = [
     "instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement",
 ]
+META_PAGE_LIST_PAGE_SIZE = 100
+META_PAGE_LIST_MAX_BATCHES = 100
 
 
 async def _verify_internal_token(
@@ -67,6 +69,12 @@ class MetaOAuthCallbackRequest(BaseModel):
 class MetaOAuthStatusRequest(BaseModel):
     tenant_id: str
     user_id: int
+
+
+class MetaOAuthSyncPagesRequest(BaseModel):
+    tenant_id: str = Field(min_length=1, max_length=36)
+    user_id: int = Field(ge=1)
+    meta_app_config_id: UUID | None = None
 
 
 def _meta_defaults() -> dict[str, str]:
@@ -412,22 +420,161 @@ async def _fetch_meta_permissions(cfg: dict[str, str], access_token: str) -> lis
 async def _fetch_meta_pages(cfg: dict[str, str], access_token: str) -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=20.0) as client:
         endpoint = f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/me/accounts"
-        try:
+        pages: list[dict[str, Any]] = []
+        seen_page_ids: set[str] = set()
+        cursor: str | None = None
+        for _ in range(META_PAGE_LIST_MAX_BATCHES):
+            params = {
+                "fields": "id,name,category,access_token,tasks,instagram_business_account{id,username}",
+                "access_token": access_token,
+                "limit": str(META_PAGE_LIST_PAGE_SIZE),
+            }
+            if cursor:
+                params["after"] = cursor
             response = await client.get(
                 endpoint,
-                params={"fields": "id,name,category,access_token,tasks,instagram_business_account{id,username}", "access_token": access_token},
+                params=params,
             )
-            response.raise_for_status()
-        except httpx.HTTPStatusError:
-            # Keep Facebook Page connections working when an existing Meta app
-            # has not yet enabled Instagram permissions in its Login config.
-            response = await client.get(
-                endpoint,
-                params={"fields": "id,name,category,access_token,tasks", "access_token": access_token},
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError:
+                # Keep Facebook Page connections working when an existing Meta app
+                # has not yet enabled Instagram permissions in its Login config.
+                fallback_params = {**params, "fields": "id,name,category,access_token,tasks"}
+                response = await client.get(endpoint, params=fallback_params)
+                response.raise_for_status()
+            payload = response.json()
+            for item in payload.get("data", []):
+                if not isinstance(item, dict):
+                    continue
+                page_id = str(item.get("id") or "")
+                if page_id and page_id not in seen_page_ids:
+                    seen_page_ids.add(page_id)
+                    pages.append(item)
+
+            paging = payload.get("paging")
+            if not isinstance(paging, dict) or not paging.get("next"):
+                return pages
+            cursors = paging.get("cursors")
+            next_cursor = cursors.get("after") if isinstance(cursors, dict) else None
+            if not isinstance(next_cursor, str) or not next_cursor or next_cursor == cursor:
+                raise ValueError("Meta Page pagination did not advance")
+            cursor = next_cursor
+
+        raise ValueError("Meta Page list exceeded the supported pagination limit")
+
+
+async def _upsert_meta_pages(
+    db: AsyncSession,
+    *,
+    tenant_id: str,
+    config_id: UUID | None,
+    connection_id: int,
+    pages: list[dict[str, Any]],
+    granted_scopes: list[str],
+) -> list[dict[str, object]]:
+    page_results: list[dict[str, object]] = []
+    for page in pages:
+        page_id = str(page.get("id") or "")
+        if not page_id:
+            continue
+        encrypted_page_token = encrypt_smartspecweb(str(page.get("access_token") or ""))
+        page_name = str(page.get("name") or "")
+        page_category = str(page.get("category") or "")
+        page_tasks = sorted({str(task) for task in page.get("tasks", []) if isinstance(task, str)})
+        page_can_create_content = "CREATE_CONTENT" in page_tasks
+        page_metadata = {
+            "providerPage": {"id": page_id, "tasks": page_tasks},
+            "instagramBusinessAccount": page.get("instagram_business_account") if isinstance(page.get("instagram_business_account"), dict) else None,
+            "permissionsVerifiedAt": datetime.now(UTC).isoformat(),
+            "canCreateContent": page_can_create_content,
+        }
+
+        existing_page = await db.execute(
+            text(
+                """
+                SELECT sp.id FROM social_pages sp
+                JOIN social_provider_connections sc ON sc.id = sp."connectionId"
+                WHERE sp."tenantId" = :tenant_id AND sp."providerPageId" = :provider_page_id
+                  AND sc."tenantId" = :tenant_id AND sc.provider = 'meta'
+                  AND sc."metaAppConfigId" IS NOT DISTINCT FROM :config_id
+                ORDER BY sp.id DESC
+                LIMIT 1
+                """
+            ),
+            {"tenant_id": tenant_id, "provider_page_id": page_id, "config_id": config_id},
+        )
+        page_row = existing_page.fetchone()
+        if page_row:
+            social_page_id = int(page_row[0])
+            await db.execute(
+                text(
+                    """
+                    UPDATE social_pages
+                    SET "connectionId" = :connection_id,
+                        "pageName" = :page_name,
+                        "pageCategory" = :page_category,
+                        status = 'active',
+                        "encryptedPageAccessToken" = :encrypted_page_token,
+                        "tokenExpiresAt" = NULL,
+                        metadata = :metadata,
+                        "updatedAt" = NOW()
+                    WHERE id = :id
+                    """
+                ).bindparams(bindparam("metadata", type_=JSON)),
+                {
+                    "connection_id": connection_id,
+                    "page_name": page_name,
+                    "page_category": page_category,
+                    "encrypted_page_token": encrypted_page_token,
+                    "metadata": page_metadata,
+                    "id": social_page_id,
+                },
             )
-        response.raise_for_status()
-        payload = response.json()
-        return [item for item in payload.get("data", []) if isinstance(item, dict)]
+        else:
+            inserted_page = await db.execute(
+                text(
+                    """
+                    INSERT INTO social_pages (
+                      "tenantId", "connectionId", "providerPageId", "pageName", "pageCategory",
+                      status, "encryptedPageAccessToken", "selectedForInbox",
+                      "selectedForPublishing", "selectedForModeration",
+                      "aiActionMode", "autoSendConfidenceThreshold", metadata, "createdAt", "updatedAt"
+                    ) VALUES (
+                      :tenant_id, :connection_id, :provider_page_id, :page_name, :page_category,
+                      'active', :encrypted_page_token, true, :selected_for_publishing, false,
+                      'draft_only', 0.95, :metadata, NOW(), NOW()
+                    )
+                    RETURNING id
+                    """
+                ).bindparams(bindparam("metadata", type_=JSON)),
+                {
+                    "tenant_id": tenant_id,
+                    "connection_id": connection_id,
+                    "provider_page_id": page_id,
+                    "page_name": page_name,
+                    "page_category": page_category,
+                    "encrypted_page_token": encrypted_page_token,
+                    "selected_for_publishing": page_can_create_content,
+                    "metadata": page_metadata,
+                },
+            )
+            social_page_id = int(inserted_page.scalar_one())
+
+        page_results.append(
+            {
+                "pageId": social_page_id,
+                "providerPageId": page_id,
+                "pageName": page_name,
+                "pageCategory": page_category,
+                "status": "active",
+                "canCreateContent": page_can_create_content,
+                "missingRequiredScopes": [scope for scope in META_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
+                "instagramBusinessAccount": page_metadata["instagramBusinessAccount"],
+                "missingInstagramScopes": [scope for scope in META_INSTAGRAM_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
+            }
+        )
+    return page_results
 
 
 @router.post("/callback")
@@ -548,107 +695,14 @@ async def callback(
         )
         connection_id = int(inserted.scalar_one())
 
-    page_results: list[dict[str, object]] = []
-    for page in pages:
-        page_id = str(page.get("id") or "")
-        if not page_id:
-            continue
-        encrypted_page_token = encrypt_smartspecweb(str(page.get("access_token") or ""))
-        page_name = str(page.get("name") or "")
-        page_category = str(page.get("category") or "")
-        page_tasks = sorted({str(task) for task in page.get("tasks", []) if isinstance(task, str)})
-        page_can_create_content = "CREATE_CONTENT" in page_tasks
-        page_metadata = {
-            "providerPage": {"id": page_id, "tasks": page_tasks},
-            "instagramBusinessAccount": page.get("instagram_business_account") if isinstance(page.get("instagram_business_account"), dict) else None,
-            "permissionsVerifiedAt": datetime.now(UTC).isoformat(),
-            "canCreateContent": page_can_create_content,
-        }
-
-        existing_page = await db.execute(
-            text(
-                """
-                SELECT sp.id FROM social_pages sp
-                JOIN social_provider_connections sc ON sc.id = sp."connectionId"
-                WHERE sp."tenantId" = :tenant_id AND sp."providerPageId" = :provider_page_id
-                  AND sc."tenantId" = :tenant_id AND sc.provider = 'meta'
-                  AND sc."metaAppConfigId" IS NOT DISTINCT FROM :config_id
-                ORDER BY sp.id DESC
-                LIMIT 1
-                """
-            ),
-            {"tenant_id": tenant_id, "provider_page_id": page_id, "config_id": config_id},
-        )
-        page_row = existing_page.fetchone()
-        if page_row:
-            social_page_id = int(page_row[0])
-            await db.execute(
-                text(
-                    """
-                    UPDATE social_pages
-                    SET "connectionId" = :connection_id,
-                        "pageName" = :page_name,
-                        "pageCategory" = :page_category,
-                        status = 'active',
-                        "encryptedPageAccessToken" = :encrypted_page_token,
-                        "tokenExpiresAt" = NULL,
-                        metadata = :metadata,
-                        "updatedAt" = NOW()
-                    WHERE id = :id
-                    """
-                ).bindparams(bindparam("metadata", type_=JSON)),
-                {
-                    "connection_id": connection_id,
-                    "page_name": page_name,
-                    "page_category": page_category,
-                    "encrypted_page_token": encrypted_page_token,
-                    "metadata": page_metadata,
-                    "id": social_page_id,
-                },
-            )
-        else:
-            inserted_page = await db.execute(
-                text(
-                    """
-                    INSERT INTO social_pages (
-                      "tenantId", "connectionId", "providerPageId", "pageName", "pageCategory",
-                      status, "encryptedPageAccessToken", "selectedForInbox",
-                      "selectedForPublishing", "selectedForModeration",
-                      "aiActionMode", "autoSendConfidenceThreshold", metadata, "createdAt", "updatedAt"
-                    ) VALUES (
-                      :tenant_id, :connection_id, :provider_page_id, :page_name, :page_category,
-                      'active', :encrypted_page_token, true, :selected_for_publishing, false,
-                      'draft_only', 0.95, :metadata, NOW(), NOW()
-                    )
-                    RETURNING id
-                    """
-                ).bindparams(bindparam("metadata", type_=JSON)),
-                {
-                    "tenant_id": tenant_id,
-                    "connection_id": connection_id,
-                    "provider_page_id": page_id,
-                    "page_name": page_name,
-                    "page_category": page_category,
-                    "encrypted_page_token": encrypted_page_token,
-                    "selected_for_publishing": page_can_create_content,
-                    "metadata": page_metadata,
-                },
-            )
-            social_page_id = int(inserted_page.scalar_one())
-
-        page_results.append(
-            {
-                "pageId": social_page_id,
-                "providerPageId": page_id,
-                "pageName": page_name,
-                "pageCategory": page_category,
-                "status": "active",
-                "canCreateContent": page_can_create_content,
-                "missingRequiredScopes": [scope for scope in META_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
-                "instagramBusinessAccount": page_metadata["instagramBusinessAccount"],
-                "missingInstagramScopes": [scope for scope in META_INSTAGRAM_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
-            }
-        )
+    page_results = await _upsert_meta_pages(
+        db,
+        tenant_id=tenant_id,
+        config_id=config_id,
+        connection_id=connection_id,
+        pages=pages,
+        granted_scopes=granted_scopes,
+    )
 
     await db.commit()
 
@@ -660,6 +714,69 @@ async def callback(
         },
         "pages": page_results,
     }
+
+
+@router.post("/sync-pages")
+async def sync_pages(
+    request: MetaOAuthSyncPagesRequest,
+    db: AsyncSession = Depends(get_db),
+    _auth: None = Depends(_verify_internal_token),
+):
+    cfg = await _resolve_connection_config(
+        db,
+        request.tenant_id,
+        request.user_id,
+        request.meta_app_config_id,
+    )
+    connection_result = await db.execute(
+        text(
+            """
+            SELECT id, status, "encryptedAccessToken", "grantedScopes"
+            FROM social_provider_connections
+            WHERE "tenantId" = :tenant_id AND "userId" = :user_id AND provider = 'meta'
+              AND "metaAppConfigId" IS NOT DISTINCT FROM :config_id
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ),
+        {
+            "tenant_id": request.tenant_id,
+            "user_id": request.user_id,
+            "config_id": request.meta_app_config_id,
+        },
+    )
+    connection = connection_result.fetchone()
+    if not connection or connection[1] != "active":
+        raise HTTPException(status_code=409, detail="Reconnect Meta before refreshing Pages.")
+
+    granted_scopes = list(connection[3] or [])
+    if "pages_show_list" not in granted_scopes:
+        raise HTTPException(status_code=409, detail="Reconnect Meta and grant Page list access before refreshing Pages.")
+    try:
+        access_token = decrypt_smartspecweb(str(connection[2] or ""))
+    except Exception:
+        raise HTTPException(status_code=409, detail="Reconnect Meta before refreshing Pages.") from None
+    if not access_token:
+        raise HTTPException(status_code=409, detail="Reconnect Meta before refreshing Pages.")
+
+    try:
+        pages = await _fetch_meta_pages(cfg, access_token)
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(
+            status_code=502,
+            detail="Meta could not list Pages. Confirm this Facebook account has Page access, then reconnect Meta and retry.",
+        ) from None
+
+    page_results = await _upsert_meta_pages(
+        db,
+        tenant_id=request.tenant_id,
+        config_id=request.meta_app_config_id,
+        connection_id=int(connection[0]),
+        pages=pages,
+        granted_scopes=granted_scopes,
+    )
+    await db.commit()
+    return {"status": "synced", "pageCount": len(page_results), "pages": page_results}
 
 
 @router.get("/status")

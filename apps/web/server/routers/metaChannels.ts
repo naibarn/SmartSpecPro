@@ -419,6 +419,34 @@ export const metaChannelsRouter = router({
       return response.json() as Promise<Record<string, unknown>>;
     }),
 
+  syncPages: rateLimitedMetaOAuthProcedure
+    .input(metaAppConfigInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend("/api/oauth/meta/sync-pages", {
+        method: "POST",
+        body: {
+          tenant_id: tenantId,
+          user_id: ctx.user.id,
+          ...(input?.metaAppConfigId ? { meta_app_config_id: input.metaAppConfigId } : {}),
+        },
+      });
+
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({
+          code: response.status === 403 ? "FORBIDDEN" : response.status === 409 ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR",
+          message: detail || "Failed to refresh Meta Pages",
+        });
+      }
+
+      return response.json() as Promise<{
+        status: string;
+        pageCount: number;
+        pages: Array<Record<string, unknown>>;
+      }>;
+    }),
+
   getThreadsConnectionStatus: metaChannelsProcedure
     .input(z.object({ metaAppConfigId: z.string().uuid() }).optional())
     .query(async ({ ctx, input }) => {
