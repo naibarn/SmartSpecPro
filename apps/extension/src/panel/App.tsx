@@ -520,7 +520,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.176";
+const EXTENSION_VERSION = "0.1.177";
 const EXTENSION_BUILD_LABEL = "2026-12-29";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -2166,7 +2166,7 @@ function isScannableListPage(page: PageDetection | null | undefined) {
 }
 
 async function getActiveTab(): Promise<{ id: number; windowId: number; url: string }> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab?.id || !Number.isInteger(tab.windowId)) throw new Error("ไม่พบ active tab หรือ window ID");
   return { id: tab.id, windowId: tab.windowId, url: tab.url || "" };
 }
@@ -2176,7 +2176,7 @@ async function getActiveTabId(): Promise<number> {
 }
 
 async function getActiveTabUrl(): Promise<string> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return tab?.url || "";
 }
 
@@ -2454,6 +2454,8 @@ export default function App() {
   const [manualAdTitle, setManualAdTitle] = useState("");
   const [manualAdStartedOn, setManualAdStartedOn] = useState("");
   const adSearchAbortRef = useRef<AbortController | null>(null);
+  const metaPageCaptureInFlightRef = useRef(false);
+  const metaPageCaptureSignatureRef = useRef("");
   const [ignoredUrls, setIgnoredUrls] = useState<Set<string>>(new Set());
   const [queue, setQueue] = useState<CategoryProductCandidate[]>([]);
   const [filters, setFilters] = useState<CandidateFilters>({
@@ -3207,6 +3209,49 @@ export default function App() {
       sendToContent("STOP_MARKETPLACE_OBSERVER").catch(() => undefined);
     };
   }, [autoDetectEnabled]);
+
+  useEffect(() => {
+    let activeMetaKey = "";
+    let disposed = false;
+    const inspectActiveTab = async () => {
+      try {
+        const tab = await getActiveTab();
+        if (disposed || !isMetaAdsLibraryUrl(tab.url)) {
+          activeMetaKey = "";
+          return;
+        }
+        const nextMetaKey = `${tab.id}:${tab.url}`;
+        if (activeMetaKey !== nextMetaKey) {
+          activeMetaKey = nextMetaKey;
+          setError("");
+          setAdSearchError("");
+          setProductSourceMode("ads");
+          setActiveTab("products");
+        }
+        await captureMetaAdsFromCurrentPage(tab, { automatic: true });
+      } catch {
+        // A browser tab can change while the side panel is checking it.
+      }
+    };
+    const handleActivated = () => window.setTimeout(() => void inspectActiveTab(), 400);
+    const handleUpdated = (_tabId: number, changeInfo: any, tab: any) => {
+      const changedUrl = typeof changeInfo?.url === "string" ? changeInfo.url : tab?.url;
+      if (changeInfo?.status === "complete" || (typeof changedUrl === "string" && isMetaAdsLibraryUrl(changedUrl))) {
+        window.setTimeout(() => void inspectActiveTab(), 500);
+      }
+    };
+    const initialTimer = window.setTimeout(() => void inspectActiveTab(), 500);
+    const pollingTimer = window.setInterval(() => void inspectActiveTab(), 3500);
+    chrome.tabs.onActivated?.addListener(handleActivated);
+    chrome.tabs.onUpdated?.addListener(handleUpdated);
+    return () => {
+      disposed = true;
+      window.clearTimeout(initialTimer);
+      window.clearInterval(pollingTimer);
+      chrome.tabs.onActivated?.removeListener(handleActivated);
+      chrome.tabs.onUpdated?.removeListener(handleUpdated);
+    };
+  }, []);
 
   const filteredCandidates = useMemo(() => {
     const keyword = filters.keyword.trim().toLowerCase();
@@ -4060,14 +4105,22 @@ export default function App() {
     setStatus(`Sent ${filteredCandidates.length} candidates`);
   }
 
-  async function captureMetaAdsFromCurrentPage(tab?: { id: number; windowId: number; url: string }) {
+  async function captureMetaAdsFromCurrentPage(
+    tab?: { id: number; windowId: number; url: string },
+    options: { automatic?: boolean } = {},
+  ) {
+    if (metaPageCaptureInFlightRef.current) return;
+    metaPageCaptureInFlightRef.current = true;
     setMetaPageCaptureBusy(true);
-    setAdSearchError("");
-    setProductSourceMode("ads");
-    setActiveTab("products");
+    if (!options.automatic) setAdSearchError("");
+    if (!options.automatic) {
+      setProductSourceMode("ads");
+      setActiveTab("products");
+    }
     try {
       const currentTab = tab ?? await getActiveTab();
       if (!isMetaAdsLibraryUrl(currentTab.url)) {
+        if (options.automatic) return;
         throw new Error("เปิด Meta Ads Library แล้วกดจับโฆษณาจากแท็บนี้");
       }
       const injected = await chrome.scripting.executeScript({
@@ -4077,11 +4130,21 @@ export default function App() {
       const pageCards = Array.isArray(injected?.[0]?.result) ? injected[0].result : [];
       const ads = normalizeMetaAdsLibraryPageCards(pageCards);
       if (ads.length === 0) {
+        if (options.automatic) {
+          setStatus("กำลังรอรายการโฆษณาจาก Meta Ads Library...");
+          return;
+        }
         throw new Error("ยังไม่พบการ์ดโฆษณาที่โหลดในหน้านี้ รอให้ผลค้นหาแสดงหรือเลื่อนหน้าแล้วลองจับอีกครั้ง");
       }
 
       const scannedAt = new Date().toISOString();
       const pageUrl = new URL(currentTab.url);
+      const signature = `${currentTab.url}|${ads
+        .map((ad) => `${ad.libraryId}:${(ad.destinationUrls ?? []).join(",")}`)
+        .sort()
+        .join("|")}`;
+      if (options.automatic && signature === metaPageCaptureSignatureRef.current) return;
+      metaPageCaptureSignatureRef.current = signature;
       const normalized = normalizeMetaAdsToCandidates({
         ads,
         conditions: {
@@ -4094,19 +4157,25 @@ export default function App() {
       setAdCandidates((current) => mergeCandidates(current, normalized));
       setAdScannedCount(ads.length);
       setAdScannedAt(scannedAt);
-      setAdNextCursor(null);
-      setAdResultKeyword("");
-      setAdMultiOnly(false);
-      setAdMinDays("");
-      setAdAffiliateFilter("all");
-      setAdMinCommission("");
-      setAdMinSales("");
-      setStatus(`จับโฆษณาจากหน้านี้ได้ ${ads.length} รายการ เลือกโฆษณาที่ต้องการตรวจต่อได้เลย`);
+      if (!options.automatic) {
+        setAdNextCursor(null);
+        setAdResultKeyword("");
+        setAdMultiOnly(false);
+        setAdMinDays("");
+        setAdAffiliateFilter("all");
+        setAdMinCommission("");
+        setAdMinSales("");
+      }
+      setStatus(options.automatic
+        ? `ตรวจพบโฆษณา ${ads.length} รายการจากหน้า Meta · อัปเดตรายการให้อัตโนมัติ`
+        : `จับโฆษณาจากหน้านี้ได้ ${ads.length} รายการ เลือกโฆษณาที่ต้องการตรวจต่อได้เลย`);
     } catch (captureError) {
+      if (options.automatic) return;
       const message = captureError instanceof Error ? captureError.message : "จับโฆษณาจากหน้า Meta Ads Library ไม่สำเร็จ";
       setAdSearchError(message);
       setStatus("จับโฆษณาไม่สำเร็จ");
     } finally {
+      metaPageCaptureInFlightRef.current = false;
       setMetaPageCaptureBusy(false);
     }
   }
@@ -6472,15 +6541,15 @@ export default function App() {
 
         {productSourceMode === "ads" ? (
         <section className="section">
-          <strong>จับโฆษณาจากหน้า Meta Ads Library</strong>
-          <p className="muted">เปิดผลค้นหา Meta Ads Library แล้วกดจับ ระบบจะรวบรวมโฆษณาที่โหลดอยู่ในหน้านี้ให้เลือก โดยดึง URL สินค้า Shopee จากลิงก์ปลายทางเมื่อพบ</p>
+          <strong>โฆษณาที่ตรวจพบอัตโนมัติจากหน้า Meta Ads Library</strong>
+          <p className="muted">เปิดผลค้นหา Meta Ads Library แล้วระบบจะรวบรวมรายการและ URL ที่พบให้อัตโนมัติ รวมรายการเพิ่มเมื่อเลื่อนหน้า จากนั้นเลือกโฆษณาที่ต้องการได้เลย</p>
           <div className="row">
-            <button type="button" className="button primary" disabled={metaPageCaptureBusy} onClick={() => run(() => captureMetaAdsFromCurrentPage())}>
-              {metaPageCaptureBusy ? "กำลังจับโฆษณา..." : "จับโฆษณาที่แสดงอยู่"}
+            <button type="button" className="button" disabled={metaPageCaptureBusy} onClick={() => run(() => captureMetaAdsFromCurrentPage())}>
+              {metaPageCaptureBusy ? "กำลังอัปเดตรายการ..." : "สแกนหน้าอีกครั้ง"}
             </button>
             <button type="button" className="button" onClick={() => chrome.tabs.create({ url: "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=TH&q=shopee.co.th" })}>เปิด Meta Ads Library ไทย</button>
           </div>
-          {adScannedAt ? <p className="muted">จับ/ค้นล่าสุด {adScannedCount} โฆษณา · {formatDateTime(adScannedAt)} · เลื่อนหน้า Meta แล้วกดจับอีกครั้งเพื่อเพิ่มรายการ</p> : null}
+          {adScannedAt ? <p className="muted">ตรวจพบล่าสุด {adScannedCount} โฆษณา · {formatDateTime(adScannedAt)} · ระบบจะตรวจรายการเพิ่มขณะเลื่อนหน้า</p> : null}
           {!settings.token ? <p className="muted">จับและเลือกโฆษณาได้โดยไม่ต้องเชื่อมต่อ; เชื่อมต่อ Extension เมื่อต้องการส่งสินค้าที่เลือกเข้า SmartAIHub</p> : null}
           {adSearchError ? <p className="warning" role="alert">{adSearchError}</p> : null}
           <details className="section">
@@ -6570,6 +6639,11 @@ export default function App() {
                   {(candidate.adDiscovery?.ads ?? []).map((ad) => (
                     <li className="claim-item" key={ad.libraryId}>
                       <a className="candidate-url" href={ad.libraryUrl} target="_blank" rel="noreferrer">เปิด Meta Ad Library #{ad.libraryId}</a>
+                      {(ad.destinationUrls ?? []).map((destinationUrl) => (
+                        <a className="candidate-url" href={destinationUrl} target="_blank" rel="noreferrer" key={`${ad.libraryId}:${destinationUrl}`}>
+                          URL ปลายทางที่พบ: {destinationUrl}
+                        </a>
+                      ))}
                       <p className="muted">{ad.startedOn ? `เริ่ม ${formatDateTime(ad.startedOn)} · ${ad.daysRunning ?? "-"} วัน` : "ไม่พบวันเริ่มแสดง"}</p>
                     </li>
                   ))}

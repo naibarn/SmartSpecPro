@@ -121,9 +121,19 @@ function dateRecord(ad: MetaAdsLibraryAd, scannedAt: string): MetaAdDiscoveryRec
   const daysRunning = Number.isFinite(startTime) && Number.isFinite(scanTime)
     ? Math.max(0, Math.floor((scanTime - startTime) / 86_400_000))
     : undefined;
+  const destinationUrls = Array.from(new Set((ad.destinationUrls ?? []).flatMap((raw) => {
+    if (typeof raw !== "string" || raw.length > 4096) return [];
+    try {
+      const url = new URL(raw);
+      return url.protocol === "https:" && !url.username && !url.password ? [url.toString()] : [];
+    } catch {
+      return [];
+    }
+  }))).slice(0, 20);
   return {
     libraryId: ad.libraryId,
     libraryUrl: ad.libraryUrl,
+    ...(destinationUrls.length ? { destinationUrls } : {}),
     ...(startedOn ? { startedOn } : {}),
     ...(daysRunning !== undefined ? { daysRunning } : {}),
   };
@@ -174,7 +184,14 @@ function candidateForAd(ad: MetaAdsLibraryAd, conditions: MetaAdDiscoveryConditi
 
 function mergeAdMetadata(previous: AdDiscoveryMetadata, incoming: AdDiscoveryMetadata): AdDiscoveryMetadata {
   const adsById = new Map<string, MetaAdDiscoveryRecord>();
-  for (const ad of [...previous.ads, ...incoming.ads]) adsById.set(ad.libraryId, ad);
+  for (const ad of [...previous.ads, ...incoming.ads]) {
+    const existing = adsById.get(ad.libraryId);
+    adsById.set(ad.libraryId, {
+      ...existing,
+      ...ad,
+      destinationUrls: Array.from(new Set([...(existing?.destinationUrls ?? []), ...(ad.destinationUrls ?? [])])).slice(0, 20),
+    });
+  }
   const ads = Array.from(adsById.values()).slice(-MAX_ADS_PER_PRODUCT);
   return {
     ...previous,

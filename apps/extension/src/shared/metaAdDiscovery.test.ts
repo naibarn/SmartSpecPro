@@ -41,6 +41,7 @@ test("deduplicates ads by Shopee product key and unresolved ads by Library ID", 
   assert.equal(resolved?.externalShopId, "1");
   assert.equal(resolved?.adDiscovery?.adCount, 2);
   assert.deepEqual(resolved?.adDiscovery?.ads.map((ad) => ad.libraryId), ["100", "101"]);
+  assert.deepEqual(resolved?.adDiscovery?.ads[0]?.destinationUrls, ["https://shopee.co.th/product/1/2"]);
   assert.ok((resolved?.adDiscovery?.ads[0]?.daysRunning ?? 0) > 0);
   assert.equal(products.filter((candidate) => !candidate.externalProductId).length, 2);
 });

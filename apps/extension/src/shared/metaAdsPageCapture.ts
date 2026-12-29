@@ -41,10 +41,11 @@ function isPotentialDestination(raw: string): boolean {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:") return false;
-    if (/(^|\.)shopee\.co\.th$/i.test(url.hostname)) return true;
-    return /(^|\.)facebook\.com$/i.test(url.hostname)
-      && /\/(?:l|click)\.php$/i.test(url.pathname)
-      && ["u", "url", "href", "target"].some((key) => url.searchParams.has(key));
+    if (/(^|\.)facebook\.com$/i.test(url.hostname)) {
+      return /\/(?:l|click)\.php$/i.test(url.pathname)
+        && ["u", "url", "href", "target"].some((key) => url.searchParams.has(key));
+    }
+    return true;
   } catch {
     return false;
   }

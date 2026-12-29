@@ -29,14 +29,19 @@ describe("marketplace capture parsers", () => {
       adDiscovery: {
         source: "meta_ads_library",
         scannedAt: "2026-12-29T00:00:00.000Z",
-        conditions: { sourceMode: "manual" },
-        ads: [{ libraryId: "12345", libraryUrl: "https://www.facebook.com/ads/library/?id=12345" }],
+        conditions: { sourceMode: "page", country: "TH" },
+        ads: [{
+          libraryId: "12345",
+          libraryUrl: "https://www.facebook.com/ads/library/?id=12345",
+          destinationUrls: ["https://shopee.co.th/product/1/2", "https://bit.ly/item"],
+        }],
         adCount: 1,
         affiliateCheckStatus: "not_checked",
         destinationResolution: "resolved",
       },
     });
     expect(candidate.adDiscovery?.ads[0]?.libraryId).toBe("12345");
+    expect(candidate.adDiscovery?.ads[0]?.destinationUrls).toEqual(["https://shopee.co.th/product/1/2", "https://bit.ly/item"]);
     expect(() => categoryCandidateSchema.parse({
       ...candidate,
       adDiscovery: {

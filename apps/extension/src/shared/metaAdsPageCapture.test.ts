@@ -19,6 +19,7 @@ test("normalizes rendered Thai ad cards, start dates, and Shopee destinations", 
     links: [
       { href: "https://www.facebook.com/shopee.th/", text: "Shopee" },
       { href: "https://l.facebook.com/l.php?u=https%3A%2F%2Fshopee.co.th%2Fproduct-name%2Fi.12345.67890", text: "Shop Now" },
+      { href: "https://bit.ly/sample-product", text: "Learn more" },
     ],
   }]);
 
@@ -27,17 +28,20 @@ test("normalizes rendered Thai ad cards, start dates, and Shopee destinations", 
   assert.equal(ads[0].libraryUrl, "https://www.facebook.com/ads/library/?id=1786519876059255");
   assert.equal(ads[0].pageName, "Shopee");
   assert.equal(ads[0].startedOn, "2026-06-17T00:00:00.000Z");
-  assert.equal(ads[0].destinationUrls.length, 1);
+  assert.equal(ads[0].destinationUrls.length, 2);
 });
 
-test("deduplicates ads by library ID and ignores non-Meta destinations", () => {
+test("deduplicates ads by library ID and keeps distinct external destination URLs", () => {
   const ads = normalizeMetaAdsLibraryPageCards([
     { text: "Ad Library ID 1786519876059255 Example ad text", links: [{ href: "https://example.com/product", text: "Visit" }] },
     { text: "Ad Library ID 1786519876059255 Example ad text with more words", links: [{ href: "https://shopee.co.th/product/i.12345.67890", text: "Shop Now" }] },
     { text: "A product card with no library identifier", links: [] },
   ]);
   assert.equal(ads.length, 1);
-  assert.equal(ads[0].destinationUrls.length, 1);
+  assert.deepEqual(ads[0].destinationUrls.sort(), [
+    "https://example.com/product",
+    "https://shopee.co.th/product/i.12345.67890",
+  ]);
 });
 
 test("collects a rendered Meta ad card from the active page DOM", () => {

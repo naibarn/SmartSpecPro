@@ -526,12 +526,13 @@ const adDiscoveryMetadataSchema = z.object({
   conditions: z.object({
     searchTerms: z.string().max(100).optional(),
     country: z.string().regex(/^[A-Z]{2}$/).optional(),
-    sourceMode: z.enum(["api", "manual"]).optional(),
+    sourceMode: z.enum(["api", "manual", "page"]).optional(),
     activeStatus: z.literal("ACTIVE").optional(),
   }),
   ads: z.array(z.object({
     libraryId: z.string().regex(/^\d{1,40}$/),
     libraryUrl: metaAdLibraryUrlSchema,
+    destinationUrls: z.array(z.string().url().max(4096)).max(20).optional(),
     startedOn: z.string().max(64).optional(),
     daysRunning: z.number().int().min(0).optional(),
   })).max(200),
