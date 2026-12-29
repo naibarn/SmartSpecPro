@@ -141,6 +141,126 @@ export const DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS = [
     label: "Artificial Intelligence",
     labelTh: "AI",
   },
+  {
+    id: "automotive_care_repair",
+    label: "Automotive Care & Repair",
+    labelTh: "รถยนต์: การดูแลรักษาและซ่อม",
+  },
+  {
+    id: "motorcycles",
+    label: "Motorcycles",
+    labelTh: "รถจักรยานยนต์",
+  },
+  {
+    id: "mathematics_calculation",
+    label: "Mathematics & Calculation",
+    labelTh: "คณิตศาสตร์และการคำนวณ",
+  },
+  {
+    id: "cooking",
+    label: "Cooking",
+    labelTh: "การทำอาหาร",
+  },
+  {
+    id: "kitchenware",
+    label: "Kitchenware & Cooking Tools",
+    labelTh: "เครื่องครัวและอุปกรณ์ทำอาหาร",
+  },
+  {
+    id: "home_appliances",
+    label: "Home Appliances",
+    labelTh: "เครื่องใช้ไฟฟ้าในบ้าน",
+  },
+  {
+    id: "household_tasks",
+    label: "Household Tasks",
+    labelTh: "งานบ้านและการดูแลบ้าน",
+  },
+  {
+    id: "unexpected_techniques",
+    label: "Unexpected Techniques & Tips",
+    labelTh: "เทคนิคและเกร็ดความรู้คาดไม่ถึง",
+  },
+  {
+    id: "workshop_tools",
+    label: "Hand Tools & Workshop",
+    labelTh: "เครื่องมือช่างและงานเวิร์กช็อป",
+  },
+  {
+    id: "agricultural_equipment",
+    label: "Agricultural Tools & Machinery",
+    labelTh: "เครื่องมือและเครื่องจักรการเกษตร",
+  },
+  {
+    id: "agriculture",
+    label: "Agriculture & Farming",
+    labelTh: "การเกษตรและการเพาะปลูก",
+  },
+  {
+    id: "electronics",
+    label: "Electronics",
+    labelTh: "อุปกรณ์และวงจรอิเล็กทรอนิกส์",
+  },
+  {
+    id: "weather_forecasting",
+    label: "Weather & Forecasting",
+    labelTh: "สภาพอากาศและการพยากรณ์",
+  },
+  {
+    id: "beverage_preparation",
+    label: "Beverage Preparation",
+    labelTh: "การชงและปรุงเครื่องดื่ม",
+  },
+  {
+    id: "desserts_baking",
+    label: "Desserts & Baking",
+    labelTh: "ของหวานและการอบขนม",
+  },
+  {
+    id: "maps_cartography",
+    label: "Maps & Cartography",
+    labelTh: "แผนที่และการทำแผนที่",
+  },
+  {
+    id: "home_maintenance_diy",
+    label: "Home Maintenance & DIY",
+    labelTh: "งานซ่อมบำรุงและ DIY ในบ้าน",
+  },
+  {
+    id: "gardening_plants",
+    label: "Gardening & Plants",
+    labelTh: "การทำสวนและพืช",
+  },
+  {
+    id: "animals_pets",
+    label: "Animals & Pets",
+    labelTh: "สัตว์และสัตว์เลี้ยง",
+  },
+  {
+    id: "construction_architecture",
+    label: "Construction & Architecture",
+    labelTh: "การก่อสร้างและสถาปัตยกรรม",
+  },
+  {
+    id: "personal_finance",
+    label: "Personal Finance",
+    labelTh: "การเงินส่วนบุคคล",
+  },
+  {
+    id: "law_civics",
+    label: "Law & Civic Life",
+    labelTh: "กฎหมายและพลเมือง",
+  },
+  {
+    id: "safety_emergency",
+    label: "Safety & Emergency Preparedness",
+    labelTh: "ความปลอดภัยและการเตรียมพร้อมฉุกเฉิน",
+  },
+  {
+    id: "digital_literacy",
+    label: "Computers & Digital Skills",
+    labelTh: "คอมพิวเตอร์และทักษะดิจิทัล",
+  },
 ] as const;
 
 export type DocumentaryVisualExplainerKnowledgeDomain =
