@@ -109,6 +109,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
     specs?: Record<string, unknown>;
   };
   productBrand?: string | null;
+  contentContext?: MarketplaceSocialPostContentContext;
   reusablePrompt?: MarketplaceSocialImagePromptResult | null;
   resumeProviderTask?: {
     taskId: string;
@@ -154,6 +155,34 @@ export type MarketplaceSocialPostAdCopy = {
   cta: string;
 };
 
+export type MarketplaceSocialPostContentContext = {
+  contentMode?: string;
+  productLinked?: boolean;
+  storyTitle?: string;
+  storySummary?: string;
+  storyAngle?: string;
+  storyDraft?: string;
+  selectedTopicTitle?: string;
+  selectedTopicSummary?: string;
+  knowledgeTopic?: string;
+  keyFacts?: string[];
+  visualEvents?: string[];
+  storyBeats?: string[];
+  characters?: string[];
+  narrativeDynamics?: string[];
+};
+
+function isStoryOnlyImageCopy(
+  context?: MarketplaceSocialPostContentContext
+) {
+  return Boolean(
+    context &&
+      context.contentMode &&
+      context.contentMode !== "product_review" &&
+      context.productLinked === false
+  );
+}
+
 export function isMarketplaceSocialPostAdCopySafe(
   copy: MarketplaceSocialPostAdCopy
 ): boolean {
@@ -171,7 +200,7 @@ export function isMarketplaceSocialPostAdCopySafe(
 export type BuildMarketplaceSocialPostAdCopyInput = Pick<
   GenerateMarketplaceSocialPostImageInput,
   "variant" | "language" | "caption" | "product" | "productBrand"
->;
+> & Pick<GenerateMarketplaceSocialPostImageInput, "contentContext">;
 
 export type MarketplaceSocialPostImageGeneratedArtifact = {
   imageStorageKey: string;
@@ -217,6 +246,7 @@ function buildFallbackSocialImagePrompt(
   input: GenerateMarketplaceSocialPostImageInput,
   creditsUsed: number,
 ): MarketplaceSocialImagePromptResult {
+  const storyBasedCopy = isStoryOnlyImageCopy(input.contentContext);
   const baseVariant = marketplaceSocialImageBaseVariant(input.variant);
   const direction = SOCIAL_IMAGE_PORTFOLIO_DIRECTIONS[baseVariant];
   const references = input.sources.map((source, index) => ({
@@ -239,12 +269,18 @@ function buildFallbackSocialImagePrompt(
     ? "Include every referenced character exactly once in the same scene, preserving their identity and apparent age."
     : "Do not invent a specific character identity.";
   const carouselDirection = input.variant.startsWith("carousel_")
-    ? `Carousel slide ${input.variant.slice("carousel_".length)} of ${input.carouselTotal ?? 6}. Use a different camera angle, crop, scene moment, and visual hierarchy from the other slides while preserving the exact product and campaign identity.`
+    ? `Carousel slide ${input.variant.slice("carousel_".length)} of ${input.carouselTotal ?? 6}. Use a different camera angle, crop, scene moment, and visual hierarchy from the other slides while preserving the ${storyBasedCopy ? "approved story identity" : "exact product and campaign identity"}.`
     : "";
-  const composition = `${input.language === "th" ? direction.th : direction.en} ${carouselDirection}`;
+  const composition = storyBasedCopy
+    ? `${input.language === "th" ? "ใช้เหตุการณ์และบรรยากาศจากเรื่องที่อนุมัติในงานนี้ ให้ตัวละครและฉากสอดคล้องกับเรื่อง และเว้นพื้นที่ให้ข้อความเรื่องราวที่อนุมัติ" : "Use an approved event and atmosphere from this job, preserve the story's characters and setting, and leave room for the approved story copy."} ${carouselDirection}`
+    : `${input.language === "th" ? direction.th : direction.en} ${carouselDirection}`;
   const imagePrompt = input.transparentOverlay
-    ? `Create one ${input.aspectRatio} transparent social commerce video overlay. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} as the only source for the exact product and packaging. ${direction.label}: ${direction.videoOverlay.en} Show an isolated product cutout with the exact generic copy "${direction.videoOverlay.headline[input.language]} — ${direction.videoOverlay.support[input.language]}". Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No people, room, scenery, surface, background, panel, banner, or unsupported product claim.`
-    : `Create one polished ${input.aspectRatio} portrait Facebook advertising photograph. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} for the product${characterIndexes ? ` and character reference image${characterIndexes} for the people` : ""}${storyIndexes ? `; use caption-context image${storyIndexes} as scene context` : ""}. ${direction.label}: ${composition} ${characterInstruction} Show the product naturally in a campaign scene with a clear focal point and a composition distinct from the other variants. Let the image model choose the art direction; do not invent product claims, prices, promotions, or guarantees.`;
+    ? storyBasedCopy
+      ? `Create one ${input.aspectRatio} transparent story-text overlay for an existing full-screen video. Use only the approved story context and exact copy. Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No product cutout, people, room, scenery, surface, background, panel, banner, or unsupported story event.`
+      : `Create one ${input.aspectRatio} transparent social commerce video overlay. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} as the only source for the exact product and packaging. ${direction.label}: ${direction.videoOverlay.en} Show an isolated product cutout with the exact generic copy "${direction.videoOverlay.headline[input.language]} — ${direction.videoOverlay.support[input.language]}". Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No people, room, scenery, surface, background, panel, banner, or unsupported product claim.`
+    : storyBasedCopy
+      ? `Create one polished ${input.aspectRatio} portrait story image. Use approved story references only for character and scene continuity. ${composition} ${characterInstruction} Do not use product details, brand names, sales language, or events absent from the approved story.`
+      : `Create one polished ${input.aspectRatio} portrait Facebook advertising photograph. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} for the product${characterIndexes ? ` and character reference image${characterIndexes} for the people` : ""}${storyIndexes ? `; use caption-context image${storyIndexes} as scene context` : ""}. ${direction.label}: ${composition} ${characterInstruction} Show the product naturally in a campaign scene with a clear focal point and a composition distinct from the other variants. Let the image model choose the art direction; do not invent product claims, prices, promotions, or guarantees.`;
 
   return {
     imagePrompt,
@@ -475,6 +511,73 @@ function firstDescriptionFacts(
 export function buildMarketplaceSocialPostAdCopy(
   input: BuildMarketplaceSocialPostAdCopyInput
 ): MarketplaceSocialPostAdCopy {
+  if (isStoryOnlyImageCopy(input.contentContext)) {
+    const context = input.contentContext!;
+    const variant = marketplaceSocialImageBaseVariant(input.variant);
+    const cleanStoryText = (value: unknown) => {
+      if (typeof value !== "string") return null;
+      const text = value.replace(/<[^>]*>/gu, " ").replace(/\s+/gu, " ").trim();
+      return text && !UNSUITABLE_AD_COPY.test(text) ? text : null;
+    };
+    const storyLines = [
+      context.storyTitle,
+      context.selectedTopicTitle,
+      context.storySummary,
+      context.selectedTopicSummary,
+      context.storyAngle,
+      context.knowledgeTopic,
+      context.storyDraft,
+      ...(context.storyBeats ?? []),
+      ...(context.visualEvents ?? []),
+      ...(context.keyFacts ?? []),
+      ...(context.narrativeDynamics ?? []),
+      input.caption,
+    ]
+      .map(cleanStoryText)
+      .filter((value): value is string => Boolean(value))
+      .filter((value, index, values) => values.indexOf(value) === index);
+    const title =
+      (variant === "character_reference"
+        ? storyLines.find(line =>
+            context.characters?.some(character => line.includes(character))
+          )
+        : variant === "product_reference"
+          ? cleanStoryText(context.visualEvents?.[0]) ??
+            cleanStoryText(context.storyAngle)
+          : null) ??
+      cleanStoryText(context.storyTitle) ??
+      cleanStoryText(context.selectedTopicTitle) ??
+      storyLines[0] ??
+      (input.language === "th" ? "เรื่องราวจากงานนี้" : "A story from this project");
+    const summary =
+      (variant === "character_reference"
+        ? cleanStoryText(context.storyBeats?.[0])
+        : variant === "product_reference"
+          ? cleanStoryText(context.selectedTopicSummary) ??
+            cleanStoryText(context.storySummary)
+          : null) ??
+      cleanStoryText(context.storySummary) ??
+      cleanStoryText(context.selectedTopicSummary) ??
+      cleanStoryText(context.storyDraft) ??
+      storyLines.find(line => line !== title) ??
+      input.caption.trim();
+    const detailLines = storyLines
+      .filter(line => line !== title && line !== summary)
+      .slice(0, 2);
+    return {
+      headline: truncateCopy(title, 28, input.language),
+      supporting: truncateCopy(summary || title, 70, input.language),
+      points: detailLines.map(line => truncateCopy(line, 60, input.language)),
+      cta:
+        context.contentMode === "visual_entertainment"
+          ? input.language === "th"
+            ? "ติดตามเรื่องราวต่อไป"
+            : "Follow the story"
+          : input.language === "th"
+            ? "ติดตามประเด็นนี้ต่อ"
+            : "Keep exploring this topic",
+    };
+  }
   const variant = marketplaceSocialImageBaseVariant(input.variant);
   const facts = collectProductFacts(input.product.specs, input);
   const descriptionFacts = firstDescriptionFacts(input).filter(
@@ -528,15 +631,18 @@ const SOCIAL_IMAGE_AD_COPY_MARKER = "SOCIAL AD TYPOGRAPHY:";
 
 function socialImageAdTypographyPrompt(
   copy: MarketplaceSocialPostAdCopy,
-  language: "th" | "en"
+  language: "th" | "en",
+  storyBasedCopy = false
 ) {
   const lines = [
     `Headline: ${JSON.stringify(copy.headline)}`,
     `Supporting line: ${JSON.stringify(copy.supporting)}`,
-    ...copy.points.slice(0, 3).map(point => `Product detail: ${JSON.stringify(point)}`),
+    ...copy.points.slice(0, 3).map(point =>
+      `${storyBasedCopy ? "Story detail" : "Product detail"}: ${JSON.stringify(point)}`
+    ),
     `Call to action: ${JSON.stringify(copy.cta)}`,
   ];
-  return `${SOCIAL_IMAGE_AD_COPY_MARKER} Render only the following exact ${language === "th" ? "Thai" : "English"} copy as part of the campaign artwork. Keep the headline large and clear, then style the remaining lines naturally to fit the scene. Do not use a text box or banner, cover the product, or add extra words, claims, prices, promotions, URLs, or QR codes.\n${lines.join("\n")}`;
+  return `${SOCIAL_IMAGE_AD_COPY_MARKER} Render only the following exact ${language === "th" ? "Thai" : "English"} copy as part of the ${storyBasedCopy ? "story artwork" : "campaign artwork"}. Keep the headline large and clear, then style the remaining lines naturally to fit the scene. Do not use a text box or banner, ${storyBasedCopy ? "add product details or sales language" : "cover the product"}, or add extra words, claims, prices, promotions, URLs, or QR codes.\n${lines.join("\n")}`;
 }
 
 export async function resolveMarketplaceSocialPostImageModel(input: {
@@ -844,7 +950,7 @@ function ensureProductBrandFidelity(
     source.roles?.includes("product_reference") ? [index + 1] : []
   );
   if (productReferenceIndices.length === 0) {
-    throw new Error("MARKETPLACE_SOCIAL_IMAGE_PRODUCT_REFERENCE_REQUIRED");
+    return `${cleaned}\n\n${trailingInstruction}`.trim();
   }
   const referenceLabel =
     productReferenceIndices.length === 1
@@ -957,7 +1063,9 @@ async function waitForImageTask(input: {
 export async function generateMarketplaceSocialPostImage(
   input: GenerateMarketplaceSocialPostImageInput
 ): Promise<MarketplaceSocialPostImageResult> {
+  const storyBasedCopy = isStoryOnlyImageCopy(input.contentContext);
   if (
+    !storyBasedCopy &&
     !input.sources.some(source => source.roles?.includes("product_reference"))
   ) {
     throw new Error("MARKETPLACE_SOCIAL_IMAGE_PRODUCT_REFERENCE_REQUIRED");
@@ -1024,7 +1132,9 @@ export async function generateMarketplaceSocialPostImage(
   }
 
   try {
-    const adCopy = input.adCopyOverride ?? buildMarketplaceSocialPostAdCopy(input);
+    const adCopy =
+      (!storyBasedCopy ? input.adCopyOverride : undefined) ??
+      buildMarketplaceSocialPostAdCopy(input);
     if (!isMarketplaceSocialPostAdCopySafe(adCopy)) {
       throw new Error("SOCIAL_POST_AD_COPY_UNSAFE");
     }
@@ -1033,7 +1143,7 @@ export async function generateMarketplaceSocialPostImage(
       progress: 10,
       message: "กำลังสร้าง prompt ภาพโฆษณาจาก Caption และภาพอ้างอิง",
     });
-    const promptSources = input.transparentOverlay
+    const promptSources = input.transparentOverlay && !storyBasedCopy
       ? input.sources.filter(source => source.roles?.includes("product_reference"))
       : input.sources;
     let basePrompt = reusablePrompt;
@@ -1050,6 +1160,20 @@ export async function generateMarketplaceSocialPostImage(
         language: input.language,
         caption: input.caption,
         product: input.product,
+        storyBasedCopy,
+        storyContext: [
+          input.contentContext?.storyTitle,
+          input.contentContext?.selectedTopicTitle,
+          input.contentContext?.storySummary,
+          input.contentContext?.selectedTopicSummary,
+          input.contentContext?.storyDraft,
+          ...(input.contentContext?.storyBeats ?? []),
+          ...(input.contentContext?.visualEvents ?? []),
+          ...(input.contentContext?.characters ?? []),
+          ...(input.contentContext?.narrativeDynamics ?? []),
+          ...(input.contentContext?.keyFacts ?? []),
+          input.caption,
+        ].filter((value): value is string => Boolean(value?.trim())),
         sources: promptSources,
         aspectRatio: model.aspectRatio,
         transparentOverlay: input.transparentOverlay,
@@ -1075,12 +1199,14 @@ export async function generateMarketplaceSocialPostImage(
       prompt.imagePrompt,
       promptSources,
       input.transparentOverlay,
-      input.transparentOverlay
+      input.transparentOverlay && !storyBasedCopy
         ? ""
-        : socialImageAdTypographyPrompt(adCopy, input.language)
+        : socialImageAdTypographyPrompt(adCopy, input.language, storyBasedCopy)
     );
     const imagePrompt = input.transparentOverlay
-      ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Keep the product and its printed label exactly as shown in the reference.`
+      ? storyBasedCopy
+        ? `${imagePromptWithBrandLock}\n\nSTORY OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. Keep the exact approved story copy within the bottom 30% of the canvas and every other pixel transparent. Do not add a product cutout, product detail, brand, scenery, panel, banner, or gradient.`
+        : `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Keep the product and its printed label exactly as shown in the reference.`
       : imagePromptWithBrandLock;
     const negativePrompt = ensureProductBrandFidelityNegativePrompt(
       prompt.negativePrompt,

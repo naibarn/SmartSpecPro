@@ -3526,21 +3526,45 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     userId: input.auth.userId,
   });
 
-  const productReference = context.sources.product_reference.references[0];
-  if (!productReference) {
+  const storyBasedImageCopy = Boolean(
+    context.contentContext &&
+      context.contentContext.contentMode !== "product_review" &&
+      context.contentContext.productLinked === false
+  );
+  const productReference = context.sources.product_reference.references.find(
+    reference => reference.roles.includes("product_reference")
+  );
+  const storyReference = context.sources.caption_source.references.find(
+    reference => reference.roles.includes("caption_context")
+  );
+  if (!storyBasedImageCopy && !productReference) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "staged_social_product_reference_required",
+  if (storyBasedImageCopy && !storyReference) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_social_story_reference_required",
+    });
+  }
     });
   }
   const savedSocialCaption = record(
     record(record(run.metadataJson).stagedPipeline).socialCaption
   );
-  let productForCopy = context.product;
-  let productBrandForCopy = context.productBrand ?? null;
+  let productForCopy = storyBasedImageCopy
+    ? { productName: "", description: "", specs: {} }
+    : context.product;
+  let productBrandForCopy = storyBasedImageCopy
+    ? null
+    : context.productBrand ?? null;
   let enhancedDescriptionForCopy: string | null = null;
   let productDescriptionWasEnriched = false;
-  if (run.productId && !isMarketplaceAutoReviewNoProductId(run.productId)) {
+  if (
+    !storyBasedImageCopy &&
+    run.productId &&
+    !isMarketplaceAutoReviewNoProductId(run.productId)
+  ) {
     const currentProductBundle = await getMarketplaceProductWithAccess(
       run.productId,
       input.auth
@@ -3570,6 +3594,7 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   const descriptionAlreadyEnhanced = Boolean(
     stagedTextOrEmpty(savedSocialCaption.imageAdCopyDescriptionEnrichedAt) ||
       productDescriptionWasEnriched
+    !storyBasedImageCopy &&
   );
   if (
     !descriptionAlreadyEnhanced &&
@@ -3589,8 +3614,9 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   }
   const requestHash = buildProductionStableHash({
     sourceRequestHash: context.requestHash,
-    product: productForCopy,
-    productBrand: productBrandForCopy,
+    ...(storyBasedImageCopy
+      ? { contentContext: context.contentContext }
+      : { product: productForCopy, productBrand: productBrandForCopy }),
   });
   const requestIdempotencyKey = `facebook-image-copy:${createHash("sha256")
     .update(`${run.id}\n${input.expectedStateDigest}\n${requestHash}`)
@@ -3606,14 +3632,25 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     language: context.language,
     platform: "Facebook Photo Post",
     writingMode: "facebook_image_ad_copy",
-    captionAngle:
-      "Create three meaningfully different Facebook image copy variants: story-led, character-with-product context, and product-detail-led. Focus on clear, concrete product information.",
+    captionAngle: storyBasedImageCopy
+      ? "Create three distinct Facebook image text variants from this job's approved story or knowledge context. Use a story moment, character, event, question, or takeaway. Do not use product details or a purchase CTA."
+      : "Create three meaningfully different Facebook image copy variants: story-led, character-with-product context, and product-detail-led. Focus on clear, concrete product information.",
+    ...(context.contentContext
+      ? { contentContext: context.contentContext }
+      : {}),
     product: productForCopy,
     productBrand: productBrandForCopy,
     source: {
-      type: "product",
-      label: productReference.label,
-      imageUrl: productReference.imageUrl,
+      type: storyBasedImageCopy ? "shot" : "product",
+      label: storyBasedImageCopy
+        ? storyReference!.label
+        : productReference!.label,
+      imageUrl: storyBasedImageCopy
+        ? storyReference!.imageUrl
+        : productReference!.imageUrl,
+      ...(storyBasedImageCopy && context.sources.caption_source.context
+        ? { shotContext: context.sources.caption_source.context }
+        : {}),
     },
   });
   if (!generated.adCopyByVariant) {
@@ -3627,13 +3664,15 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
       }
 
       // Keep the existing compliance checks strict. A model can occasionally
-      // include a prohibited claim in just one variant; replace only that
-      // variant with copy assembled from product facts that pass the same
-      // conservative fact filter used by image generation.
+      // include prohibited claims in one variant; replace only that variant
+      // with copy assembled from the active product or story context.
       const fallbackCopy = buildMarketplaceSocialPostAdCopy({
         variant: marketplaceSocialImageBaseVariant(variant),
         language: context.language,
         caption: context.caption,
+        ...(context.contentContext
+          ? { contentContext: context.contentContext }
+          : {}),
         product: productForCopy,
         productBrand: productBrandForCopy,
       });
@@ -4483,6 +4522,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         variant,
         language: context.language,
         caption: context.caption,
+        ...(context.contentContext
+          ? { contentContext: context.contentContext }
+          : {}),
         product: context.product,
         productBrand: context.productBrand,
         reusablePrompt,
@@ -6684,6 +6726,9 @@ function resolveStagedSocialCaptionContext(
   const anchors = record(base.referenceAnchors);
   const contentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode: plan.contentMode ?? anchors.contentMode,
+  const productLinked = Boolean(
+    run.productId && !isMarketplaceAutoReviewNoProductId(run.productId)
+  );
     legacyEmotionalDirection: anchors.emotionalDirection,
   });
   const conceptOptions = Array.isArray(plan.conceptOptions)
@@ -6859,11 +6904,14 @@ function resolveStagedSocialCaptionContext(
   const contentContext =
     contentMode === "documentary_visual_explainer"
       ? documentaryVisualExplainerContext
-      : contentMode === "visual_entertainment"
-      ? visualEntertainmentContext
       : contentMode === "tips_knowledge_commerce"
         ? tipsKnowledgeContext
-        : undefined;
+        : contentMode !== "product_review"
+          ? visualEntertainmentContext
+          : undefined;
+  const socialContentContext = contentContext
+    ? { ...contentContext, productLinked }
+    : undefined;
 
   let source: {
     type: "product" | "shot";
@@ -6945,12 +6993,18 @@ function resolveStagedSocialCaptionContext(
       JSON.stringify({
         product: productInfo,
         language,
-        contentContext,
+        contentContext: socialContentContext,
         source: sourceEvidence,
       })
     )
     .digest("hex");
-  return { sourceHash, source, product: productInfo, language, contentContext };
+  return {
+    sourceHash,
+    source,
+    product: productInfo,
+    language,
+    contentContext: socialContentContext,
+  };
 }
 
 export function resolveStagedSocialCaptionContextForTest(
@@ -6977,6 +7031,7 @@ type StagedSocialPostImagesContext = {
   product: {
     productName: string;
     description?: string | null;
+  contentContext?: GenerateMarketplaceSocialCaptionInput["contentContext"];
     specs?: Record<string, unknown>;
   };
   sources: Record<
@@ -7105,6 +7160,12 @@ function resolveStagedSocialPostImagesContext(input: {
     variantLabel: stagedTextOrEmpty(reference.item.variantLabel),
   });
   const characterReferences = referenceItems("character");
+  const contentContext = captionSource.contentContext;
+  const storyBasedImageCopy = Boolean(
+    contentContext &&
+      contentContext.contentMode !== "product_review" &&
+      contentContext.productLinked === false
+  );
   const productReferences = referenceItems("product");
   const captionSourceContext = captionSource.source;
   const captionSourceImage: StagedSocialImageReference = {
@@ -7150,7 +7211,7 @@ function resolveStagedSocialPostImagesContext(input: {
         imageUrl,
         roles: ["product_reference"],
       }));
-  if (productSources.length === 0) {
+  if (productSources.length === 0 && !storyBasedImageCopy) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "staged_social_product_reference_required",
@@ -7192,6 +7253,7 @@ function resolveStagedSocialPostImagesContext(input: {
     captionRequestIdempotencyKey: stagedTextOrEmpty(
       socialCaption.requestIdempotencyKey
     ),
+    ...(contentContext ? { contentContext } : {}),
     captionSourceHash: captionSource.sourceHash,
     product: captionSource.product,
     language: captionSource.language,
