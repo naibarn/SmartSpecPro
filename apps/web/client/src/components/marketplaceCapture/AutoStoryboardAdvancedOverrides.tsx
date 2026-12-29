@@ -60,7 +60,7 @@ interface AutoStoryboardAdvancedOverridesProps {
    * `shotDurationSeconds` above: NOT folded into `value`/`onChange`'s
    * `HyperframesAutoPlanOverrideInput` (whose own `.strict()` `shotCount`
    * field is legacy-only, hard-capped 7-9, and feeds a completely different
-   * machinery). `undefined` (both here and at the caller) uses the five-shot
+   * machinery). `undefined` (both here and at the caller) uses the four-shot
    * default for the UI and run-start request.
    */
   stagedShotCount?: "auto" | number;
@@ -364,10 +364,10 @@ export function AutoStoryboardAdvancedOverrides({
     ...Array.from({ length: 17 }, (_, index) => index + 2).map(count => ({
       value: String(count),
       label:
-        count === 5
+        count === 4
           ? thai
-            ? "5 ช็อต (ค่าเริ่มต้น)"
-            : "5 shots (default)"
+            ? "4 ช็อต (ค่าเริ่มต้น)"
+            : "4 shots (default)"
           : thai
             ? `${count} ช็อต`
             : `${count} shots`,
@@ -660,7 +660,7 @@ export function AutoStoryboardAdvancedOverrides({
                   value={
                     stagedShotCount !== undefined
                       ? String(stagedShotCount)
-                      : "5"
+                      : "4"
                   }
                   onChange={event => {
                     const raw = event.target.value;
@@ -680,8 +680,8 @@ export function AutoStoryboardAdvancedOverrides({
                   className="text-xs leading-5 text-slate-500 dark:text-slate-400"
                 >
                   {thai
-                    ? "ค่าเริ่มต้นคือ 5 ช็อต เลือกได้ตั้งแต่ 2–18 ช็อต; โหมดอัตโนมัติให้ AI เลือกภายในช่วงนี้ โดยอิงความยาวต่อช็อต"
-                    : "The default is 5 shots. Choose 2–18, or let AI choose within that range using the selected duration as its pacing guide."}
+                    ? "ค่าเริ่มต้นคือ 4 ช็อต เลือกได้ตั้งแต่ 2–18 ช็อต; โหมดอัตโนมัติให้ AI เลือกภายในช่วงนี้ โดยอิงความยาวต่อช็อต"
+                    : "The default is 4 shots. Choose 2–18, or let AI choose within that range using the selected duration as its pacing guide."}
                 </p>
               </label>
             ) : null}

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AutoStoryboardAdvancedOverrides } from "../AutoStoryboardAdvancedOverrides";
 
 describe("AutoStoryboardAdvancedOverrides staged shot count defaults", () => {
-  it("defaults to five shots and keeps an explicitly selected nine", () => {
+  it("defaults to four shots and keeps an explicitly selected nine", () => {
     const onStagedShotCountChange = vi.fn();
     render(
       <AutoStoryboardAdvancedOverrides
@@ -20,9 +20,9 @@ describe("AutoStoryboardAdvancedOverrides staged shot count defaults", () => {
     );
 
     const shotCount = screen.getByLabelText("จำนวนช็อต (Staged)");
-    expect(shotCount).toHaveValue("5");
+    expect(shotCount).toHaveValue("4");
     expect(
-      screen.getByRole("option", { name: "5 ช็อต (ค่าเริ่มต้น)" })
+      screen.getByRole("option", { name: "4 ช็อต (ค่าเริ่มต้น)" })
     ).toBeTruthy();
 
     fireEvent.change(shotCount, { target: { value: "9" } });

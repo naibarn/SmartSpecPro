@@ -3375,11 +3375,16 @@ export default function MarketplaceCaptureProductDetail() {
     useState<number | undefined>(undefined);
   // Marketplace flexible-shots-and-creation-casting (planning/marketplace-
   // flexible-shots-and-creation-casting/plan.md, W1/W3) — STAGED pipeline's
-  // flexible shot count. Five shots is the common Auto Storyboard Review
+  // flexible shot count. Four shots is the common Auto Storyboard Review
   // default; send it explicitly so the plan and run use the same count.
   const [autoReviewStagedShotCount, setAutoReviewStagedShotCount] = useState<
     "auto" | number | undefined
-  >(5);
+  >(4);
+  // This page is reused when the route switches to another listing, so reset
+  // this per-job setting instead of carrying the previous listing's choice.
+  useEffect(() => {
+    setAutoReviewStagedShotCount(4);
+  }, [productId]);
   const [autoReviewLanguagePlan, setAutoReviewLanguagePlan] = useState({
     summaryLanguage: "th" as "th" | "en",
     dialogueLanguage: "th" as "th" | "en",
@@ -7011,7 +7016,7 @@ export default function MarketplaceCaptureProductDetail() {
         // marketplace-flexible-shots-and-creation-casting/plan.md, W1/W3) —
         // STAGED-only. Keep five shots as the default; "auto" remains a
         // separate planner-selected option.
-        shotCount: autoReviewStagedShotCount ?? 5,
+        shotCount: autoReviewStagedShotCount ?? 4,
         // Story/skill LLM. Omitted when left on "แนะนำ (อัตโนมัติ)", which is
         // what lets the server resolve from the curated recommended set.
         ...(typeof autoStoryboardOverrides.storyPlanningModel === "string" &&
@@ -9472,7 +9477,7 @@ export default function MarketplaceCaptureProductDetail() {
               onResetToAuto={() => {
                 setAutoStoryboardOverrides(retainAutoStoryboardModelOverrides);
                 setAutoReviewShotDurationSeconds(undefined);
-                setAutoReviewStagedShotCount(5);
+                setAutoReviewStagedShotCount(4);
                 setShowAutoStoryboardAdvanced(false);
               }}
               qualityModeControl={
@@ -9610,7 +9615,7 @@ export default function MarketplaceCaptureProductDetail() {
               onResetToAuto={() => {
                 setAutoStoryboardOverrides(retainAutoStoryboardModelOverrides);
                 setAutoReviewShotDurationSeconds(undefined);
-                setAutoReviewStagedShotCount(5);
+                setAutoReviewStagedShotCount(4);
                 setShowAutoStoryboardAdvanced(false);
               }}
               imageModelOptions={autoReviewImageModelOptions.map(option => ({

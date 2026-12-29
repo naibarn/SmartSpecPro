@@ -1651,7 +1651,7 @@ export const marketplaceCaptureRouter = router({
             // Staged pipeline only. A fixed shot count (2..18), or "auto" to
             // let the story-arc LLM choose within that range based on the
             // product's content and the selected per-shot duration. Omitted
-            // = the existing default of 9 shots. Legacy (non-staged) runs
+            // = the default of 4 shots. Legacy (non-staged) runs
             // ignore this field entirely and remain capped at 9 server-side.
             shotCount: z
               .union([z.literal("auto"), z.number().int().min(2).max(18)])

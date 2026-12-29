@@ -1281,9 +1281,8 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     Number.isFinite(shotDurationSecondsRaw)
       ? shotDurationSecondsRaw
       : undefined;
-  // Additive (feature/marketplace-flexible-shots). Omitted -> undefined ->
-  // every downstream default of a fixed 9 shots, byte-identical to before
-  // this field existed.
+  // Additive (feature/marketplace-flexible-shots). Omitted values pass through
+  // to buildStagedStoryArcPlan, which defaults the fixed count to 4.
   const shotCountRaw = anchors.shotCount;
   const shotCount: number | "auto" | undefined =
     shotCountRaw === "auto"

@@ -156,18 +156,23 @@ describe("MarketplaceCaptureProductDetail flexible-shots-and-creation-casting wi
     expect(hyperframesStartFn).not.toContain("overrides: autoStoryboardOverrides,");
   });
 
-  it("defaults Auto Storyboard Review to five shots and sends that count", () => {
+  it("defaults Auto Storyboard Review to four shots and sends that count", () => {
     expect(source).toContain(
-      'const [autoReviewStagedShotCount, setAutoReviewStagedShotCount] = useState<\n    "auto" | number | undefined\n  >(5);'
+      'const [autoReviewStagedShotCount, setAutoReviewStagedShotCount] = useState<\n    "auto" | number | undefined\n  >(4);'
     );
+    const listingChangeEffect = sourceBetween(
+      "useEffect(() => {\n    setAutoReviewStagedShotCount(4);",
+      "}, [productId]);"
+    );
+    expect(listingChangeEffect).toContain("setAutoReviewStagedShotCount(4);");
     const buildAnchorsFn = sourceBetween(
       "const buildAutoReviewReferenceAnchors = useCallback(",
       "async function startAutoStoryboardReview"
     );
-    expect(buildAnchorsFn).toContain("shotCount: autoReviewStagedShotCount ?? 5,");
+    expect(buildAnchorsFn).toContain("shotCount: autoReviewStagedShotCount ?? 4,");
   });
 
-  it("wires stagedShotCount/onStagedShotCountChange into AutoStoryboardAdvancedOverrides and resets it to five", () => {
+  it("wires stagedShotCount/onStagedShotCountChange into AutoStoryboardAdvancedOverrides and resets it to four", () => {
     const advancedOverridesMount = sourceBetween(
       "<AutoStoryboardAdvancedOverrides",
       "visionQaModelOptions={autoReviewVisionQaModelOptions}"
@@ -181,7 +186,7 @@ describe("MarketplaceCaptureProductDetail flexible-shots-and-creation-casting wi
 
     const resetHandlers =
       source.match(
-        /setAutoStoryboardOverrides\(retainAutoStoryboardModelOverrides\);\s*setAutoReviewShotDurationSeconds\(undefined\);\s*setAutoReviewStagedShotCount\(5\);/g
+        /setAutoStoryboardOverrides\(retainAutoStoryboardModelOverrides\);\s*setAutoReviewShotDurationSeconds\(undefined\);\s*setAutoReviewStagedShotCount\(4\);/g
       ) ?? [];
     expect(resetHandlers.length).toBe(2);
   });

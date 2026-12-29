@@ -228,7 +228,7 @@ export function AutoStoryboardReviewPlanSummary({
       ? thai
         ? "AI เลือก 2–18"
         : "AI-selected 2–18"
-      : String(stagedShotCount ?? 5);
+      : String(stagedShotCount ?? 4);
   const frameStrategyLabel =
     frameStrategy === "sequential_shot_storyboard" &&
     onStagedShotCountChange
@@ -248,10 +248,10 @@ export function AutoStoryboardReviewPlanSummary({
     ...Array.from({ length: 17 }, (_, index) => index + 2).map(count => ({
       value: String(count),
       label:
-        count === 5
+        count === 4
           ? thai
-            ? "5 ช็อต (ค่าเริ่มต้น)"
-            : "5 shots (default)"
+            ? "4 ช็อต (ค่าเริ่มต้น)"
+            : "4 shots (default)"
           : thai
             ? `${count} ช็อต`
             : `${count} shots`,
@@ -517,7 +517,7 @@ export function AutoStoryboardReviewPlanSummary({
                     : "Choose 2–18 shots, or let AI decide from the story."
                 }
                 options={shotCountOptions}
-                value={String(stagedShotCount ?? 5)}
+                value={String(stagedShotCount ?? 4)}
                 onChange={value =>
                   onStagedShotCountChange(
                     value === "auto" ? "auto" : Number(value)

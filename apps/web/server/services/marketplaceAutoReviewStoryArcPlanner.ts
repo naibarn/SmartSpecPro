@@ -2937,7 +2937,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // Additive (opt-in, feature/marketplace-flexible-shots). New fixed counts
   // are 2..18; persisted fixed runs up to 30 remain valid for redrafts. The
   // literal "auto" lets the LLM decide within 2..18 using
-  // `shotDurationSeconds` as the pacing criterion. Omitted defaults to 9.
+  // `shotDurationSeconds` as the pacing criterion. Omitted defaults to 4.
   shotCount?: number | "auto";
   selectedConcept?: StagedStoryConceptOption;
   /** Existing options to retain when a selected-concept story draft omits them. */
@@ -3213,7 +3213,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // Additive (feature/marketplace-flexible-shots). See the `shotCount` doc
   // comment on the input type above.
   const isAutoShotCount = input.shotCount === "auto";
-  const fixedShotCount = isAutoShotCount ? undefined : (input.shotCount ?? 9);
+  const fixedShotCount = isAutoShotCount ? undefined : (input.shotCount ?? 4);
   if (
     fixedShotCount !== undefined &&
     (!Number.isInteger(fixedShotCount) ||
@@ -3803,7 +3803,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       const exactShotCountCorrection = [
         `The previous storyboard output failed validation because it did not contain exactly ${fixedShotCount} shots.`,
         `Retry the complete response with exactly ${fixedShotCount} objects in the shots array, numbered sequentially from 1 through ${fixedShotCount}.`,
-        "Do not use the common nine-shot default, omit shots, or repeat a shot. Preserve the selected premise, cast, continuity, and required dialogue behavior.",
+        "Do not fall back to a default shot count, omit shots, or repeat a shot. Preserve the selected premise, cast, continuity, and required dialogue behavior.",
         "Return only the complete corrected JSON object.",
       ].join(" ");
       llmRes = await callStagedStoryPlannerWithCapacityRetry({

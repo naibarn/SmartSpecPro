@@ -47,10 +47,10 @@ const concepts = [
 ];
 
 const planData = {
-  storySummary: "A complete nine-shot marketplace review.",
+  storySummary: "A complete four-shot marketplace review.",
   conceptOptions: concepts,
   selectedConceptId: "idea-1",
-  shots: Array.from({ length: 9 }, (_, index) => ({
+  shots: Array.from({ length: 4 }, (_, index) => ({
     shotId: index + 1,
     title: `Shot ${index + 1}`,
     storySummary: `Beat ${index + 1}`,
@@ -97,7 +97,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     } as never);
     const plan = await generateStagedStoryArcPlanWithLLM({
       runId: "run-overlays", userId: 7, tenantId: "tenant-1", model: "planning-test-model",
-      referenceManifestHash: "refs", shotCount: 9, planStoryAnimations: true,
+      referenceManifestHash: "refs", shotCount: 4, planStoryAnimations: true,
       product: { productId: "p", productName: "Travel bottle", imageUrls: [] },
     });
     expect(mockCallLLMStructured.mock.calls[0][0].systemPrompt).toContain("storyOverlay");
@@ -769,7 +769,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(call.zodSchema.safeParse(incompletePlan).success).toBe(true);
     expect(plan.storySummary).toContain("Shot 1");
     expect(plan.shots.map(shot => shot.shotId)).toEqual(
-      Array.from({ length: 9 }, (_, index) => index + 1)
+      Array.from({ length: 4 }, (_, index) => index + 1)
     );
     expect(plan.shots[0]?.storySummary).toBe("Visual 1");
   });
@@ -801,7 +801,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
   it("keeps saved concept options when a selected-story redraft omits them", async () => {
     const selectedConcept = concepts[1];
     const storyDraftWithoutConceptOptions = {
-      storySummary: "A complete nine-shot story from the selected concept.",
+      storySummary: "A complete four-shot story from the selected concept.",
       shots: planData.shots.map(({ title, visualSummary, dialogue }) => ({
         title,
         visualSummary,

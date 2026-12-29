@@ -63,7 +63,7 @@ function deriveStagedCastFromManifestForTest(
 // deterministic planner was removed from production and should not be imported
 // just to manufacture test data.
 function makeStagedPlanFixture(input: any) {
-  const shotCount = typeof input.shotCount === "number" ? input.shotCount : 9;
+  const shotCount = typeof input.shotCount === "number" ? input.shotCount : 4;
   const english = input.languagePlan?.summaryLanguage === "en";
   const beats = english
     ? ["Opening", "Problem", "Insight", "Proof", "Review", "Usage", "Detail", "Verdict", "CTA"]
@@ -82,7 +82,7 @@ function makeStagedPlanFixture(input: any) {
     planRevision: 1,
     title: "Test story plan",
     storySummary: english
-      ? "A continuous nine-shot review. Opening"
+      ? "A continuous four-shot review. Opening"
       : "Hook → Problem → Insight → Proof → CTA: เปิดเรื่องด้วย Hook; หงุดหงิดกับปัญหา",
     conceptOptions: [],
     selectedConceptId: undefined,
@@ -189,11 +189,9 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     ).toBe(false);
   });
 
-  it("creates exactly nine ten-second reviewable shots", () => {
-    expect(plan.shots).toHaveLength(9);
-    expect(plan.shots.map(shot => shot.shotId)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9,
-    ]);
+  it("creates exactly four ten-second reviewable shots by default", () => {
+    expect(plan.shots).toHaveLength(4);
+    expect(plan.shots.map(shot => shot.shotId)).toEqual([1, 2, 3, 4]);
     expect(plan.shots.every(shot => shot.durationSeconds === 10)).toBe(true);
   });
 
@@ -256,8 +254,8 @@ describe("marketplace staged storyboard pipeline contracts", () => {
   /**
    * `planning/marketplace-flexible-shots-and-creation-casting/plan.md` W1 —
    * `referenceAnchors.shotCount` threads into the deterministic fresh-plan
-   * build the same way `shotDurationSeconds` already does. Absent -> 9
-   * (byte-compatible with every existing persisted run).
+   * build the same way `shotDurationSeconds` already does. Absent -> 4 for
+   * newly authored plans; persisted plans keep their saved shot count.
    */
   it("does not synthesize a story plan while reading an uninitialized run", () => {
     const rawRunDefault = {
@@ -749,11 +747,11 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     });
 
     expect(plan.storySummary).toContain("Hook → Problem → Insight → Proof → CTA");
-    expect(plan.shots).toHaveLength(9);
+    expect(plan.shots).toHaveLength(4);
     expect(plan.shots[0].dialogue).toContain("ตรวจสอบรายละเอียดสินค้า");
   });
 
-  it("calls generateStagedStoryArcPlanWithLLM and produces 9-shot plan with selected model", async () => {
+  it("calls generateStagedStoryArcPlanWithLLM and produces the four-shot default with selected model", async () => {
     vi.mocked(callLLMStructured).mockResolvedValueOnce({
       data: {
         storySummary: "A complete review.",
@@ -763,7 +761,7 @@ describe("marketplace staged storyboard pipeline contracts", () => {
           { conceptId: "c", title: "C", angle: "C", storySummary: "C", dialoguePreview: "A natural conversation preview focused on verified product details." },
         ],
         selectedConceptId: "a",
-        shots: Array.from({ length: 9 }, (_, index) => ({
+        shots: Array.from({ length: 4 }, (_, index) => ({
           shotId: index + 1,
           title: `Shot ${index + 1}`,
           storySummary: `Beat ${index + 1}`,
@@ -776,7 +774,7 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     } as never);
     vi.mocked(callLLMStructured).mockResolvedValueOnce({
       data: {
-        reviews: Array.from({ length: 9 }, (_, index) => ({
+        reviews: Array.from({ length: 4 }, (_, index) => ({
           shotId: index + 1,
           verdict: "natural",
           issue: "none",
@@ -801,7 +799,7 @@ describe("marketplace staged storyboard pipeline contracts", () => {
       model: "gpt-4o",
     });
 
-    expect(plan.shots).toHaveLength(9);
+    expect(plan.shots).toHaveLength(4);
     expect(plan.planRevision).toBe(1);
     expect(plan.storySummary).toBeDefined();
   });
