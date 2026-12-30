@@ -2101,16 +2101,37 @@ export function StagedCheckpointReviewPanel(props: {
     "verticalDramaSeries"
   );
   const [dramaPickerOpen, setDramaPickerOpen] = useState(false);
-  // Resolves a picked character's `vdSeriesId` to its series title and linked
-  // Facebook Page — kept alive whenever the flag is on (not just while the
-  // picker dialog is open) so the details still render
-  // correctly after a page reload re-seeds the manifest from the server.
+  const selectedDramaReferenceIds = useMemo(() => {
+    const seriesIds = new Set<string>();
+    const characterIds = new Set<string>();
+    for (const item of characterManifest) {
+      if (!item.vdCharacterId) continue;
+      if (item.vdSeriesId && /^[1-9]\d{0,9}$/.test(item.vdSeriesId)) {
+        seriesIds.add(item.vdSeriesId);
+      }
+      if (/^[1-9]\d{0,9}$/.test(item.vdCharacterId)) {
+        characterIds.add(item.vdCharacterId);
+      }
+    }
+    return {
+      seriesIds: [...seriesIds],
+      characterIds: [...characterIds],
+    };
+  }, [characterManifest]);
+  // Query only the series referenced by the selected cast. This keeps archived
+  // and older series available and lets the server recover the source series
+  // for older character references that do not carry `vdSeriesId`.
   const dramaSeriesListQuery = trpc.verticalDramaSeries.list.useQuery(
-    undefined,
-    { enabled: verticalDramaSeriesEnabled, staleTime: 60_000 }
+    selectedDramaReferenceIds,
+    {
+      enabled:
+        verticalDramaSeriesEnabled &&
+        selectedDramaReferenceIds.characterIds.length > 0,
+      staleTime: 60_000,
+    }
   );
   const dramaSeriesDetailsById = useMemo(() => {
-    const map = new Map<
+    const bySeriesId = new Map<
       string,
       {
         title: string;
@@ -2118,14 +2139,19 @@ export function StagedCheckpointReviewPanel(props: {
         facebookPageName: string | null;
       }
     >();
+    const byCharacterId = new Map(bySeriesId);
     for (const series of dramaSeriesListQuery.data?.series ?? []) {
-      map.set(series.id, {
+      const details = {
         title: series.title,
         facebookPageLinked: series.facebookPageLinked,
         facebookPageName: series.facebookPageName,
-      });
+      };
+      bySeriesId.set(series.id, details);
+      for (const characterId of series.referenceCharacterIds ?? []) {
+        byCharacterId.set(String(characterId), details);
+      }
     }
-    return map;
+    return { bySeriesId, byCharacterId };
   }, [dramaSeriesListQuery.data]);
 
   const addDramaCharacters = (items: ReferenceManifestItem[]) => {
@@ -5335,9 +5361,13 @@ export function StagedCheckpointReviewPanel(props: {
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {characterManifest.map((item, idx) => {
                     const isFromDrama = Boolean(item.vdCharacterId);
-                    const dramaSeriesDetails = item.vdSeriesId
-                      ? dramaSeriesDetailsById.get(item.vdSeriesId)
-                      : undefined;
+                    const dramaSeriesDetails =
+                      (item.vdSeriesId
+                        ? dramaSeriesDetailsById.bySeriesId.get(item.vdSeriesId)
+                        : undefined) ??
+                      (item.vdCharacterId
+                        ? dramaSeriesDetailsById.byCharacterId.get(item.vdCharacterId)
+                        : undefined);
                     return (
                       <div
                         key={`char-${idx}`}
@@ -5455,15 +5485,15 @@ export function StagedCheckpointReviewPanel(props: {
                             </select>
                           </div>
                           {isFromDrama ? (
-                            <div className="rounded-md border border-violet-100 bg-violet-50 px-2 py-1.5 text-[10px] leading-snug">
-                              <p className="font-semibold text-violet-900">
+                            <div className="rounded-md border-2 border-violet-300 bg-violet-100 px-2 py-2 leading-snug">
+                              <p className="text-[9px] font-extrabold uppercase tracking-wide text-violet-700">
                                 ซีรีส์ต้นทาง
                               </p>
-                              <p className="break-words font-medium text-slate-800">
+                              <p className="mt-0.5 break-words text-sm font-extrabold text-violet-950">
                                 {dramaSeriesDetails?.title || "Vertical Drama"}
                               </p>
                               {dramaSeriesDetails?.facebookPageLinked ? (
-                                <p className="mt-1 break-words text-blue-800">
+                                <p className="mt-1 break-words text-[10px] font-semibold text-blue-800">
                                   Facebook Page: {dramaSeriesDetails.facebookPageName || "เพจที่ผูกไว้"}
                                 </p>
                               ) : null}

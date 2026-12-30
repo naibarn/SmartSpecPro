@@ -6851,7 +6851,11 @@ const listSeriesInput = z
   .object({
     search: z.string().trim().max(255).optional(),
     status: z.enum(SERIES_STATUSES).optional(),
-    /** When false (default) archived series are excluded from the list. */
+    /** Exact owned series references, including archived series. */
+    seriesIds: z.array(z.string().trim().max(10).regex(/^[1-9]\d*$/)).max(200).optional(),
+    /** Selected character references can recover their series when older manifests omit seriesId. */
+    characterIds: z.array(z.string().trim().max(10).regex(/^[1-9]\d*$/)).max(200).optional(),
+    /** When false (default), archived series are excluded from a general list. */
     includeArchived: z.boolean().optional(),
     limit: z.number().int().positive().max(200).optional(),
   })
@@ -7802,9 +7806,46 @@ export const verticalDramaSeriesRouter = router({
         eq(verticalDramaSeries.tenantId, tenantId),
         eq(verticalDramaSeries.userId, userId),
       ];
+      const characterSeriesRows = opts.characterIds?.length
+        ? await db
+            .select({
+              characterId: verticalDramaCharacters.id,
+              seriesId: verticalDramaCharacters.seriesId,
+            })
+            .from(verticalDramaCharacters)
+            .where(
+              and(
+                eq(verticalDramaCharacters.tenantId, tenantId),
+                eq(verticalDramaCharacters.userId, userId),
+                inArray(
+                  verticalDramaCharacters.id,
+                  opts.characterIds.map(Number)
+                )
+              )
+            )
+        : [];
+      const targetedSeriesIds = new Set([
+        ...(opts.seriesIds ?? []).map(Number),
+        ...characterSeriesRows.map(row => row.seriesId),
+      ]);
+      const isTargetedSeriesLookup =
+        opts.seriesIds !== undefined || opts.characterIds !== undefined;
+      const characterIdsBySeriesId = new Map<number, string[]>();
+      for (const row of characterSeriesRows) {
+        const characterIds = characterIdsBySeriesId.get(row.seriesId) ?? [];
+        characterIds.push(String(row.characterId));
+        characterIdsBySeriesId.set(row.seriesId, characterIds);
+      }
+      if (isTargetedSeriesLookup) {
+        conditions.push(
+          targetedSeriesIds.size > 0
+            ? inArray(verticalDramaSeries.id, [...targetedSeriesIds])
+            : sql`false`
+        );
+      }
       if (opts.status) {
         conditions.push(eq(verticalDramaSeries.status, opts.status));
-      } else if (!opts.includeArchived) {
+      } else if (!opts.includeArchived && !isTargetedSeriesLookup) {
         conditions.push(sql`${verticalDramaSeries.status} <> 'archived'`);
       }
       if (opts.search) {
@@ -7859,7 +7900,7 @@ export const verticalDramaSeriesRouter = router({
         .from(verticalDramaSeries)
         .where(and(...conditions))
         .orderBy(desc(verticalDramaSeries.updatedAt))
-        .limit(opts.limit ?? 100);
+        .limit(opts.limit ?? (isTargetedSeriesLookup ? 200 : 100));
 
       const facebookPageIds = Array.from(
         new Set(
@@ -7953,6 +7994,7 @@ export const verticalDramaSeriesRouter = router({
           return {
             id: String(row.id),
             title: row.title,
+            referenceCharacterIds: characterIdsBySeriesId.get(row.id) ?? [],
             facebookPageLinked:
               row.autoReviewFacebookPageId !== null &&
               facebookPageNameById.has(row.autoReviewFacebookPageId),

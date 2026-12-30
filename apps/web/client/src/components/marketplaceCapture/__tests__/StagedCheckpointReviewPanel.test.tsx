@@ -13,6 +13,18 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+const stagedCharacterSeriesMocks = vi.hoisted(() => ({
+  enabled: false,
+  series: [] as Array<{
+    id: string;
+    title: string;
+    facebookPageLinked: boolean;
+    facebookPageName: string | null;
+    referenceCharacterIds: string[];
+  }>,
+  listQuery: vi.fn(),
+}));
+
 // Two-character-conversation feature (planning/marketplace-two-character-
 // conversation/plan.md §3.7/§3.8) — the Panel now calls `useTenantFeatureFlag`
 // directly (bypassing the mocked `trpc` client entirely, via raw
@@ -21,7 +33,7 @@ vi.mock("sonner", () => ({
 // test in this file exercises the flag-off/no-VD-characters default, so a
 // constant `false` return keeps their assertions byte-identical.
 vi.mock("@/hooks/useTenantFeatureFlag", () => ({
-  useTenantFeatureFlag: () => false,
+  useTenantFeatureFlag: () => stagedCharacterSeriesMocks.enabled,
 }));
 
 // Keep this panel suite focused on the storyboard UI. Caption authoring has
@@ -84,7 +96,14 @@ vi.mock("@/lib/trpc", () => ({
     // read.
     verticalDramaSeries: {
       list: {
-        useQuery: () => ({ data: undefined, isLoading: false, isError: false }),
+        useQuery: (...args: unknown[]) => {
+          stagedCharacterSeriesMocks.listQuery(...args);
+          return {
+            data: { series: stagedCharacterSeriesMocks.series },
+            isLoading: false,
+            isError: false,
+          };
+        },
       },
     },
   },
@@ -1942,6 +1961,66 @@ describe("StagedCheckpointReviewPanel", () => {
     expect(screen.getByDisplayValue("พรีเซนเตอร์")).toBeTruthy();
     expect(screen.getByText("สินค้าหลัก")).toBeTruthy();
     expect(screen.getByText("มุมข้าง")).toBeTruthy();
+  });
+
+  it("resolves a bold series name for every selected drama character, including older references", () => {
+    stagedCharacterSeriesMocks.enabled = true;
+    stagedCharacterSeriesMocks.series = [
+      {
+        id: "101",
+        title: "สวนดอกไม้หลังฝน",
+        facebookPageLinked: true,
+        facebookPageName: "เพจสวนดอกไม้",
+        referenceCharacterIds: ["501"],
+      },
+      {
+        id: "202",
+        title: "คืนแสงเหนือ",
+        facebookPageLinked: false,
+        facebookPageName: null,
+        referenceCharacterIds: ["502"],
+      },
+    ];
+    stagedCharacterSeriesMocks.listQuery.mockClear();
+
+    const input = props();
+    input.state = {
+      ...input.state,
+      referenceManifest: [
+        {
+          index: 1,
+          role: "character",
+          url: "https://example.com/character-1.png",
+          label: "นลิน",
+          characterName: "นลิน",
+          vdCharacterId: "501",
+          vdSeriesId: "101",
+          active: true,
+        },
+        {
+          index: 2,
+          role: "character",
+          url: "https://example.com/character-2.png",
+          label: "ธารา",
+          characterName: "ธารา",
+          vdCharacterId: "502",
+          active: true,
+        },
+      ],
+    };
+
+    render(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(screen.getByText("สวนดอกไม้หลังฝน")).toBeTruthy();
+    expect(screen.getByText("คืนแสงเหนือ")).toBeTruthy();
+    expect(screen.getByText("Facebook Page: เพจสวนดอกไม้")).toBeTruthy();
+    expect(stagedCharacterSeriesMocks.listQuery).toHaveBeenCalledWith(
+      { seriesIds: ["101"], characterIds: ["501", "502"] },
+      { enabled: true, staleTime: 60_000 }
+    );
+
+    stagedCharacterSeriesMocks.enabled = false;
+    stagedCharacterSeriesMocks.series = [];
   });
 
   it("keeps both edits when two reference checkboxes are toggled before the server round-trip reflects the first one", () => {
