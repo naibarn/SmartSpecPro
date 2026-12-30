@@ -27,7 +27,7 @@ test("managed runtime doctor fails closed on an unsupported host", async () => {
     runtimeId: "remotion-executor-macos-arm64",
     runtimePlatform: "macos-arm64",
     architecture: "arm64",
-    remotionPlatformContractVersion: "2026-08-04.2",
+    remotionPlatformContractVersion: "2026-11-15.1",
     nodePath: "../escape/node",
     browserPath: "browser",
     ffmpegPath: "ffmpeg",
