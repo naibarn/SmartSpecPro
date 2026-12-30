@@ -9867,6 +9867,12 @@ export default function MarketplaceCaptureProductDetail() {
           {!isProductlessAutoReview ? (
             <MarketplaceAutoReviewProductImagePicker
               images={productImageOptions}
+              productName={setupProductName}
+              productAiCategory={savedMarketplaceAiCategoryLabel(
+                productComplianceProfile.data
+              )}
+              productDescription={compactText(item.descriptionText)}
+              productHref={`/marketplace-capture/products/${encodeURIComponent(productId)}`}
               primaryImageId={resolvedProductAnchorImage?.id ?? null}
               selectedSupportingImageIds={autoReviewSelectedProductAngleImageIds}
               angleLabelsByImageId={autoReviewProductAngleLabelsByImageId}

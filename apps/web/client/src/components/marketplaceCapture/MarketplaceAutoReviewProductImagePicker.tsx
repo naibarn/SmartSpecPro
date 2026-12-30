@@ -28,6 +28,10 @@ export interface MarketplaceAutoReviewProductImageOption {
 
 interface MarketplaceAutoReviewProductImagePickerProps {
   images: MarketplaceAutoReviewProductImageOption[];
+  productName?: string;
+  productAiCategory?: string;
+  productDescription?: string;
+  productHref?: string;
   primaryImageId: string | null;
   selectedSupportingImageIds: Set<string>;
   angleLabelsByImageId: Record<string, SequentialAngleLabel | undefined>;
@@ -51,6 +55,10 @@ function imageLabel(
 
 export function MarketplaceAutoReviewProductImagePicker({
   images,
+  productName,
+  productAiCategory,
+  productDescription,
+  productHref,
   primaryImageId,
   selectedSupportingImageIds,
   angleLabelsByImageId,
@@ -87,6 +95,36 @@ export function MarketplaceAutoReviewProductImagePicker({
           {images.length} ภาพในสินค้า
         </span>
       </header>
+
+      {productName || productAiCategory || productDescription || productHref ? (
+        <details className="mt-3 rounded-lg border border-sky-200 bg-white/90 px-3 py-2">
+          <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
+            ข้อมูลสินค้า — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด
+          </summary>
+          {productHref ? (
+            <a
+              href={productHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-9 items-center rounded-md border border-sky-200 bg-white px-3 text-xs font-semibold text-sky-800 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              เปิดหน้าสินค้า
+            </a>
+          ) : null}
+          <p className="mt-2 break-words rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-900 [overflow-wrap:anywhere]">
+            <strong>ชื่อสินค้า:</strong> {productName?.trim() || "ไม่พบชื่อสินค้า"}
+          </p>
+          {productAiCategory?.trim() ? (
+            <p className="mt-2 break-words rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-900 [overflow-wrap:anywhere]">
+              <strong>หมวดหมู่ที่วิเคราะห์ด้วย AI และบันทึกไว้:</strong>{" "}
+              {productAiCategory.trim()}
+            </p>
+          ) : null}
+          <p className="mt-2 max-h-72 overflow-auto break-words whitespace-pre-wrap rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-700 [overflow-wrap:anywhere]">
+            {productDescription?.trim() || "ไม่มี Description ของสินค้านี้"}
+          </p>
+        </details>
+      ) : null}
 
       {images.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed border-sky-300 bg-white p-4 text-sm text-sky-900">
