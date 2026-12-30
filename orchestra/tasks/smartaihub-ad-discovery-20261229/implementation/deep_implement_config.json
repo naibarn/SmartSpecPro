@@ -44,10 +44,10 @@
     },
     "section-05-product-page-affiliate-capture": {
       "status": "checkpointed",
-      "next_action": "Integrate Extension 0.1.182 direct product-offer DOM commission fallback, then verify dashboard package and legacy-debian-dev release; live authenticated browser lookup remains a separate user-session proof.",
-      "checkpoint_sha": "1fef6896977567e6e1f54616250a31ca86f0e380",
+      "next_action": "Deploy integrated Extension 0.1.182 through legacy-debian-dev, verify Dashboard latest ZIP metadata, and retain authenticated live Shopee lookup as a browser-session proof gap.",
+      "checkpoint_sha": "535b8b687e2f7746058baa214180a56e616e9015",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "merged_main_sha": "1fef6896977567e6e1f54616250a31ca86f0e380"
+      "merged_main_sha": "535b8b687e2f7746058baa214180a56e616e9015"
     }
   },
   "pre_commit": {
@@ -59,16 +59,17 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-29T06:54:25.685085+00:00",
-  "generation": 35,
-  "updated_at": "2026-12-30T02:36:39.048341+00:00",
+  "generation": 36,
+  "updated_at": "2026-12-30T02:37:54.439477+00:00",
   "progress": {
     "active_section": "section-05-product-page-affiliate-capture",
-    "next_action": "Integrate Extension 0.1.182 direct product-offer DOM commission fallback, then verify dashboard package and legacy-debian-dev release; live authenticated browser lookup remains a separate user-session proof.",
+    "next_action": "Deploy integrated Extension 0.1.182 through legacy-debian-dev, verify Dashboard latest ZIP metadata, and retain authenticated live Shopee lookup as a browser-session proof gap.",
     "gaps": [
       "Live verification in the user’s logged-in Meta Ads Library browser remains pending.",
-      "Authenticated live Shopee Affiliate lookup and end-to-end product save remain unverified in the user browser; Dashboard latest metadata and ZIP delivery are verified."
+      "Authenticated live Shopee Affiliate lookup and end-to-end product save remain unverified in the user browser; Dashboard latest metadata and ZIP delivery are verified.",
+      "Authenticated live lookup on the user's Shopee Affiliate session is not available to this workspace; verify after installing 0.1.182."
     ],
-    "merged_main_sha": "1fef6896977567e6e1f54616250a31ca86f0e380",
+    "merged_main_sha": "535b8b687e2f7746058baa214180a56e616e9015",
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
 }
