@@ -2101,18 +2101,29 @@ export function StagedCheckpointReviewPanel(props: {
     "verticalDramaSeries"
   );
   const [dramaPickerOpen, setDramaPickerOpen] = useState(false);
-  // Resolves a picked character's `vdSeriesId` back to a human series title
-  // for the "จาก {series}" badge — kept alive whenever the flag is on (not
-  // just while the picker dialog is open) so the badge still renders
+  // Resolves a picked character's `vdSeriesId` to its series title and linked
+  // Facebook Page — kept alive whenever the flag is on (not just while the
+  // picker dialog is open) so the details still render
   // correctly after a page reload re-seeds the manifest from the server.
   const dramaSeriesListQuery = trpc.verticalDramaSeries.list.useQuery(
     undefined,
     { enabled: verticalDramaSeriesEnabled, staleTime: 60_000 }
   );
-  const dramaSeriesTitleById = useMemo(() => {
-    const map = new Map<string, string>();
+  const dramaSeriesDetailsById = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        title: string;
+        facebookPageLinked: boolean;
+        facebookPageName: string | null;
+      }
+    >();
     for (const series of dramaSeriesListQuery.data?.series ?? []) {
-      map.set(series.id, series.title);
+      map.set(series.id, {
+        title: series.title,
+        facebookPageLinked: series.facebookPageLinked,
+        facebookPageName: series.facebookPageName,
+      });
     }
     return map;
   }, [dramaSeriesListQuery.data]);
@@ -5324,8 +5335,8 @@ export function StagedCheckpointReviewPanel(props: {
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {characterManifest.map((item, idx) => {
                     const isFromDrama = Boolean(item.vdCharacterId);
-                    const dramaSeriesTitle = item.vdSeriesId
-                      ? dramaSeriesTitleById.get(item.vdSeriesId)
+                    const dramaSeriesDetails = item.vdSeriesId
+                      ? dramaSeriesDetailsById.get(item.vdSeriesId)
                       : undefined;
                     return (
                       <div
@@ -5414,8 +5425,8 @@ export function StagedCheckpointReviewPanel(props: {
                           ) : null}
                           <div className="flex flex-wrap items-center justify-between gap-1">
                             {isFromDrama ? (
-                              <span className="truncate max-w-[58%] rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-medium text-violet-800">
-                                จาก {dramaSeriesTitle || "Vertical Drama"}
+                              <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-medium text-violet-800">
+                                ตัวละครจากซีรีส์
                               </span>
                             ) : (
                               <span className="text-[9px] text-slate-600">
@@ -5443,6 +5454,21 @@ export function StagedCheckpointReviewPanel(props: {
                               <option value="support">ตัวประกอบ</option>
                             </select>
                           </div>
+                          {isFromDrama ? (
+                            <div className="rounded-md border border-violet-100 bg-violet-50 px-2 py-1.5 text-[10px] leading-snug">
+                              <p className="font-semibold text-violet-900">
+                                ซีรีส์ต้นทาง
+                              </p>
+                              <p className="break-words font-medium text-slate-800">
+                                {dramaSeriesDetails?.title || "Vertical Drama"}
+                              </p>
+                              {dramaSeriesDetails?.facebookPageLinked ? (
+                                <p className="mt-1 break-words text-blue-800">
+                                  Facebook Page: {dramaSeriesDetails.facebookPageName || "เพจที่ผูกไว้"}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : null}
                           {/* Run-level LOOK selector — changes which outfit this
                             character wears for the WHOLE run
                             (`planning/marketplace-four-character-cast/plan.md`).

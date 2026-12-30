@@ -57,6 +57,8 @@ import {
   verticalDramaMemoryEvents,
   verticalDramaMemorySnapshots,
   verticalDramaQcReports,
+  socialPages,
+  socialProviderConnections,
   mediaAssets,
   verticalDramaSourceMediaSegments,
   verticalDramaSourcePacks,
@@ -7816,6 +7818,7 @@ export const verticalDramaSeriesRouter = router({
           VerticalDramaSeriesRow,
           | "id"
           | "title"
+          | "autoReviewFacebookPageId"
           | "status"
           | "locale"
           | "aspectRatio"
@@ -7835,6 +7838,7 @@ export const verticalDramaSeriesRouter = router({
         .select({
           id: verticalDramaSeries.id,
           title: verticalDramaSeries.title,
+          autoReviewFacebookPageId: verticalDramaSeries.autoReviewFacebookPageId,
           status: verticalDramaSeries.status,
           locale: verticalDramaSeries.locale,
           aspectRatio: verticalDramaSeries.aspectRatio,
@@ -7856,6 +7860,35 @@ export const verticalDramaSeriesRouter = router({
         .where(and(...conditions))
         .orderBy(desc(verticalDramaSeries.updatedAt))
         .limit(opts.limit ?? 100);
+
+      const facebookPageIds = Array.from(
+        new Set(
+          rows
+            .map(row => row.autoReviewFacebookPageId)
+            .filter((id): id is number => id !== null)
+        )
+      );
+      const linkedFacebookPages = facebookPageIds.length
+        ? await db
+            .select({ id: socialPages.id, pageName: socialPages.pageName })
+            .from(socialPages)
+            .innerJoin(
+              socialProviderConnections,
+              eq(socialPages.connectionId, socialProviderConnections.id)
+            )
+            .where(
+              and(
+                eq(socialPages.tenantId, tenantId),
+                eq(socialProviderConnections.tenantId, tenantId),
+                eq(socialProviderConnections.userId, userId),
+                eq(socialProviderConnections.provider, "meta"),
+                inArray(socialPages.id, facebookPageIds)
+              )
+            )
+        : [];
+      const facebookPageNameById = new Map(
+        linkedFacebookPages.map(page => [page.id, page.pageName])
+      );
 
       const seriesIds = rows.map(r => r.id);
 
@@ -7920,6 +7953,13 @@ export const verticalDramaSeriesRouter = router({
           return {
             id: String(row.id),
             title: row.title,
+            facebookPageLinked:
+              row.autoReviewFacebookPageId !== null &&
+              facebookPageNameById.has(row.autoReviewFacebookPageId),
+            facebookPageName:
+              row.autoReviewFacebookPageId === null
+                ? null
+                : facebookPageNameById.get(row.autoReviewFacebookPageId) ?? null,
             status: resolveVerticalDramaSeriesStatus({
               status: row.status,
               bible: row.bible,
