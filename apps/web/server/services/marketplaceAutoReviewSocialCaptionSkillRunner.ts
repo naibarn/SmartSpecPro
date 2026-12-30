@@ -314,7 +314,7 @@ function sanitizeHashtags(values: string[]): string[] {
 }
 
 const PRODUCT_IMAGE_COPY_DESCRIPTION_CHAR_BUDGET = 6_000;
-const PRODUCT_IMAGE_COPY_PROMOTION_TEXT =
+const PRODUCT_IMAGE_COPY_LOW_PRIORITY_TEXT =
   /(?:โปรโมชัน|โปรโมชั่น|ส่วนลด|ของแถม|เมื่อซื้อ|ซื้อครบ|คูปอง|โค้ดส่วนลด|ใบเสร็จ|ชำระเงิน|สงวนสิทธิ์|จำกัดสิทธิ์|เงื่อนไข|เข้าร่วมเฉพาะ|คละสินค้า|(?:คำสั่งซื้อ|สั่งซื้อ)|ไม่สามารถ|บาท|\b(?:promotion|discount|coupon|free gift|terms and conditions)\b)/iu;
 const PRODUCT_IMAGE_COPY_DETAIL_TEXT =
   /(?:\d+(?:\.\d+)?\s*(?:%|มล\.?|ml\b|g\b|กรัม|วัน|เท่า)|วิธีใช้|วิธีรับประทาน|เหมาะกับ|สำหรับผิว|ส่วนประกอบสำคัญ|active ingredients?|niacinamide|arbutin|vitamin\s*c|สูตรใหม่|เทคโนโลยี|ขนาด|ปริมาณ|วัสดุ|ส่วนผสม|การใช้งาน)/iu;
@@ -332,7 +332,7 @@ function prepareProductDescriptionForImageCopy(description: string | null | unde
     .flatMap(line => line.split(/(?<=[.!?。！？])\s+/u))
     .map(text => text.replace(/^[\s•✅✨❤️‍🔥*.-]+|[*\s]+$/gu, "").trim())
     .filter(text => {
-      if (!text || PRODUCT_IMAGE_COPY_PROMOTION_TEXT.test(text)) return false;
+      if (!text) return false;
       if (/^(?:ingredients?|ส่วนประกอบทั้งหมด)\s*[:：]?$/iu.test(text)) return false;
       // A full INCI declaration can consume the context budget while the
       // separately listed active ingredients carry the useful ad-copy facts.
@@ -347,7 +347,11 @@ function prepareProductDescriptionForImageCopy(description: string | null | unde
     .map((text, index) => ({
       text,
       index,
-      score: PRODUCT_IMAGE_COPY_DETAIL_TEXT.test(text) ? 2 : 0,
+      score: PRODUCT_IMAGE_COPY_DETAIL_TEXT.test(text)
+        ? 2
+        : PRODUCT_IMAGE_COPY_LOW_PRIORITY_TEXT.test(text)
+          ? -1
+          : 0,
     }))
     .sort((left, right) => right.score - left.score || left.index - right.index);
   const selected: typeof ranked = [];
