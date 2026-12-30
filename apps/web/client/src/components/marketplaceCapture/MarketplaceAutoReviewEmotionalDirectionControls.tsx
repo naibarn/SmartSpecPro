@@ -6,6 +6,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS,
   getMarketplaceAutoReviewEmotionLabelForMode,
@@ -303,6 +304,13 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
               return false;
             }
             if (
+              option.value ===
+                MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE &&
+              !isProductReview
+            ) {
+              return false;
+            }
+            if (
               (isProductInspired || isDocumentaryVisualExplainer) &&
               option.value === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
             ) {
@@ -320,6 +328,9 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       options: section.options.filter(
         option =>
           option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
+          (isProductReview ||
+            option.value !==
+              MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE) &&
           (isProductReview ||
             option.value !== MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE)
       ),

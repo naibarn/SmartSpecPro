@@ -1,3 +1,6 @@
+export const MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE =
+  "friend_product_recommendation";
+
 export const MARKETPLACE_AUTO_REVIEW_EMOTIONS = [
   { id: "warm_honest", label: "จริงใจเป็นกันเอง", group: "ธรรมชาติ", description: "พูดตรงและเป็นธรรมชาติ เหมือนบอกต่อสิ่งที่รู้จริง" },
   { id: "funny_light", label: "ตลกขำเบา ๆ", group: "พลังและความสนุก", description: "ใช้จังหวะสนุกพอดี โดยไม่ให้มุกกลบข้อมูลสินค้า" },
@@ -13,6 +16,7 @@ export const MARKETPLACE_AUTO_REVIEW_EMOTIONS = [
   { id: "discovery", label: "ค้นพบของดี", group: "ชวนสนใจ", description: "ชวนสังเกตจุดเด่นที่อาจถูกมองข้าม" },
   { id: "skeptical", label: "ไม่เชื่อจนต้องพิสูจน์", group: "พิสูจน์และวิเคราะห์", description: "ตั้งคำถามเป็นกลางและอ้างอิงข้อมูลหรือภาพสาธิตที่มี" },
   { id: "insider_recommendation", label: "กระซิบบอกเพื่อน", group: "ธรรมชาติ", description: "แนะนำอย่างเป็นกันเองเหมือนคุยกับเพื่อน" },
+  { id: MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE, label: "เพื่อนบอกเพื่อน · เล่าจุดเด่นสินค้า", group: "ธรรมชาติ", description: "เล่าแบบเพื่อนคุยกัน เลือกข้อดีที่ข้อมูลสินค้ารองรับ และบอกว่าได้ลองใช้จริงเฉพาะเมื่อมีข้อมูลยืนยัน" },
   { id: "fascinated", label: "หลงใหลในรายละเอียด", group: "ชวนสนใจ", description: "ใส่ใจวัสดุ การออกแบบ หรือการใช้งานที่มีข้อมูลรองรับ" },
   { id: "playful", label: "ขี้เล่น มีเสน่ห์", group: "พลังและความสนุก", description: "สนุกแบบมีจังหวะ ไม่ใช้มุกที่กลบสาระ" },
   { id: "thought_provoking", label: "ชวนคิด ชวนถกเถียง", group: "ชวนสนใจ", description: "เปิดประเด็นให้คิดโดยไม่สร้างข้อกล่าวหาหรือดราม่าปลอม" },
@@ -506,6 +510,12 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
     const secondaryLabel = direction?.secondaryEmotion
       ? getMarketplaceAutoReviewEmotionLabelForMode(direction.secondaryEmotion, contentMode)
       : undefined;
+    if (
+      direction?.primaryEmotion ===
+      MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE
+    ) {
+      return "Friend-to-friend product review: talk naturally, open with a relatable need, explain 2–3 distinct product advantages grounded in supplied facts, and show supported use. Claim ‘I tried it’ only when supplied context confirms firsthand use; otherwise never invent a testimonial or result. Preserve the selected story structure.";
+    }
     const parts = [
       ...(contentMode === "product_inspired"
         ? ["product-inspired content: use the product/category as a creative seed for an engaging standalone story or useful topic; no sales pitch; product appearance and mention are optional per scene"]
