@@ -19,7 +19,10 @@ export interface MetaAdDiscoveryConditions {
 export interface MetaAdDiscoveryRecord {
   libraryId: string;
   libraryUrl: string;
+  pageName?: string;
+  caption?: string;
   destinationUrls?: string[];
+  imageUrls?: string[];
   startedOn?: string;
   daysRunning?: number;
 }

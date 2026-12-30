@@ -520,7 +520,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.177";
+const EXTENSION_VERSION = "0.1.178";
 const EXTENSION_BUILD_LABEL = "2026-12-29";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -1048,6 +1048,24 @@ function formatDateTime(value: string | null | undefined) {
   const time = new Date(value).getTime();
   if (!Number.isFinite(time)) return "-";
   return new Date(time).toLocaleString();
+}
+
+function getMetaAdDestinationLabel(raw: string, index: number): string {
+  let target = raw;
+  for (let depth = 0; depth < 5; depth += 1) {
+    try {
+      const url = new URL(target);
+      if (!/(^|\.)facebook\.com$/i.test(url.hostname)) {
+        return /(^|\.)shopee\.co\.th$/i.test(url.hostname) ? `เปิด Shopee${index ? ` ${index + 1}` : ""}` : `เปิดปลายทาง ${index + 1}`;
+      }
+      const nested = ["u", "url", "href", "target"].map((key) => url.searchParams.get(key)).find(Boolean);
+      if (!nested) return `เปิดปลายทาง ${index + 1}`;
+      target = nested;
+    } catch {
+      return `เปิดปลายทาง ${index + 1}`;
+    }
+  }
+  return `เปิดปลายทาง ${index + 1}`;
 }
 
 /** Format a spoken-line duration as `X.Xs` (e.g. 2.6s), matching the web app's
@@ -6631,20 +6649,35 @@ export default function App() {
               <article className="candidate" key={candidateKey}>
                 <label className="muted"><input type="checkbox" checked={selectedAdCandidateKeys.has(candidateKey)} onChange={() => toggleAdCandidateSelection(candidate)} /> เลือกโฆษณานี้</label>
                 <p><strong>{candidate.title}</strong></p>
-                <p className="muted">{sourceLabel} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ยังระบุสินค้าไม่ได้"}</p>
+                <p className="muted">{sourceLabel} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ต้องยืนยัน URL สินค้าและ item_id ก่อนตรวจค่าคอม"}</p>
                 {candidate.priceText || candidate.commissionRateText || candidate.soldCountText ? (
                   <p className="muted">ข้อมูลจากการตรวจสินค้า: ราคา {candidate.priceText ?? "-"} · คอมมิชชัน {candidate.commissionRateText ?? "-"} · ยอดขาย {appendNormalizedCount(candidate.soldCountText) || "-"}</p>
                 ) : null}
                 <ul className="claim-list">
                   {(candidate.adDiscovery?.ads ?? []).map((ad) => (
-                    <li className="claim-item" key={ad.libraryId}>
-                      <a className="candidate-url" href={ad.libraryUrl} target="_blank" rel="noreferrer">เปิด Meta Ad Library #{ad.libraryId}</a>
-                      {(ad.destinationUrls ?? []).map((destinationUrl) => (
-                        <a className="candidate-url" href={destinationUrl} target="_blank" rel="noreferrer" key={`${ad.libraryId}:${destinationUrl}`}>
-                          URL ปลายทางที่พบ: {destinationUrl}
-                        </a>
-                      ))}
-                      <p className="muted">{ad.startedOn ? `เริ่ม ${formatDateTime(ad.startedOn)} · ${ad.daysRunning ?? "-"} วัน` : "ไม่พบวันเริ่มแสดง"}</p>
+                    <li className="meta-ad-preview" key={ad.libraryId}>
+                      {ad.imageUrls?.[0] ? (
+                        <img className="meta-ad-preview-image" src={ad.imageUrls[0]} alt={`ภาพโฆษณา ${ad.pageName || ad.libraryId}`} loading="lazy" referrerPolicy="no-referrer" />
+                      ) : <span className="meta-ad-preview-image-empty" aria-label="ไม่พบภาพโฆษณา">ไม่มีภาพ</span>}
+                      <section className="meta-ad-preview-copy">
+                        <strong className="meta-ad-page-name">{ad.pageName || `โฆษณา #${ad.libraryId}`}</strong>
+                        <p className="meta-ad-caption">{ad.caption || candidate.title.replace(/^ข้อความโฆษณา:\s*/, "")}</p>
+                        {ad.caption && ad.caption.length > 260 ? (
+                          <details className="meta-ad-caption-more">
+                            <summary>อ่านข้อความเต็ม</summary>
+                            <p>{ad.caption}</p>
+                          </details>
+                        ) : null}
+                        <p className="muted">{ad.startedOn ? `เริ่ม ${formatDateTime(ad.startedOn)} · ${ad.daysRunning ?? "-"} วัน` : "ไม่พบวันเริ่มแสดง"}</p>
+                        <nav className="meta-ad-actions" aria-label={`การดำเนินการโฆษณา ${ad.libraryId}`}>
+                          <a className="button meta-ad-action" href={ad.libraryUrl} target="_blank" rel="noreferrer">ดูโฆษณา</a>
+                          {(ad.destinationUrls ?? []).map((destinationUrl, index) => (
+                            <a className="button meta-ad-action" href={destinationUrl} target="_blank" rel="noreferrer" key={`${ad.libraryId}:${destinationUrl}`}>
+                              {getMetaAdDestinationLabel(destinationUrl, index)}
+                            </a>
+                          ))}
+                        </nav>
+                      </section>
                     </li>
                   ))}
                 </ul>

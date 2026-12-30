@@ -1200,6 +1200,84 @@ button, input, textarea, select {
   background: #fff;
 }
 
+.meta-ad-preview {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  list-style: none;
+}
+
+.meta-ad-preview-image,
+.meta-ad-preview-image-empty {
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #f1f5f9;
+}
+
+.meta-ad-preview-image-empty {
+  display: grid;
+  place-items: center;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.meta-ad-preview-copy {
+  min-width: 0;
+}
+
+.meta-ad-page-name {
+  display: block;
+  font-size: 12px;
+}
+
+.meta-ad-caption {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 4px 0;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.meta-ad-caption-more {
+  margin: 4px 0;
+  color: #475569;
+  font-size: 11px;
+}
+
+.meta-ad-caption-more p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meta-ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.meta-ad-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 8px;
+  color: #0f172a;
+  font-size: 11px;
+  text-decoration: none;
+}
+
 .status-pill {
   border: 1px solid #d6dee9;
   border-radius: 999px;

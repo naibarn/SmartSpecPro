@@ -21,6 +21,7 @@ test("normalizes rendered Thai ad cards, start dates, and Shopee destinations", 
       { href: "https://l.facebook.com/l.php?u=https%3A%2F%2Fshopee.co.th%2Fproduct-name%2Fi.12345.67890", text: "Shop Now" },
       { href: "https://bit.ly/sample-product", text: "Learn more" },
     ],
+    imageUrls: ["https://scontent.example-cdn.com/ad-image.jpg", "http://invalid.example/image.jpg"],
   }]);
 
   assert.equal(ads.length, 1);
@@ -29,6 +30,8 @@ test("normalizes rendered Thai ad cards, start dates, and Shopee destinations", 
   assert.equal(ads[0].pageName, "Shopee");
   assert.equal(ads[0].startedOn, "2026-06-17T00:00:00.000Z");
   assert.equal(ads[0].destinationUrls.length, 2);
+  assert.deepEqual(ads[0].bodyTexts, ["สายคีบแบตเตอรี่อเนกประสงค์"]);
+  assert.deepEqual(ads[0].imageUrls, ["https://scontent.example-cdn.com/ad-image.jpg"]);
 });
 
 test("deduplicates ads by library ID and keeps distinct external destination URLs", () => {

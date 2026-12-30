@@ -46,6 +46,38 @@ test("deduplicates ads by Shopee product key and unresolved ads by Library ID", 
   assert.equal(products.filter((candidate) => !candidate.externalProductId).length, 2);
 });
 
+test("keeps per-ad caption, page name, and validated preview images", () => {
+  const [candidate] = normalizeMetaAdsToCandidates({
+    conditions: CONDITIONS,
+    scannedAt: SCANNED_AT,
+    ads: [{
+      libraryId: "150",
+      libraryUrl: "https://www.facebook.com/ads/library/?id=150",
+      pageName: "Shopee Store",
+      bodyTexts: ["Compact ad caption"],
+      imageUrls: ["https://cdn.example/ad.jpg", "http://invalid.example/ad.jpg"],
+    }],
+  });
+  assert.equal(candidate?.adDiscovery?.ads[0]?.pageName, "Shopee Store");
+  assert.equal(candidate?.adDiscovery?.ads[0]?.caption, "Compact ad caption");
+  assert.deepEqual(candidate?.adDiscovery?.ads[0]?.imageUrls, ["https://cdn.example/ad.jpg"]);
+});
+
+test("requires manual product selection when one ad points to multiple Shopee items", () => {
+  const [candidate] = normalizeMetaAdsToCandidates({
+    conditions: CONDITIONS,
+    scannedAt: SCANNED_AT,
+    ads: [{
+      libraryId: "151",
+      libraryUrl: "https://www.facebook.com/ads/library/?id=151",
+      bodyTexts: ["Carousel caption"],
+      destinationUrls: ["https://shopee.co.th/product/11/101", "https://shopee.co.th/product/11/102"],
+    }],
+  });
+  assert.equal(candidate?.externalProductId, null);
+  assert.equal(candidate?.adDiscovery?.destinationResolution, "manual_needed");
+});
+
 test("manual attachment validates product identity and merging preserves checked affiliate state", () => {
   const [unresolved] = normalizeMetaAdsToCandidates({
     conditions: CONDITIONS,

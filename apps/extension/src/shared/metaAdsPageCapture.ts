@@ -1,6 +1,7 @@
 export interface MetaAdsLibraryPageCard {
   text: string;
   links: Array<{ href: string; text: string }>;
+  imageUrls?: string[];
 }
 
 function getAdLibraryId(value: string): string | null {
@@ -51,6 +52,27 @@ function isPotentialDestination(raw: string): boolean {
   }
 }
 
+function cleanAdCaption(text: string, pageName?: string): string {
+  let caption = text;
+  const metadataStart = caption.search(/(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*\d{8,40}/i);
+  if (metadataStart >= 0) caption = caption.slice(0, metadataStart);
+  if (pageName) caption = caption.replace(new RegExp(`^${pageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "");
+  caption = caption.replace(/^(?:ได้รับการสนับสนุน|sponsored)\s*/i, "").trim();
+  return caption.slice(0, 2_000);
+}
+
+function normalizeImageUrls(values: string[] | undefined): string[] {
+  return Array.from(new Set((values ?? []).flatMap((raw) => {
+    if (typeof raw !== "string" || raw.length > 4096) return [];
+    try {
+      const url = new URL(raw);
+      return url.protocol === "https:" && !url.username && !url.password ? [url.toString()] : [];
+    } catch {
+      return [];
+    }
+  }))).slice(0, 4);
+}
+
 export function isMetaAdsLibraryUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
@@ -70,6 +92,7 @@ export function normalizeMetaAdsLibraryPageCards(cards: MetaAdsLibraryPageCard[]
     pageName?: string;
     bodyTexts: string[];
     destinationUrls: string[];
+    imageUrls: string[];
     startedOn?: string;
   }>();
 
@@ -92,11 +115,8 @@ export function normalizeMetaAdsLibraryPageCards(cards: MetaAdsLibraryPageCard[]
       }
     })?.text.trim();
     const destinationUrls = Array.from(new Set(links.map((link) => link.href).filter(isPotentialDestination))).slice(0, 20);
-    const bodyText = text
-      .split(/\s+/)
-      .filter((part) => !/^ID$/i.test(part) && !/^คลัง:?$/i.test(part))
-      .join(" ")
-      .slice(0, 2_000);
+    const bodyText = cleanAdCaption(text, pageName);
+    const imageUrls = normalizeImageUrls(card.imageUrls);
     const existing = byId.get(libraryId);
     byId.set(libraryId, {
       libraryId,
@@ -104,6 +124,7 @@ export function normalizeMetaAdsLibraryPageCards(cards: MetaAdsLibraryPageCard[]
       ...(pageName ? { pageName } : {}),
       bodyTexts: bodyText ? [bodyText] : [],
       destinationUrls: Array.from(new Set([...(existing?.destinationUrls ?? []), ...destinationUrls])).slice(0, 20),
+      imageUrls: Array.from(new Set([...(existing?.imageUrls ?? []), ...imageUrls])).slice(0, 4),
       ...(normalizeStartedOn(text) ? { startedOn: normalizeStartedOn(text) } : existing?.startedOn ? { startedOn: existing.startedOn } : {}),
     });
   }
@@ -115,7 +136,7 @@ export function normalizeMetaAdsLibraryPageCards(cards: MetaAdsLibraryPageCard[]
 export function collectMetaAdsLibraryPageCards(): MetaAdsLibraryPageCard[] {
   const marker = /(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*\d{8,40}/i;
   const nodes = Array.from(document.querySelectorAll("article, [role='article'], div"));
-  const cards = new Map<string, { text: string; links: Array<{ href: string; text: string }>; score: number }>();
+  const cards = new Map<string, { text: string; links: Array<{ href: string; text: string }>; imageUrls: string[]; score: number }>();
 
   for (const element of nodes) {
     const htmlElement = element as HTMLElement;
@@ -126,15 +147,26 @@ export function collectMetaAdsLibraryPageCards(): MetaAdsLibraryPageCard[] {
     const links = Array.from(htmlElement.querySelectorAll("a[href]"))
       .map((anchor) => ({ href: (anchor as HTMLAnchorElement).href, text: (anchor as HTMLElement).innerText.trim().slice(0, 150) }))
       .filter((link) => link.href.startsWith("https://"));
-    if (links.length === 0 && htmlElement.querySelectorAll("img, video").length === 0) continue;
+    const media = Array.from(htmlElement.querySelectorAll("img, video")) as Array<HTMLImageElement | HTMLVideoElement>;
+    const imageCandidates = media.flatMap((item) => {
+      const rect = item.getBoundingClientRect();
+      const naturalWidth = item instanceof HTMLImageElement ? item.naturalWidth : rect.width;
+      const naturalHeight = item instanceof HTMLImageElement ? item.naturalHeight : rect.height;
+      if ((rect.width < 72 || rect.height < 48) && (naturalWidth < 160 || naturalHeight < 100)) return [];
+      const raw = item instanceof HTMLImageElement ? item.currentSrc || item.src : item.poster;
+      if (!raw || !raw.startsWith("https://") || raw.length > 4096) return [];
+      return [{ url: raw, area: Math.max(rect.width * rect.height, naturalWidth * naturalHeight) }];
+    }).sort((left, right) => right.area - left.area);
+    const imageUrls = imageCandidates.map(({ url }) => url).slice(0, 4);
+    if (links.length === 0 && imageUrls.length === 0) continue;
 
     const idMatch = text.match(/(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*(\d{8,40})/i);
     if (!idMatch?.[1]) continue;
     const id = idMatch[1];
     const score = Math.min(text.length, 4_000) + Math.min(links.length, 10) * 100;
     const previous = cards.get(id);
-    if (!previous || score > previous.score) cards.set(id, { text, links, score });
+    if (!previous || score > previous.score) cards.set(id, { text, links, imageUrls, score });
   }
 
-  return Array.from(cards.values()).slice(0, 200).map(({ text, links }) => ({ text, links }));
+  return Array.from(cards.values()).slice(0, 200).map(({ text, links, imageUrls }) => ({ text, links, imageUrls }));
 }

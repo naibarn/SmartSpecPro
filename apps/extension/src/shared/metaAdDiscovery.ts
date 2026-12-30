@@ -22,6 +22,7 @@ export interface MetaAdsLibraryAd {
   startedOn?: string | null;
   stoppedOn?: string | null;
   destinationUrls?: string[];
+  imageUrls?: string[];
 }
 
 export interface MetaAdCandidateInput {
@@ -130,10 +131,24 @@ function dateRecord(ad: MetaAdsLibraryAd, scannedAt: string): MetaAdDiscoveryRec
       return [];
     }
   }))).slice(0, 20);
+  const imageUrls = Array.from(new Set((ad.imageUrls ?? []).flatMap((raw) => {
+    if (typeof raw !== "string" || raw.length > 4096) return [];
+    try {
+      const url = new URL(raw);
+      return url.protocol === "https:" && !url.username && !url.password ? [url.toString()] : [];
+    } catch {
+      return [];
+    }
+  }))).slice(0, 4);
+  const caption = [ad.linkTitles?.[0], ad.bodyTexts?.[0], ad.linkDescriptions?.[0]]
+    .find((value) => typeof value === "string" && value.trim())?.trim().slice(0, 2_000);
   return {
     libraryId: ad.libraryId,
     libraryUrl: ad.libraryUrl,
+    ...(ad.pageName ? { pageName: ad.pageName.slice(0, 100) } : {}),
+    ...(caption ? { caption } : {}),
     ...(destinationUrls.length ? { destinationUrls } : {}),
+    ...(imageUrls.length ? { imageUrls } : {}),
     ...(startedOn ? { startedOn } : {}),
     ...(daysRunning !== undefined ? { daysRunning } : {}),
   };
@@ -145,7 +160,8 @@ function candidateForAd(ad: MetaAdsLibraryAd, conditions: MetaAdDiscoveryConditi
     || firstListText(ad.linkDescriptions)
     || firstText(ad.pageName)
     || `Meta ad ${ad.libraryId}`;
-  const productUrl = (ad.destinationUrls ?? []).map(unwrapShopeeProductUrl).find(Boolean) ?? null;
+  const productUrls = Array.from(new Set((ad.destinationUrls ?? []).map(unwrapShopeeProductUrl).filter((url): url is string => Boolean(url))));
+  const productUrl = productUrls.length === 1 ? productUrls[0] : null;
   const product = productUrl ? getValidatedShopeeProduct(productUrl) : null;
   const libraryUrl = ad.libraryUrl;
   const record = dateRecord(ad, scannedAt);
@@ -190,6 +206,7 @@ function mergeAdMetadata(previous: AdDiscoveryMetadata, incoming: AdDiscoveryMet
       ...existing,
       ...ad,
       destinationUrls: Array.from(new Set([...(existing?.destinationUrls ?? []), ...(ad.destinationUrls ?? [])])).slice(0, 20),
+      imageUrls: Array.from(new Set([...(existing?.imageUrls ?? []), ...(ad.imageUrls ?? [])])).slice(0, 4),
     });
   }
   const ads = Array.from(adsById.values()).slice(-MAX_ADS_PER_PRODUCT);

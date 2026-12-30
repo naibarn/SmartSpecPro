@@ -532,7 +532,10 @@ const adDiscoveryMetadataSchema = z.object({
   ads: z.array(z.object({
     libraryId: z.string().regex(/^\d{1,40}$/),
     libraryUrl: metaAdLibraryUrlSchema,
+    pageName: z.string().max(100).optional(),
+    caption: z.string().max(2_000).optional(),
     destinationUrls: z.array(z.string().url().max(4096)).max(20).optional(),
+    imageUrls: z.array(z.string().url().max(4096)).max(4).optional(),
     startedOn: z.string().max(64).optional(),
     daysRunning: z.number().int().min(0).optional(),
   })).max(200),

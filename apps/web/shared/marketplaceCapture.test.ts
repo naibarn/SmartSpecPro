@@ -33,7 +33,10 @@ describe("marketplace capture parsers", () => {
         ads: [{
           libraryId: "12345",
           libraryUrl: "https://www.facebook.com/ads/library/?id=12345",
+          pageName: "Shopee Store",
+          caption: "Ad caption",
           destinationUrls: ["https://shopee.co.th/product/1/2", "https://bit.ly/item"],
+          imageUrls: ["https://cdn.example/ad.jpg"],
         }],
         adCount: 1,
         affiliateCheckStatus: "not_checked",
@@ -42,6 +45,8 @@ describe("marketplace capture parsers", () => {
     });
     expect(candidate.adDiscovery?.ads[0]?.libraryId).toBe("12345");
     expect(candidate.adDiscovery?.ads[0]?.destinationUrls).toEqual(["https://shopee.co.th/product/1/2", "https://bit.ly/item"]);
+    expect(candidate.adDiscovery?.ads[0]?.caption).toBe("Ad caption");
+    expect(candidate.adDiscovery?.ads[0]?.imageUrls).toEqual(["https://cdn.example/ad.jpg"]);
     expect(() => categoryCandidateSchema.parse({
       ...candidate,
       adDiscovery: {
