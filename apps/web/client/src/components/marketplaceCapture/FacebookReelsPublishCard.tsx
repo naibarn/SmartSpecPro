@@ -281,6 +281,7 @@ export function FacebookReelsPublishCard(props: {
   initialFormat?: "reel" | "photo";
   initialPhotoVariants?: PhotoVariant[];
   photoImagesRevision?: string;
+  isPhotoImageGenerationInProgress?: boolean;
   initialVideoOverlays?: VideoOverlayImageSet;
   videoOverlaysRevision?: string;
 }) {
@@ -648,7 +649,11 @@ export function FacebookReelsPublishCard(props: {
   };
 
   useEffect(() => {
-    if (!photoReadiness.data) return;
+    if (
+      !photoReadiness.data ||
+      photoReadiness.isFetching ||
+      props.isPhotoImageGenerationInProgress
+    ) return;
     const firstReady = photoReadiness.data?.imageVariants.find(photoVariantIsUsable);
     if (firstReady && !photoReadiness.data?.imageVariants.some(image => image.variant === photoVariant && photoVariantIsUsable(image))) {
       setPhotoVariant(firstReady.variant);
@@ -657,7 +662,7 @@ export function FacebookReelsPublishCard(props: {
     if (photoVariants.length && !photoVariants.every(variant => photoReadiness.data?.imageVariants.some(image => image.variant === variant && photoVariantIsUsable(image)))) {
       setPhotoVariants(firstReady ? [firstReady.variant as PhotoVariant] : []);
     }
-  }, [photoReadiness.data, photoVariant, photoVariants]);
+  }, [photoReadiness.data, photoReadiness.isFetching, photoVariant, photoVariants, props.isPhotoImageGenerationInProgress]);
 
   useEffect(() => {
     const firstReady = photoReadiness.data?.imageVariants.find(photoVariantIsUsable);
@@ -814,6 +819,9 @@ export function FacebookReelsPublishCard(props: {
   }
   const reelDisabled = activePublication || selectedSourceAlreadyPublished || reelBlockers.length > 0;
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(photoVariantIsUsable) ?? [];
+  const selectedPhotoVariantsNotReady = photoVariants.filter(variant =>
+    !readyPhotoVariants.some(image => image.variant === variant)
+  );
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
   const selectedPhotoPage = (photoReadiness.data?.pages ?? []).find(page => String(page.id) === pageId);
   const selectedPhotoHistory = (photoHistory.data ?? []).filter(item => {
@@ -881,6 +889,12 @@ export function FacebookReelsPublishCard(props: {
             {readyPhotoVariants.length ? (
               <VStack gap={2}>
                 <Text type="label">เลือกรูปสำหรับ Facebook Photo Post</Text>
+                {selectedPhotoVariantsNotReady.length > 0 &&
+                (props.isPhotoImageGenerationInProgress || photoReadiness.isFetching) ? (
+                  <Banner title="กำลังเตรียมภาพที่เลือก" collapsible={false}>
+                    <Text>ระบบจะเก็บรายการภาพที่เลือกไว้ระหว่างสร้างภาพและตรวจสถานะ ปุ่มเผยแพร่จะพร้อมเมื่อภาพที่เลือกโหลดครบและเงื่อนไขอื่นผ่าน</Text>
+                  </Banner>
+                ) : null}
                 <Grid columns={{ minWidth: 220, max: 4 }} gap={2} align="start">
                   {readyPhotoVariants.map(image => (
                     <Card key={image.variant} variant="muted">

@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
     hasAffiliateLink: true,
   } as any,
   photoHistory: [] as any[],
+  photoReadinessIsFetching: false,
   scheduleRefetch: vi.fn(),
   scheduleRecommendationQuery: vi.fn((input: any) => ({
     data: input.pageId > 1 ? {
@@ -84,7 +85,7 @@ vi.mock("@/lib/trpc", () => ({
     marketplaceAutoReviewPhotoPosts: {
       pagePreference: { useQuery: () => ({ data: mocks.pagePreference, refetch: vi.fn() }) },
       savePagePreference: { useMutation: () => ({ mutate: mocks.savePagePreference, isPending: false }) },
-      readiness: { useQuery: () => ({ data: mocks.photoReadiness, isLoading: false, isError: false, refetch: mocks.refetchPhotos }) },
+      readiness: { useQuery: () => ({ data: mocks.photoReadiness, isLoading: false, isFetching: mocks.photoReadinessIsFetching, isError: false, refetch: mocks.refetchPhotos }) },
       draft: { useQuery: () => ({ data: mocks.photoDraft, refetch: mocks.refetchPhotos }) },
       history: { useQuery: () => ({ data: mocks.photoHistory, isLoading: false, isError: false, refetch: mocks.refetch }) },
       publish: { useMutation: () => ({ mutate: mocks.photoMutate, isPending: false }) },
@@ -170,6 +171,7 @@ describe("FacebookReelsPublishCard", () => {
     mocks.savePagePreference.mockReset();
     mocks.pagePreference = { pageId: null };
     mocks.photoHistory = [];
+    mocks.photoReadinessIsFetching = false;
     mocks.readiness = {
       ready: true,
       reason: null,
@@ -830,6 +832,60 @@ describe("FacebookReelsPublishCard", () => {
         variants: ["carousel_1", "carousel_2", "carousel_3", "carousel_4"],
       }),
     }));
+  });
+
+  it("preserves the selected carousel slots while generated images are still arriving", async () => {
+    const carouselVariants = [
+      "carousel_1",
+      "carousel_2",
+      "carousel_3",
+      "carousel_4",
+    ] as const;
+    mocks.photoReadiness = {
+      ...mocks.photoReadiness,
+      imageVariants: carouselVariants.slice(0, 2).map((variant, index) => ({
+        variant,
+        status: "review_required",
+        imageUrl: `/slide-${index + 1}.png`,
+        sourceLabel: `Slide ${index + 1}`,
+      })),
+    };
+    const props = {
+      runId: "run-1",
+      initialFormat: "photo" as const,
+      initialPhotoVariants: [...carouselVariants],
+      isPhotoImageGenerationInProgress: true,
+    };
+    const { rerender } = render(<FacebookReelsPublishCard {...props} photoImagesRevision="partial" />);
+
+    expect(screen.getByText(/เลือกอยู่ 4 ภาพ/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "ภาพชุดที่ 1" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "ภาพชุดที่ 2" })).toBeChecked();
+    expect(screen.getByText(/ระบบจะเก็บรายการภาพที่เลือกไว้/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "เผยแพร่ Photo Post" })).toBeDisabled();
+
+    mocks.photoReadinessIsFetching = true;
+    rerender(<FacebookReelsPublishCard {...props} isPhotoImageGenerationInProgress={false} photoImagesRevision="refreshing" />);
+    expect(screen.getByText(/เลือกอยู่ 4 ภาพ/)).toBeInTheDocument();
+
+    mocks.photoReadiness = {
+      ...mocks.photoReadiness,
+      imageVariants: carouselVariants.map((variant, index) => ({
+        variant,
+        status: "review_required",
+        imageUrl: `/slide-${index + 1}.png`,
+        sourceLabel: `Slide ${index + 1}`,
+      })),
+    };
+    mocks.photoReadinessIsFetching = false;
+    rerender(<FacebookReelsPublishCard {...props} isPhotoImageGenerationInProgress={false} photoImagesRevision="complete" />);
+
+    await waitFor(() => {
+      for (const index of [1, 2, 3, 4]) {
+        expect(screen.getByRole("checkbox", { name: `ภาพชุดที่ ${index}` })).toBeChecked();
+      }
+    });
+    expect(screen.getByRole("button", { name: "เผยแพร่ Photo Post" })).toBeEnabled();
   });
 
   it("prevents selecting a previously published image while allowing a different generated image", () => {

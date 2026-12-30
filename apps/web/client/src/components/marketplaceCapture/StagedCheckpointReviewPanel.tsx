@@ -3609,6 +3609,15 @@ export function StagedCheckpointReviewPanel(props: {
       })()
     : null;
   const storedSocialPostImages = props.state?.socialCaption?.postImages;
+  const activeSocialPostImageJob = (props.state?.workerOperations ?? []).some(
+    job =>
+      job.operation === "staged_social_post_images_generation" &&
+      ["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled"].includes(job.status)
+  );
+  const isPhotoImageGenerationInProgress =
+    storedSocialPostImages?.status === "queued" ||
+    storedSocialPostImages?.status === "running" ||
+    activeSocialPostImageJob;
   const storedCarouselCount = storedSocialPostImages?.postImageMode === "three_variants"
     ? null
     : storedSocialPostImages?.carouselTotal ?? (() => {
@@ -5107,6 +5116,7 @@ export function StagedCheckpointReviewPanel(props: {
               initialHashtags={props.state.socialCaption?.hashtags ?? []}
               initialPhotoCaptions={props.state.socialCaption?.photoCaptions?.variants ?? undefined}
               photoImagesRevision={photoImagesRevision}
+              isPhotoImageGenerationInProgress={isPhotoImageGenerationInProgress}
               initialVideoOverlays={props.state.socialCaption?.videoOverlays ?? undefined}
               videoOverlaysRevision={props.state.socialCaption?.videoOverlays?.updatedAt}
             />
