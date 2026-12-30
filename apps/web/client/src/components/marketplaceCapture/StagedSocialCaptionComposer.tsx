@@ -159,6 +159,46 @@ function AffiliateLinkRow(props: { url: string; index: number }) {
   );
 }
 
+function GeneratedImagePrompt(props: {
+  prompt: string;
+  negativePrompt?: string;
+}) {
+  const clipboard = useClipboard({ announce: "คัดลอก Prompt ภาพแล้ว" });
+  const promptForCopy = props.negativePrompt
+    ? `${props.prompt}\n\nNegative prompt:\n${props.negativePrompt}`
+    : props.prompt;
+
+  return (
+    <VStack gap={1}>
+      <HStack hAlign="between" vAlign="center" wrap="wrap">
+        <Text type="label">Prompt ที่ใช้สร้างภาพ</Text>
+        <Button
+          label={clipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Prompt"}
+          variant="secondary"
+          onClick={() => void clipboard.copy(promptForCopy)}
+        />
+      </HStack>
+      <TextArea
+        label="Prompt ที่ใช้สร้างภาพ"
+        isLabelHidden
+        isReadOnly
+        value={props.prompt}
+        rows={5}
+        width="100%"
+      />
+      {props.negativePrompt ? (
+        <TextArea
+          label="Negative prompt"
+          isReadOnly
+          value={props.negativePrompt}
+          rows={3}
+          width="100%"
+        />
+      ) : null}
+    </VStack>
+  );
+}
+
 function captionSourceOptions(
   state: StagedReviewState | undefined,
   preferStoryImages = false
@@ -1196,6 +1236,9 @@ export function StagedSocialCaptionComposer(props: {
                 <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
                 {activePostImageVariants.map(variant => {
                   const image = postImages.variants[variant.key];
+                  const imagePrompt = image?.imagePrompt?.trim() ?? "";
+                  const negativePrompt =
+                    image?.negativePrompt?.trim() ?? "";
                   const adCopy = adCopyForVariant(variant.key, image);
                   const repairInstruction =
                     repairInstructions[variant.key]?.trim() ?? "";
@@ -1285,6 +1328,12 @@ export function StagedSocialCaptionComposer(props: {
                               variant="secondary"
                               onClick={() => void downloadSocialImage(image.imageUrl!, variant.key)}
                             />
+                            {imagePrompt ? (
+                              <GeneratedImagePrompt
+                                prompt={imagePrompt}
+                                negativePrompt={negativePrompt}
+                              />
+                            ) : null}
                           </>
                         ) : (
                           <Text type="supporting" color="secondary">

@@ -221,6 +221,8 @@ type StagedSocialImageSet = {
       status: "pending" | "running" | "completed" | "review_required" | "failed";
       imageUrl: string | null;
       sourceLabel: string;
+      imagePrompt?: string;
+      negativePrompt?: string;
       transparentTopFraction?: number | null;
       errorCode?: string | null;
       lastRepairStatus?: "failed" | "completed" | null;

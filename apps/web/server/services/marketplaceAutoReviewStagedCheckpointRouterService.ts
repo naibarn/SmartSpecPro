@@ -1073,6 +1073,10 @@ function stagedSocialPostImagesProjection(
             ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
             : null);
         const projectedAdCopy = record(entry.adCopy ?? entry.adCopyOverride);
+        const imagePrompt =
+          typeof entry.imagePrompt === "string" ? entry.imagePrompt : "";
+        const negativePrompt =
+          typeof entry.negativePrompt === "string" ? entry.negativePrompt : "";
         return [
           variant,
           {
@@ -1084,6 +1088,8 @@ function stagedSocialPostImagesProjection(
             transparentTopFraction:
               Number(entry.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
+            ...(imagePrompt ? { imagePrompt } : {}),
+            ...(negativePrompt ? { negativePrompt } : {}),
             ...(projectedAdCopy.headline
               ? {
                   adCopy: {
