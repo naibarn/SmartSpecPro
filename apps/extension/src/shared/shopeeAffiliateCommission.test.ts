@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeShopeeAffiliateCommissionResponse } from "./shopeeAffiliateCommission";
+import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate } from "./shopeeAffiliateCommission";
 import { parseShopeeProductUrl } from "../content/utils/number";
 
 const identity = { shopId: "95051440", itemId: "9521478594", checkedAt: "2026-12-30T03:00:00.000Z" };
@@ -55,6 +55,41 @@ test("does not accept a matching item id from another shop", () => {
     payload: { code: 0, data: { list: [{ item_id: "9521478594", shop_id: "1", commission_rate: 10 }] } },
   }, identity);
   assert.equal(result.status, "not_found");
+  const missingShop = normalizeShopeeAffiliateCommissionResponse({
+    httpStatus: 200,
+    payload: { code: 0, data: { list: [{ item_id: identity.itemId, commission_rate: 7 }] } },
+  }, identity);
+  assert.equal(missingShop.status, "not_found");
+});
+
+test("accepts an exact DOM offer card and calculates its commission", () => {
+  const target = { shopId: "168932539", itemId: "54706158922", checkedAt: identity.checkedAt };
+  const result = normalizeShopeeAffiliateDomCandidate({
+    externalShopId: target.shopId,
+    externalProductId: target.itemId,
+    title: "GQ EVERYDAY Mini Crossbody Puffy Bag",
+    priceText: "฿263.00",
+    commissionRatePercent: 7,
+    badges: ["extra_comm"],
+  }, target);
+  assert.equal(result?.status, "verified_dom_match");
+  assert.equal(result?.source, "affiliate_dom");
+  assert.equal(result?.commissionRatePercent, 7);
+  assert.equal(result?.estimatedCommissionAmount, 18.41);
+  assert.equal(result?.isExtraCommission, true);
+});
+
+test("does not accept DOM commission when either exact product ID differs", () => {
+  assert.equal(normalizeShopeeAffiliateDomCandidate({
+    externalShopId: "1",
+    externalProductId: "54706158922",
+    commissionRatePercent: 7,
+  }, { shopId: "168932539", itemId: "54706158922" }), null);
+  assert.equal(normalizeShopeeAffiliateDomCandidate({
+    externalShopId: "168932539",
+    externalProductId: "2",
+    commissionRatePercent: 7,
+  }, { shopId: "168932539", itemId: "54706158922" }), null);
 });
 
 test("keeps login, rate limit, request error, and no-match statuses distinct", () => {

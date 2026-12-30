@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import type { CategoryProductCandidate, ImageCandidate, PageDetection, ProductCapturePayload, ShopeeAffiliateCommissionEvidence } from "../shared/types";
 import { parseShopeeProductUrl } from "../content/utils/number";
-import { normalizeShopeeAffiliateCommissionResponse } from "../shared/shopeeAffiliateCommission";
+import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate } from "../shared/shopeeAffiliateCommission";
 import {
   attachShopeeProductUrl,
   createManualMetaAdCandidate,
@@ -523,7 +523,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.181";
+const EXTENSION_VERSION = "0.1.182";
 const EXTENSION_BUILD_LABEL = "2026-12-30";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -1079,29 +1079,73 @@ async function waitForAffiliateTab(tabId: number, timeoutMs = 20_000): Promise<a
   });
 }
 
-async function findOrOpenShopeeAffiliateTab(): Promise<number> {
+async function findOrOpenShopeeAffiliateTab(itemId = "", exactItemPageOnly = false): Promise<number> {
   const existingTabs = await chrome.tabs.query({ url: ["https://affiliate.shopee.co.th/*"] });
-  const existing = existingTabs.find((tab: any) => {
+  const isAffiliateTab = (tab: any) => {
     try {
       return new URL(tab.url || "").hostname.toLowerCase() === "affiliate.shopee.co.th";
     } catch {
       return false;
     }
-  });
+  };
+  const exact = itemId ? existingTabs.find((tab: any) => {
+    if (!isAffiliateTab(tab)) return false;
+    try {
+      return new URL(tab.url || "").pathname.replace(/\/$/, "") === `/offer/product_offer/${itemId}`;
+    } catch {
+      return false;
+    }
+  }) : null;
+  if (exact?.id) {
+    await waitForAffiliateTab(exact.id);
+    return exact.id;
+  }
+  const existing = exactItemPageOnly ? null : existingTabs.find(isAffiliateTab);
   if (existing?.id) {
     await waitForAffiliateTab(existing.id);
     return existing.id;
   }
-  const created = await chrome.tabs.create({ url: SHOPEE_AFFILIATE_PRODUCT_OFFER_URL, active: false });
+  const url = itemId ? `${SHOPEE_AFFILIATE_PRODUCT_OFFER_URL}/${itemId}` : SHOPEE_AFFILIATE_PRODUCT_OFFER_URL;
+  const created = await chrome.tabs.create({ url, active: false });
   if (!created?.id) throw new Error("affiliate_tab_create_failed");
   await waitForAffiliateTab(created.id);
   return created.id;
 }
 
+async function scanShopeeAffiliateDomForCommission(
+  tabId: number,
+  shopId: string,
+  itemId: string,
+  checkedAt: string,
+  expectedPriceValue?: number | null,
+): Promise<ShopeeAffiliateCommissionEvidence | null> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    let response: any;
+    try {
+      response = await chrome.tabs.sendMessage(tabId, { type: "SCAN_CATEGORY", limit: 100 });
+    } catch {
+      try {
+        await chrome.scripting.executeScript({ target: { tabId }, files: ["assets/content.js"] });
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        response = await chrome.tabs.sendMessage(tabId, { type: "SCAN_CATEGORY", limit: 100 });
+      } catch {
+        response = null;
+      }
+    }
+    const candidates = Array.isArray(response?.candidates) ? response.candidates as CategoryProductCandidate[] : [];
+    const exact = candidates
+      .map((candidate) => normalizeShopeeAffiliateDomCandidate(candidate, { shopId, itemId, checkedAt, expectedPriceValue }))
+      .find((evidence): evidence is ShopeeAffiliateCommissionEvidence => evidence !== null);
+    if (exact) return exact;
+    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 600));
+  }
+  return null;
+}
+
 async function queryShopeeAffiliateCommission(shopId: string, itemId: string, expectedPriceValue?: number | null): Promise<ShopeeAffiliateCommissionEvidence> {
   const checkedAt = new Date().toISOString();
   try {
-    const tabId = await findOrOpenShopeeAffiliateTab();
+    const tabId = await findOrOpenShopeeAffiliateTab(itemId);
     const executions = await chrome.scripting.executeScript({
       target: { tabId },
       world: "MAIN",
@@ -1137,12 +1181,23 @@ async function queryShopeeAffiliateCommission(shopId: string, itemId: string, ex
       args: [{ itemId }],
     });
     const envelope = executions?.[0]?.result ?? {};
-    return normalizeShopeeAffiliateCommissionResponse(envelope, {
+    const xhrEvidence = normalizeShopeeAffiliateCommissionResponse(envelope, {
       shopId,
       itemId,
       checkedAt,
       expectedPriceValue,
     });
+    if (xhrEvidence.status === "verified_exact_match" || xhrEvidence.status === "login_required") return xhrEvidence;
+
+    const domEvidence = await scanShopeeAffiliateDomForCommission(tabId, shopId, itemId, checkedAt, expectedPriceValue);
+    if (domEvidence) return domEvidence;
+
+    const exactOfferTabId = await findOrOpenShopeeAffiliateTab(itemId, true);
+    if (exactOfferTabId !== tabId) {
+      const exactOfferEvidence = await scanShopeeAffiliateDomForCommission(exactOfferTabId, shopId, itemId, checkedAt, expectedPriceValue);
+      if (exactOfferEvidence) return exactOfferEvidence;
+    }
+    return xhrEvidence;
   } catch (error: any) {
     return {
       status: "request_error",
@@ -1173,14 +1228,22 @@ function getMetaAdDestinationLabel(raw: string, index: number): string {
   return `เปิดปลายทาง ${index + 1}`;
 }
 
+function isVerifiedAffiliateCommission(
+  evidence: ShopeeAffiliateCommissionEvidence | null | undefined,
+): evidence is ShopeeAffiliateCommissionEvidence & { commissionRatePercent: number } {
+  return (evidence?.status === "verified_exact_match" || evidence?.status === "verified_dom_match")
+    && evidence.commissionRatePercent != null;
+}
+
 function affiliateCommissionStatusText(evidence: ShopeeAffiliateCommissionEvidence | null | undefined): string {
   if (!evidence) return "ยังไม่ได้ตรวจค่าคอม";
   if (evidence.status === "checking") return "กำลังตรวจค่าคอมจาก Shopee Affiliate…";
-  if (evidence.status === "verified_exact_match") {
+  if (isVerifiedAffiliateCommission(evidence)) {
     const amount = evidence.estimatedCommissionAmount == null
       ? ""
       : ` · ประมาณ ฿${evidence.estimatedCommissionAmount.toLocaleString("th-TH", { maximumFractionDigits: 2 })}/ชิ้น`;
-    return `ตรวจพบค่าคอม ${evidence.commissionRatePercent ?? "-"}%${amount}`;
+    const source = evidence.source === "affiliate_dom" ? " (ตรวจจากหน้า Affiliate)" : "";
+    return `ตรวจพบค่าคอม ${evidence.commissionRatePercent ?? "-"}%${amount}${source}`;
   }
   if (evidence.status === "login_required") return "ต้องล็อกอิน Shopee Affiliate เพื่อดูค่าคอม";
   if (evidence.status === "not_found") return "ไม่พบสินค้า shop/item นี้ใน Shopee Affiliate";
@@ -1527,11 +1590,11 @@ function buildReviewedProductPayload(input: {
       priceCurrentText: { text: editable.priceCurrentText, source: "user_review", confidence: editable.priceCurrentText ? 0.95 : 0.2, normalized: parseNumber(editable.priceCurrentText) },
       commissionRate: {
         text: editable.commissionRateText,
-        source: product.affiliateCommission?.status === "verified_exact_match"
+        source: isVerifiedAffiliateCommission(product.affiliateCommission)
           && parsePercentInput(editable.commissionRateText) === product.affiliateCommission.commissionRatePercent
-          ? "affiliate_xhr_exact_match"
+          ? product.affiliateCommission.source === "affiliate_dom" ? "affiliate_dom_exact_match" : "affiliate_xhr_exact_match"
           : "user_review",
-        confidence: product.affiliateCommission?.status === "verified_exact_match"
+        confidence: isVerifiedAffiliateCommission(product.affiliateCommission)
           && parsePercentInput(editable.commissionRateText) === product.affiliateCommission.commissionRatePercent
           ? 1
           : editable.commissionRateText ? 0.95 : 0.2,
@@ -3097,7 +3160,7 @@ export default function App() {
       .then((draft) => {
         if (!draft || productSourceRef.current !== nextProduct.sourceUrl) return;
         const restoredEditable = { ...baseEditable, ...draft.editable };
-        if (nextProduct.affiliateCommission?.status === "verified_exact_match"
+        if (isVerifiedAffiliateCommission(nextProduct.affiliateCommission)
           && nextProduct.affiliateCommission.commissionRatePercent != null) {
           restoredEditable.commissionRateText = `${nextProduct.affiliateCommission.commissionRatePercent}%`;
         }
@@ -3287,7 +3350,7 @@ export default function App() {
       if (currentShopId !== shopId || currentItemId !== itemId) return current;
       return {
         ...current,
-        ...(result.status === "verified_exact_match" && result.commissionRatePercent != null
+        ...(isVerifiedAffiliateCommission(result)
           ? {
               commissionRatePercent: result.commissionRatePercent,
               commissionRateText: `${result.commissionRatePercent}%`,
@@ -3310,7 +3373,7 @@ export default function App() {
     setAffiliateCommissionCheck(result);
     setProduct((current) => mergeEvidence(current, result));
     setLiveProduct((current) => mergeEvidence(current, result));
-    if (result.status === "verified_exact_match" && result.commissionRatePercent != null) {
+    if (isVerifiedAffiliateCommission(result)) {
       setEditable((current) => ({
         ...current,
         commissionRateText: `${result.commissionRatePercent}%`,
@@ -3346,7 +3409,7 @@ export default function App() {
         parseNumber(candidate.priceText),
       );
       setAdCommissionChecks((current) => ({ ...current, [key]: result }));
-      const hasVerifiedRate = result.status === "verified_exact_match" && result.commissionRatePercent != null;
+      const hasVerifiedRate = isVerifiedAffiliateCommission(result);
       setAdCandidates((current) => current.map((item) => candidateStableKey(item) === key && item.adDiscovery
         ? {
           ...item,
@@ -6980,7 +7043,7 @@ export default function App() {
                   <p className="muted">ข้อมูลจากการตรวจสินค้า: ราคา {candidate.priceText ?? "-"} · คอมมิชชัน {candidate.commissionRateText ?? "-"} · ยอดขาย {appendNormalizedCount(candidate.soldCountText) || "-"}</p>
                 ) : null}
                 {resolved ? (
-                  <p className={commissionCheck && commissionCheck.status !== "verified_exact_match" && commissionCheck.status !== "checking" ? "warning" : "muted"}>
+                  <p className={commissionCheck && !isVerifiedAffiliateCommission(commissionCheck) && commissionCheck.status !== "checking" ? "warning" : "muted"}>
                     {affiliateCommissionStatusText(commissionCheck)}
                   </p>
                 ) : null}
@@ -7015,7 +7078,7 @@ export default function App() {
                 {resolved ? (
                   <section className="row" aria-label="Resolved ad product actions">
                     <button className="button primary" onClick={() => run(() => openCandidateProductForReview(candidate))}>ตรวจใน Capture Review</button>
-                    {commissionCheck && commissionCheck.status !== "checking" && commissionCheck.status !== "verified_exact_match" ? (
+                    {commissionCheck && commissionCheck.status !== "checking" && !isVerifiedAffiliateCommission(commissionCheck) ? (
                       <button className="button" onClick={() => run(() => checkAdCandidateCommission(candidate, true))}>ลองตรวจค่าคอมอีกครั้ง</button>
                     ) : null}
                     {candidate.affiliateLinkAvailable && !candidate.affiliateUrl ? (
@@ -8366,7 +8429,7 @@ export default function App() {
           <strong>ตรวจค่าคอมจาก Shopee Affiliate</strong>
           {affiliateCommissionCheck?.status === "checking" ? (
             <div className="muted">กำลังตรวจ item ID ที่ตรงกันผ่าน Affiliate session ในแท็บเบื้องหลัง…</div>
-          ) : affiliateCommissionCheck?.status === "verified_exact_match" ? (
+          ) : isVerifiedAffiliateCommission(affiliateCommissionCheck) ? (
             <div>
               อัตราคอม {affiliateCommissionCheck.commissionRatePercent ?? "-"}%
               {affiliateCommissionCheck.estimatedCommissionAmount != null
@@ -8395,12 +8458,14 @@ export default function App() {
             ID {affiliateCommissionCheck?.shopId || (product || liveProduct)?.externalShopId || "-"}/
             {affiliateCommissionCheck?.itemId || (product || liveProduct)?.externalProductId || "-"}
             {affiliateCommissionCheck?.checkedAt ? ` · ตรวจเมื่อ ${formatDateTime(affiliateCommissionCheck.checkedAt)}` : ""}
-            {affiliateCommissionCheck?.status === "verified_exact_match" ? " · แหล่งข้อมูล Affiliate XHR" : ""}
+            {isVerifiedAffiliateCommission(affiliateCommissionCheck)
+              ? affiliateCommissionCheck.source === "affiliate_dom" ? " · แหล่งข้อมูลการ์ดบนหน้า Affiliate" : " · แหล่งข้อมูล Affiliate XHR"
+              : ""}
           </div>
           {affiliateCommissionCheck?.status === "login_required" ? (
             <button className="button" onClick={() => run(openShopeeAffiliateLoginForCurrentCheck)}>เปิดแท็บ Shopee Affiliate เพื่อล็อกอิน</button>
           ) : null}
-          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && affiliateCommissionCheck.status !== "verified_exact_match" ? (
+          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && !isVerifiedAffiliateCommission(affiliateCommissionCheck) ? (
             <button className="button" onClick={() => {
               const currentProduct = product || liveProduct;
               if (currentProduct) void checkProductAffiliateCommission(currentProduct, true);
@@ -8579,10 +8644,10 @@ export default function App() {
           <div className="field-evidence">{fieldEvidenceText(product, "priceCurrentText")}</div>
           <label className="muted">Commission rate (%)</label>
           <input className="input" inputMode="decimal" placeholder="เช่น 8 หรือ 12.5" value={editable.commissionRateText} onChange={(e) => updateEditable("commissionRateText", e.target.value)} />
-          <div className={affiliateCommissionCheck?.status === "verified_exact_match" ? "field-evidence" : affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" ? "warning" : "field-evidence"}>
+          <div className={isVerifiedAffiliateCommission(affiliateCommissionCheck) ? "field-evidence" : affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" ? "warning" : "field-evidence"}>
             {affiliateCommissionStatusText(affiliateCommissionCheck ?? product.affiliateCommission)}
           </div>
-          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && affiliateCommissionCheck.status !== "verified_exact_match" ? (
+          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && !isVerifiedAffiliateCommission(affiliateCommissionCheck) ? (
             <button className="button" onClick={() => void checkProductAffiliateCommission(product, true)}>ลองตรวจค่าคอมอีกครั้ง</button>
           ) : null}
           <div className={commissionRateInvalid ? "warning" : "field-evidence"}>

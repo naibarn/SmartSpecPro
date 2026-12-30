@@ -7,6 +7,15 @@ export interface ShopeeAffiliateCommissionLookupInput {
   expectedPriceValue?: number | null;
 }
 
+export interface ShopeeAffiliateDomCandidate {
+  externalShopId?: string | null;
+  externalProductId?: string | null;
+  title?: string | null;
+  priceText?: string | null;
+  commissionRatePercent?: number | null;
+  badges?: string[];
+}
+
 type AffiliateLookupEnvelope = {
   httpStatus?: number;
   pageUrl?: string;
@@ -127,7 +136,7 @@ export function normalizeShopeeAffiliateCommissionResponse(
     .find((row) => {
       const itemId = asText(readNested(row, ["item_id", "itemId", "product_id", "productId"]));
       const shopId = asText(readNested(row, ["shop_id", "shopId", "shopid"]));
-      return itemId === input.itemId && (!shopId || shopId === input.shopId);
+      return itemId === input.itemId && shopId === input.shopId;
     });
 
   if (!exact) return { ...base, status: "not_found", ...(list.length ? { errorCode: "exact_item_not_found" } : {}) };
@@ -174,5 +183,41 @@ export function normalizeShopeeAffiliateCommissionResponse(
     shopeeCommissionPercent: shopeeCommission,
     isExtraCommission,
     estimatedCommissionAmount: priceValue == null ? null : Number((priceValue * totalRate / 100).toFixed(2)),
+  };
+}
+
+/** Accept DOM evidence only when the Affiliate card exposes both exact IDs. */
+export function normalizeShopeeAffiliateDomCandidate(
+  candidate: ShopeeAffiliateDomCandidate,
+  input: ShopeeAffiliateCommissionLookupInput,
+): ShopeeAffiliateCommissionEvidence | null {
+  const shopId = asText(candidate.externalShopId);
+  const itemId = asText(candidate.externalProductId);
+  if (shopId !== input.shopId || itemId !== input.itemId) return null;
+
+  const checkedAt = input.checkedAt ?? new Date().toISOString();
+  const commissionRate = candidate.commissionRatePercent;
+  const hasCommissionRate = typeof commissionRate === "number"
+    && Number.isFinite(commissionRate)
+    && commissionRate >= 0
+    && commissionRate <= 100;
+  const priceValue = parsePrice(candidate.priceText) ?? input.expectedPriceValue ?? null;
+  const isExtraCommission = candidate.badges?.includes("extra_comm") ?? false;
+  const base = {
+    source: "affiliate_dom" as const,
+    shopId,
+    itemId,
+    checkedAt,
+    productName: asText(candidate.title),
+    priceValue,
+    isExtraCommission,
+  };
+
+  if (!hasCommissionRate) return { ...base, status: "offer_unavailable" };
+  return {
+    ...base,
+    status: "verified_dom_match",
+    commissionRatePercent: commissionRate,
+    estimatedCommissionAmount: priceValue == null ? null : Number((priceValue * commissionRate / 100).toFixed(2)),
   };
 }

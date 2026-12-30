@@ -154,6 +154,7 @@ export interface ProductCapturePayload {
 export type ShopeeAffiliateCommissionStatus =
   | "checking"
   | "verified_exact_match"
+  | "verified_dom_match"
   | "not_found"
   | "offer_unavailable"
   | "login_required"
@@ -162,7 +163,7 @@ export type ShopeeAffiliateCommissionStatus =
 
 export interface ShopeeAffiliateCommissionEvidence {
   status: ShopeeAffiliateCommissionStatus;
-  source: "affiliate_xhr";
+  source: "affiliate_xhr" | "affiliate_dom";
   shopId: string;
   itemId: string;
   checkedAt: string;

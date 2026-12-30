@@ -112,7 +112,7 @@ function scoreCandidate(input: {
 }
 
 export function isShopeeAffiliateProductOfferPage() {
-  return location.hostname === "affiliate.shopee.co.th" && /^\/offer\/product_offer\/?$/i.test(location.pathname);
+  return location.hostname === "affiliate.shopee.co.th" && AFFILIATE_PRODUCT_OFFER_PATH_PATTERN.test(location.pathname);
 }
 
 function normalizeSpaces(value: string) {
@@ -325,8 +325,14 @@ function isLikelyAffiliateUrl(url: string, productUrl: string | null): boolean {
 
 function findShopeeProductUrl(card: HTMLElement): string | null {
   const anchors = Array.from(card.querySelectorAll<HTMLAnchorElement>("a[href]"));
-  for (const anchor of anchors) {
-    const parsed = parseShopeeProductUrl(anchor.href);
+  const elements = Array.from(card.querySelectorAll<HTMLElement>("a[href], [data-url], [data-link], [data-href], [data-clipboard-text], [data-copy-text]"));
+  const values = [
+    ...anchors.map((anchor) => anchor.href),
+    ...elements.flatMap((element) => urlsFromElement(element)),
+    ...extractUrls(card.outerHTML),
+  ];
+  for (const value of values) {
+    const parsed = parseShopeeProductUrl(value);
     if (parsed.itemId) return parsed.canonicalUrl ?? parsed.cleanUrl;
   }
   return null;
@@ -795,6 +801,7 @@ function scanShopeeAffiliateOfferPage(limit = 60): CategoryProductCandidate[] {
 
   const seen = new Set<string>();
   const candidates: CategoryProductCandidate[] = [];
+  const routeOfferProductId = location.pathname.match(AFFILIATE_PRODUCT_OFFER_PATH_PATTERN)?.[1] ?? null;
   let skippedNoCommissionSignal = 0;
   let missingExtraCommCount = 0;
   let missingSoldCount = 0;
@@ -855,7 +862,7 @@ function scanShopeeAffiliateOfferPage(limit = 60): CategoryProductCandidate[] {
     candidates.push({
       platform: "shopee",
       sourceUrl: location.href,
-      externalProductId: shopeeUrl.itemId ?? offerProductId,
+      externalProductId: shopeeUrl.itemId ?? offerProductId ?? (cardNodes.length === 1 ? routeOfferProductId : null),
       externalShopId: shopeeUrl.shopId,
       title,
       url: candidateUrl,
