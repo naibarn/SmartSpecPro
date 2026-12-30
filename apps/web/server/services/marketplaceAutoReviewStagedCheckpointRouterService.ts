@@ -4087,10 +4087,11 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           });
         }
         if (input.replaceCompletedVariants === true) {
-          const allTargetsCompleted = variants.every(variant => {
+          const allTargetsHaveStoredImages = variants.every(variant => {
             const previous = record(previousVariants[variant]);
             return (
-              previous.status === "completed" &&
+              (previous.status === "completed" ||
+                previous.status === "review_required") &&
               Boolean(
                 safeSocialPostImageStorageKey({
                   tenantId,
@@ -4101,7 +4102,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               )
             );
           });
-          if (!allTargetsCompleted) {
+          if (!allTargetsHaveStoredImages) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message: "staged_social_image_replacement_requires_completed_image",
