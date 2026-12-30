@@ -1197,6 +1197,8 @@ export function StagedSocialCaptionComposer(props: {
                 {activePostImageVariants.map(variant => {
                   const image = postImages.variants[variant.key];
                   const adCopy = adCopyForVariant(variant.key, image);
+                  const repairInstruction =
+                    repairInstructions[variant.key]?.trim() ?? "";
                   const updateAdCopy = (
                     update: (current: SocialPostAdCopy) => SocialPostAdCopy
                   ) => {
@@ -1389,7 +1391,9 @@ export function StagedSocialCaptionComposer(props: {
                               label={
                                 adCopy
                                   ? "ยืนยันข้อความและสร้างภาพนี้ใหม่เฉพาะใบ"
-                                  : "เตรียมข้อความสำหรับภาพนี้"
+                                  : repairInstruction
+                                    ? "สร้างภาพนี้ใหม่ตามคำสั่งแก้ไข"
+                                    : "เตรียมข้อความสำหรับภาพนี้"
                               }
                               variant="secondary"
                               isLoading={
@@ -1406,7 +1410,7 @@ export function StagedSocialCaptionComposer(props: {
                                 image.repairRequested
                               }
                               onClick={() => {
-                                if (adCopy) {
+                                if (adCopy || repairInstruction) {
                                   generateSocialPostImages({
                                     batchId: postImages.batchId,
                                     expectedRequestHash: postImages.requestHash,
@@ -1415,9 +1419,15 @@ export function StagedSocialCaptionComposer(props: {
                                     aspectRatio: postImages.aspectRatio,
                                     replaceCompletedVariants: true,
                                     repairInstructions: {
-                                      [variant.key]: repairInstructions[variant.key] ?? "",
+                                      [variant.key]: repairInstruction,
                                     },
-                                    adCopyOverrides: { [variant.key]: adCopy },
+                                    ...(adCopy
+                                      ? {
+                                          adCopyOverrides: {
+                                            [variant.key]: adCopy,
+                                          },
+                                        }
+                                      : {}),
                                   });
                                 } else {
                                   prepareSocialPostAdCopy([variant.key]);

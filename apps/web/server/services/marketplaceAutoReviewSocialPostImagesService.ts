@@ -1353,6 +1353,22 @@ export async function generateMarketplaceSocialPostImage(
       } catch (error) {
         const used = Number((error as { creditsUsed?: number } | null)?.creditsUsed);
         if (Number.isFinite(used) && used > 0) promptCreditsUsed += used;
+        generatedArtifact = {
+          imageStorageKey: finalImage.storageKey,
+          transparencyVerified: finalImage.transparencyVerified,
+          transparencyErrorCode: finalImage.transparencyErrorCode,
+          taskId: completedTask.id,
+          modelId: model.modelId,
+          aspectRatio: model.aspectRatio,
+          imageCreditsUsed: model.creditCost,
+          promptCreditsUsed,
+          imagePrompt,
+          negativePrompt,
+          promptModel: prompt.model,
+          promptProvider: prompt.provider,
+          adCopy,
+          brandReviewStatus: "unavailable",
+        };
         throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE");
       }
       promptCreditsUsed += review.creditsUsed;

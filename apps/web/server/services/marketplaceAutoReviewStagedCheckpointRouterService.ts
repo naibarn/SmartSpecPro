@@ -4638,13 +4638,19 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         ? generatedArtifact
         : null;
       const hasGeneratedArtifact = Boolean(safeGeneratedArtifact);
+      const generatedImageNeedsReview =
+        safeGeneratedArtifact?.brandReviewStatus === "unavailable";
       const failedStatus = hasGeneratedArtifact
-        ? "completed"
+        ? generatedImageNeedsReview
+          ? "review_required"
+          : "completed"
         : canKeepPreviousImage
           ? "completed"
           : "failed";
       const failedErrorCode = hasGeneratedArtifact
-        ? safeGeneratedArtifact?.transparencyErrorCode
+        ? generatedImageNeedsReview
+          ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE"
+          : safeGeneratedArtifact?.transparencyErrorCode
         : canKeepPreviousImage
           ? undefined
           : errorCode;
@@ -4711,7 +4717,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         repairRequested: false,
         repairInstruction: undefined,
         ...(canKeepPreviousImage
-          ? { lastRepairStatus: "failed", lastRepairErrorCode: errorCode }
+          ? hasGeneratedArtifact
+            ? { lastRepairStatus: "completed", lastRepairErrorCode: undefined }
+            : { lastRepairStatus: "failed", lastRepairErrorCode: errorCode }
           : {}),
       });
       finalVariantStates[variant] = {
