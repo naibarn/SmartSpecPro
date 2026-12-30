@@ -238,19 +238,36 @@ export function normalizeMetaAdsToCandidates(input: MetaAdCandidateInput): Categ
   for (const ad of input.ads) {
     const libraryUrl = getValidatedLibraryUrl(ad.libraryUrl);
     if (!/^\d{1,40}$/.test(ad.libraryId) || !libraryUrl) continue;
-    const candidate = candidateForAd({ ...ad, libraryUrl }, input.conditions, input.scannedAt);
-    const key = candidate.adDiscovery?.productKey
-      ? `product:${candidate.adDiscovery.productKey}`
-      : `ad:${ad.libraryId}`;
-    const previous = byKey.get(key);
-    byKey.set(key, previous
-      ? {
-        ...previous,
-        adDiscovery: mergeAdDiscoveryMetadata(previous.adDiscovery, candidate.adDiscovery),
-      }
-      : candidate);
+    const productUrls = Array.from(new Set((ad.destinationUrls ?? [])
+      .map(unwrapShopeeProductUrl)
+      .filter((url): url is string => Boolean(url))));
+    const candidates = productUrls.length > 0
+      ? productUrls.map((productUrl) => candidateForAd({ ...ad, libraryUrl, destinationUrls: [productUrl] }, input.conditions, input.scannedAt))
+      : [candidateForAd({ ...ad, libraryUrl }, input.conditions, input.scannedAt)];
+    for (const candidate of candidates) {
+      const key = candidate.adDiscovery?.productKey
+        ? `product:${candidate.adDiscovery.productKey}`
+        : `ad:${ad.libraryId}`;
+      const previous = byKey.get(key);
+      byKey.set(key, previous
+        ? {
+          ...previous,
+          adDiscovery: mergeAdDiscoveryMetadata(previous.adDiscovery, candidate.adDiscovery),
+        }
+        : candidate);
+    }
   }
   return Array.from(byKey.values());
+}
+
+/** A selectable Meta ad candidate must resolve to one exact Shopee TH product. */
+export function isResolvedShopeeAdCandidate(candidate: CategoryProductCandidate): boolean {
+  if (candidate.platform !== "shopee"
+    || candidate.adDiscovery?.destinationResolution !== "resolved"
+    || !candidate.externalShopId
+    || !candidate.externalProductId) return false;
+  const product = getValidatedShopeeProduct(candidate.canonicalUrl || candidate.url);
+  return product?.shopId === candidate.externalShopId && product.itemId === candidate.externalProductId;
 }
 
 /** Builds a candidate from URLs and text explicitly supplied by the user. */

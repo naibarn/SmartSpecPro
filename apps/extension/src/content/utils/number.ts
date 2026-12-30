@@ -78,6 +78,20 @@ export function parseShopeeProductUrl(inputUrl: string): ShopeeProductIds {
     };
   }
 
+  const universalLinkMatch = pathname.match(/\/universal-link\/product\/(\d+)\/(\d+)\/?$/i);
+  if (universalLinkMatch) {
+    const shopId = universalLinkMatch[1];
+    const itemId = universalLinkMatch[2];
+    return {
+      shopId,
+      itemId,
+      format: "product_url",
+      originalUrl,
+      cleanUrl,
+      canonicalUrl: `https://${hostname}/product/${shopId}/${itemId}`,
+    };
+  }
+
   const seoMatch = pathname.match(/(?:^|[-/])i\.(\d+)\.(\d+)\/?$/);
   if (seoMatch) {
     const shopId = seoMatch[1];

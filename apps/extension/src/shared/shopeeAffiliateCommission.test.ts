@@ -13,6 +13,7 @@ test("parses the product URL shown in the Shopee screenshot and supported meta l
   assert.equal(screenshotProduct.itemId, identity.itemId);
   assert.equal(screenshotProduct.canonicalUrl, "https://shopee.co.th/product/95051440/9521478594");
   assert.equal(parseShopeeProductUrl("https://shopee.co.th/lp/meta/95051440/9521478594").itemId, identity.itemId);
+  assert.equal(parseShopeeProductUrl("https://shopee.co.th/universal-link/product/95051440/9521478594?utm_source=meta").shopId, identity.shopId);
   assert.equal(parseShopeeProductUrl("https://attacker.example/product/95051440/9521478594").itemId, null);
   assert.equal(parseShopeeProductUrl("untrusted-i.95051440.9521478594").itemId, null);
 });

@@ -6,6 +6,7 @@ import { normalizeShopeeAffiliateCommissionResponse } from "../shared/shopeeAffi
 import {
   attachShopeeProductUrl,
   createManualMetaAdCandidate,
+  isResolvedShopeeAdCandidate,
   mergeAdDiscoveryMetadata,
   META_REGULAR_AD_COUNTRIES,
   normalizeMetaAdsToCandidates,
@@ -522,7 +523,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.180";
+const EXTENSION_VERSION = "0.1.181";
 const EXTENSION_BUILD_LABEL = "2026-12-30";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -1170,6 +1171,22 @@ function getMetaAdDestinationLabel(raw: string, index: number): string {
     }
   }
   return `เปิดปลายทาง ${index + 1}`;
+}
+
+function affiliateCommissionStatusText(evidence: ShopeeAffiliateCommissionEvidence | null | undefined): string {
+  if (!evidence) return "ยังไม่ได้ตรวจค่าคอม";
+  if (evidence.status === "checking") return "กำลังตรวจค่าคอมจาก Shopee Affiliate…";
+  if (evidence.status === "verified_exact_match") {
+    const amount = evidence.estimatedCommissionAmount == null
+      ? ""
+      : ` · ประมาณ ฿${evidence.estimatedCommissionAmount.toLocaleString("th-TH", { maximumFractionDigits: 2 })}/ชิ้น`;
+    return `ตรวจพบค่าคอม ${evidence.commissionRatePercent ?? "-"}%${amount}`;
+  }
+  if (evidence.status === "login_required") return "ต้องล็อกอิน Shopee Affiliate เพื่อดูค่าคอม";
+  if (evidence.status === "not_found") return "ไม่พบสินค้า shop/item นี้ใน Shopee Affiliate";
+  if (evidence.status === "offer_unavailable") return "พบสินค้า แต่ไม่มีอัตราคอมใน offer";
+  if (evidence.status === "rate_limited") return "Shopee จำกัดการตรวจชั่วคราว ลองอีกครั้งภายหลัง";
+  return `ตรวจค่าคอมไม่สำเร็จ${evidence.errorCode ? ` (${evidence.errorCode})` : ""}`;
 }
 
 /** Format a spoken-line duration as `X.Xs` (e.g. 2.6s), matching the web app's
@@ -2562,12 +2579,16 @@ export default function App() {
   const [connectFlowStarted, setConnectFlowStarted] = useState(false);
   const [activeTab, setActiveTab] = useState<PanelTab>("capture");
   const [page, setPage] = useState<PageDetection | null>(null);
+  const [activePageUrl, setActivePageUrl] = useState("");
   const [candidates, setCandidates] = useState<CategoryProductCandidate[]>([]);
   const [productSourceMode, setProductSourceMode] = useState<ProductSourceMode>("normal");
   const [adSearchTerms, setAdSearchTerms] = useState("shopee.co.th");
   const [adCountry, setAdCountry] = useState("FR");
   const [adCandidates, setAdCandidates] = useState<CategoryProductCandidate[]>([]);
   const [selectedAdCandidateKeys, setSelectedAdCandidateKeys] = useState<Set<string>>(new Set());
+  const [adCommissionChecks, setAdCommissionChecks] = useState<Record<string, ShopeeAffiliateCommissionEvidence>>({});
+  const adCommissionAttemptsRef = useRef(new Set<string>());
+  const adCommissionQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [adNextCursor, setAdNextCursor] = useState<string | null>(null);
   const [adScannedCount, setAdScannedCount] = useState(0);
   const [adScannedAt, setAdScannedAt] = useState("");
@@ -3297,6 +3318,57 @@ export default function App() {
     }
   }
 
+  async function checkAdCandidateCommission(candidate: CategoryProductCandidate, retry = false) {
+    if (!isResolvedShopeeAdCandidate(candidate) || !candidate.externalShopId || !candidate.externalProductId) return;
+    const key = candidateStableKey(candidate);
+    if (retry) adCommissionAttemptsRef.current.delete(key);
+    if (adCommissionAttemptsRef.current.has(key)) return;
+    adCommissionAttemptsRef.current.add(key);
+    const checkedAt = new Date().toISOString();
+    setAdCommissionChecks((current) => ({
+      ...current,
+      [key]: {
+        status: "checking",
+        source: "affiliate_xhr",
+        shopId: candidate.externalShopId as string,
+        itemId: candidate.externalProductId as string,
+        checkedAt,
+      },
+    }));
+    setAdCandidates((current) => current.map((item) => candidateStableKey(item) === key && item.adDiscovery
+      ? { ...item, adDiscovery: { ...item.adDiscovery, affiliateCheckStatus: "checking" } }
+      : item));
+
+    const queuedCheck = adCommissionQueueRef.current.then(async () => {
+      const result = await queryShopeeAffiliateCommission(
+        candidate.externalShopId as string,
+        candidate.externalProductId as string,
+        parseNumber(candidate.priceText),
+      );
+      setAdCommissionChecks((current) => ({ ...current, [key]: result }));
+      const hasVerifiedRate = result.status === "verified_exact_match" && result.commissionRatePercent != null;
+      setAdCandidates((current) => current.map((item) => candidateStableKey(item) === key && item.adDiscovery
+        ? {
+          ...item,
+          ...(hasVerifiedRate ? {
+            commissionRatePercent: result.commissionRatePercent,
+            commissionRateText: `${result.commissionRatePercent}%`,
+            badges: [
+              ...item.badges.filter((badge) => badge !== "extra_commission"),
+              ...(result.isExtraCommission ? ["extra_commission"] : []),
+            ],
+          } : {}),
+          adDiscovery: {
+            ...item.adDiscovery,
+            affiliateCheckStatus: hasVerifiedRate ? "checked" : "failed",
+          },
+        }
+        : item));
+    });
+    adCommissionQueueRef.current = queuedCheck.catch(() => undefined);
+    await queuedCheck;
+  }
+
   function applyLiveSnapshot(snapshot: MarketplaceLiveSnapshot, options: { replace?: boolean; updateCandidates?: boolean } = {}) {
     const pageChanged = Boolean(pageUrlRef.current && pageUrlRef.current !== snapshot.page.url);
     const shouldForceCaptureReview = forceCaptureReviewUntilRef.current > Date.now();
@@ -3413,11 +3485,36 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let disposed = false;
+    const syncActivePageUrl = () => {
+      void getActiveTab()
+        .then((tab) => {
+          if (!disposed) setActivePageUrl(tab.url);
+        })
+        .catch(() => undefined);
+    };
+    const handleTabUpdated = (_tabId: number, changeInfo: any) => {
+      if (changeInfo.url) syncActivePageUrl();
+    };
+    syncActivePageUrl();
+    chrome.tabs.onActivated?.addListener(syncActivePageUrl);
+    chrome.tabs.onUpdated?.addListener(handleTabUpdated);
+    return () => {
+      disposed = true;
+      chrome.tabs.onActivated?.removeListener(syncActivePageUrl);
+      chrome.tabs.onUpdated?.removeListener(handleTabUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!autoDetectEnabled) {
       sendToContent("STOP_MARKETPLACE_OBSERVER").catch(() => undefined);
       return;
     }
-    sendToContent("START_MARKETPLACE_OBSERVER").catch(() => undefined);
+    sendToContent("START_MARKETPLACE_OBSERVER")
+      .then(() => sendToContent<MarketplaceLiveSnapshot>("GET_MARKETPLACE_SNAPSHOT"))
+      .then((snapshot) => applyLiveSnapshot(snapshot, { replace: true, updateCandidates: true }))
+      .catch(() => undefined);
     const restartObserver = (reason: string) => {
       window.setTimeout(() => {
         clearDetectedState({ keepCandidates: true });
@@ -3514,6 +3611,7 @@ export default function App() {
     const minSales = Number(adMinSales) || 0;
     return adCandidates
       .filter((item) => Boolean(item.adDiscovery))
+      .filter(isResolvedShopeeAdCandidate)
       .filter((item) => !keyword || `${item.title} ${item.adDiscovery?.titleFromAd ?? ""}`.toLocaleLowerCase().includes(keyword))
       .filter((item) => !adMultiOnly || (item.adDiscovery?.adCount ?? 0) > 1)
       .filter((item) => !minDays || (item.adDiscovery?.ads.some((ad) => (ad.daysRunning ?? -1) >= minDays) ?? false))
@@ -3550,7 +3648,7 @@ export default function App() {
     [adCandidates, selectedAdCandidateKeys],
   );
   const selectedResolvedAdCandidates = useMemo(
-    () => selectedAdCandidates.filter((candidate) => candidate.adDiscovery?.destinationResolution === "resolved" && candidate.externalProductId && candidate.externalShopId),
+    () => selectedAdCandidates.filter(isResolvedShopeeAdCandidate),
     [selectedAdCandidates],
   );
 
@@ -4488,16 +4586,19 @@ export default function App() {
 
   function toggleAdCandidateSelection(candidate: CategoryProductCandidate) {
     const key = candidateStableKey(candidate);
+    const isSelected = selectedAdCandidateKeys.has(key);
     setSelectedAdCandidateKeys((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+    if (!isSelected) void checkAdCandidateCommission(candidate);
   }
 
   function selectVisibleAdCandidates() {
     setSelectedAdCandidateKeys(new Set(filteredAdCandidates.slice(0, 50).map(candidateStableKey)));
+    filteredAdCandidates.slice(0, 50).forEach((candidate) => void checkAdCandidateCommission(candidate));
   }
 
   function clearSelectedAdCandidates() {
@@ -6861,10 +6962,13 @@ export default function App() {
           ) : null}
 
           {adCandidates.length === 0 && adScannedAt && !adSearchLoading ? <p className="muted">ไม่พบโฆษณาในผลที่ API ส่งกลับสำหรับเงื่อนไขนี้; การครอบคลุมของ Meta อาจไม่ครบ</p> : null}
-          {adCandidates.length > 0 && filteredAdCandidates.length === 0 ? <p className="muted">ไม่มีรายการตรงกับตัวกรองปัจจุบัน</p> : null}
+          <p className="muted">แสดงเฉพาะโฆษณาที่ปลายทางยืนยันเป็นสินค้า Shopee TH และมี shop/item ID; เลือกโฆษณาแล้วระบบจะตรวจค่าคอมจาก Shopee Affiliate ให้อัตโนมัติ</p>
+          {adCandidates.length > 0 && !adCandidates.some(isResolvedShopeeAdCandidate) ? <p className="muted">โฆษณาที่จับได้ยังไม่มีลิงก์สินค้า Shopee ที่ยืนยันรหัสได้ จึงซ่อนไว้เพื่อไม่ให้เลือกไปตรวจต่อไม่ได้</p> : null}
+          {adCandidates.some(isResolvedShopeeAdCandidate) && filteredAdCandidates.length === 0 ? <p className="muted">ไม่มีรายการตรงกับตัวกรองปัจจุบัน</p> : null}
           {filteredAdCandidates.slice(0, 50).map((candidate) => {
             const candidateKey = candidateStableKey(candidate);
-            const resolved = candidate.adDiscovery?.destinationResolution === "resolved" && Boolean(candidate.externalProductId);
+            const resolved = isResolvedShopeeAdCandidate(candidate);
+            const commissionCheck = adCommissionChecks[candidateKey];
             const sourceMode = candidate.adDiscovery?.conditions.sourceMode;
             const sourceLabel = sourceMode === "manual" ? "นำเข้าเอง" : sourceMode === "page" ? "จับจากหน้า Meta" : `Meta API ${candidate.adDiscovery?.conditions.country ?? ""}`;
             return (
@@ -6874,6 +6978,11 @@ export default function App() {
                 <p className="muted">{sourceLabel} · {candidate.adDiscovery?.adCount ?? 0} รายการ · {candidate.externalProductId ? `Shopee ${candidate.externalShopId}/${candidate.externalProductId}` : "ต้องยืนยัน URL สินค้าและ item_id ก่อนตรวจค่าคอม"}</p>
                 {candidate.priceText || candidate.commissionRateText || candidate.soldCountText ? (
                   <p className="muted">ข้อมูลจากการตรวจสินค้า: ราคา {candidate.priceText ?? "-"} · คอมมิชชัน {candidate.commissionRateText ?? "-"} · ยอดขาย {appendNormalizedCount(candidate.soldCountText) || "-"}</p>
+                ) : null}
+                {resolved ? (
+                  <p className={commissionCheck && commissionCheck.status !== "verified_exact_match" && commissionCheck.status !== "checking" ? "warning" : "muted"}>
+                    {affiliateCommissionStatusText(commissionCheck)}
+                  </p>
                 ) : null}
                 <ul className="claim-list">
                   {(candidate.adDiscovery?.ads ?? []).map((ad) => (
@@ -6906,6 +7015,9 @@ export default function App() {
                 {resolved ? (
                   <section className="row" aria-label="Resolved ad product actions">
                     <button className="button primary" onClick={() => run(() => openCandidateProductForReview(candidate))}>ตรวจใน Capture Review</button>
+                    {commissionCheck && commissionCheck.status !== "checking" && commissionCheck.status !== "verified_exact_match" ? (
+                      <button className="button" onClick={() => run(() => checkAdCandidateCommission(candidate, true))}>ลองตรวจค่าคอมอีกครั้ง</button>
+                    ) : null}
                     {candidate.affiliateLinkAvailable && !candidate.affiliateUrl ? (
                       <button className="button" disabled={affiliateLinkBusy[candidateIdentity(candidate)]} onClick={() => run(() => requestShopeeAffiliateLink(candidate))}>
                         {affiliateLinkBusy[candidateIdentity(candidate)] ? "กำลังดึง Affiliate link..." : "สร้าง Affiliate link"}
@@ -8208,10 +8320,10 @@ export default function App() {
             <button className="button" disabled={filteredCandidates.length === 0} onClick={() => run(sendCandidatesToSmartSpec)}>Send candidates</button>
           </div>
         ) : null}
-        {page?.pageType === "product" ? (
+        {!page || page.pageType === "unknown" || page.pageType === "product" || Boolean(parseShopeeProductUrl(activePageUrl).itemId) ? (
           <div className="row" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-            <button className="button primary" onClick={() => run(scanProduct)}>Scan & Review</button>
-            {page.platform === "tiktok_shop" ? (
+            <button className="button primary" onClick={() => run(scanProduct)}>จับสินค้าและเปิด Capture Review</button>
+            {page?.platform === "tiktok_shop" ? (
               <>
                 <button className="button" onClick={() => run(scanCategory)}>Scan related products</button>
                 <button className="button" onClick={() => run(scrollScanCategory)}>Scroll related & scan</button>
@@ -8467,6 +8579,12 @@ export default function App() {
           <div className="field-evidence">{fieldEvidenceText(product, "priceCurrentText")}</div>
           <label className="muted">Commission rate (%)</label>
           <input className="input" inputMode="decimal" placeholder="เช่น 8 หรือ 12.5" value={editable.commissionRateText} onChange={(e) => updateEditable("commissionRateText", e.target.value)} />
+          <div className={affiliateCommissionCheck?.status === "verified_exact_match" ? "field-evidence" : affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" ? "warning" : "field-evidence"}>
+            {affiliateCommissionStatusText(affiliateCommissionCheck ?? product.affiliateCommission)}
+          </div>
+          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && affiliateCommissionCheck.status !== "verified_exact_match" ? (
+            <button className="button" onClick={() => void checkProductAffiliateCommission(product, true)}>ลองตรวจค่าคอมอีกครั้ง</button>
+          ) : null}
           <div className={commissionRateInvalid ? "warning" : "field-evidence"}>
             {commissionRateInvalid ? "Commission rate ต้องเป็นตัวเลข 0-100" : editable.commissionRateText ? "source: user_review | confidence 95%" : fieldEvidenceText(product, "commissionRate")}
           </div>

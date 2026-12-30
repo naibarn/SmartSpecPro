@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   attachShopeeProductUrl,
   createManualMetaAdCandidate,
+  isResolvedShopeeAdCandidate,
   mergeAdDiscoveryMetadata,
   normalizeMetaAdsToCandidates,
   unwrapShopeeProductUrl,
@@ -44,6 +45,7 @@ test("deduplicates ads by Shopee product key and unresolved ads by Library ID", 
   assert.deepEqual(resolved?.adDiscovery?.ads[0]?.destinationUrls, ["https://shopee.co.th/product/1/2"]);
   assert.ok((resolved?.adDiscovery?.ads[0]?.daysRunning ?? 0) > 0);
   assert.equal(products.filter((candidate) => !candidate.externalProductId).length, 2);
+  assert.equal(products.filter(isResolvedShopeeAdCandidate).length, 1);
 });
 
 test("keeps per-ad caption, page name, and validated preview images", () => {
@@ -63,8 +65,8 @@ test("keeps per-ad caption, page name, and validated preview images", () => {
   assert.deepEqual(candidate?.adDiscovery?.ads[0]?.imageUrls, ["https://cdn.example/ad.jpg"]);
 });
 
-test("requires manual product selection when one ad points to multiple Shopee items", () => {
-  const [candidate] = normalizeMetaAdsToCandidates({
+test("splits a carousel into selectable candidates for each exact Shopee product", () => {
+  const candidates = normalizeMetaAdsToCandidates({
     conditions: CONDITIONS,
     scannedAt: SCANNED_AT,
     ads: [{
@@ -74,8 +76,30 @@ test("requires manual product selection when one ad points to multiple Shopee it
       destinationUrls: ["https://shopee.co.th/product/11/101", "https://shopee.co.th/product/11/102"],
     }],
   });
-  assert.equal(candidate?.externalProductId, null);
-  assert.equal(candidate?.adDiscovery?.destinationResolution, "manual_needed");
+  assert.deepEqual(candidates.map((candidate) => candidate.externalProductId), ["101", "102"]);
+  assert.ok(candidates.every(isResolvedShopeeAdCandidate));
+});
+
+test("resolves Meta redirects to Shopee universal product links and rejects non-Shopee destinations", () => {
+  const candidates = normalizeMetaAdsToCandidates({
+    conditions: CONDITIONS,
+    scannedAt: SCANNED_AT,
+    ads: [
+      {
+        libraryId: "152",
+        libraryUrl: "https://www.facebook.com/ads/library/?id=152",
+        destinationUrls: ["https://l.facebook.com/l.php?u=https%3A%2F%2Fshopee.co.th%2Funiversal-link%2Fproduct%2F95051440%2F9521478594%3Futm_source%3Dmeta"],
+      },
+      {
+        libraryId: "153",
+        libraryUrl: "https://www.facebook.com/ads/library/?id=153",
+        destinationUrls: ["https://example.com/product/1/2"],
+      },
+    ],
+  });
+  assert.equal(candidates.length, 2);
+  assert.equal(candidates.filter(isResolvedShopeeAdCandidate).length, 1);
+  assert.equal(candidates.find(isResolvedShopeeAdCandidate)?.externalProductId, "9521478594");
 });
 
 test("manual attachment validates product identity and merging preserves checked affiliate state", () => {
