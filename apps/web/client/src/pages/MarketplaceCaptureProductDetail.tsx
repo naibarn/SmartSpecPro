@@ -5368,6 +5368,13 @@ export default function MarketplaceCaptureProductDetail() {
   const activeStagedAutoReviewRun = stagedAutoReviewRunItems.find(run =>
     isAutoReviewRunBlockingStart(run)
   );
+  const conceptSelectionRun = autoReviewRunItems.find(
+    run => compactText(run?.id) === conceptSelectionRunId
+  );
+  const conceptSelectionRunFailed =
+    compactText(conceptSelectionRun?.status).toLowerCase() === "failed";
+  const ideaGenerationLocked =
+    Boolean(conceptSelectionRunId) && !conceptSelectionRunFailed;
   const isStartingAutoReviewRun =
     Boolean(pendingAutoReviewAction) ||
     startAutoReviewMutation.isPending ||
@@ -9340,6 +9347,19 @@ export default function MarketplaceCaptureProductDetail() {
     </section>
   );
 
+  const autoStoryboardPlanForSummary =
+    ideaGenerationLocked &&
+    autoStoryboardPlan &&
+    autoStoryboardPlan.primaryAction.actionId ===
+      "start_auto_storyboard_review"
+      ? {
+          ...autoStoryboardPlan,
+          primaryAction: {
+            ...autoStoryboardPlan.primaryAction,
+            disabled: true,
+          },
+        }
+      : autoStoryboardPlan;
   const autoStoryboardReviewSurface =
     isAutoReviewJobSetupRoute && showAutoStoryboardReviewSurface ? (
       <div className="mt-4 space-y-3">
@@ -9426,7 +9446,7 @@ export default function MarketplaceCaptureProductDetail() {
         ) : effectiveAutoReviewLaunchMode === "auto_storyboard_review" ? (
           <>
             <AutoStoryboardReviewPlanSummary
-              plan={autoStoryboardPlan}
+              plan={autoStoryboardPlanForSummary}
               loading={autoStoryboardPlanQuery.isLoading}
               starting={startAutoStoryboardReviewMutation.isPending}
               updating={autoStoryboardPlanRefreshingForOverrides}
