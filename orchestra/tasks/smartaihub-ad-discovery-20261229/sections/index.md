@@ -8,6 +8,7 @@ section-01-backend-meta-source
 section-02-candidate-normalization
 section-03-extension-ad-mode
 section-04-smartaihub-web-mode
+section-05-product-page-affiliate-capture
 END_MANIFEST -->
 
 # Implementation Sections Index
@@ -18,12 +19,14 @@ END_MANIFEST -->
 | section-02-candidate-normalization | - | section-03-extension-ad-mode | Yes |
 | section-03-extension-ad-mode | section-01-backend-meta-source, section-02-candidate-normalization | - | No |
 | section-04-smartaihub-web-mode | section-01-backend-meta-source | - | No |
+| section-05-product-page-affiliate-capture | section-03-extension-ad-mode | - | No |
 
 ## Execution order
 
 1. `section-01-backend-meta-source` and `section-02-candidate-normalization` provide shared contracts.
 2. `section-03-extension-ad-mode` wires the tested contracts into the Extension Product List.
 3. `section-04-smartaihub-web-mode` wires the authenticated search contract into the normal web app.
+4. `section-05-product-page-affiliate-capture` reuses product-page capture and performs exact Affiliate lookup without changing the active Shopee tab.
 
 ## Section summaries
 
@@ -46,3 +49,7 @@ Add an authenticated regular-web-app entry from Marketplace Capture and searchab
 ### section-04-smartaihub-web-mode
 
 Add an authenticated regular-web-app entry from Marketplace Capture and searchable Meta ad results using the same API endpoint. Requirements: R1, R2, R3, R6, R9, R11, R12, R13, R14. Owned paths: `apps/web/client/src/pages/MarketplaceAdsDiscovery.tsx`, `apps/web/client/src/App.tsx`, `apps/web/client/src/pages/MarketplaceCaptureProducts.tsx` (entry link), plus route tests as appropriate. Completion: signed-in web users can search, inspect conditions/partial coverage, open chosen Ads Library or valid attached Shopee URL; no Meta token reaches the browser, and no claim is made that web can read Shopee Affiliate session data.
+
+### section-05-product-page-affiliate-capture
+
+When a user opens a Shopee product page with `shop_id/item_id` in the URL, automatically check only that exact product through the logged-in Shopee Affiliate context without taking focus from the product tab. Reuse the existing product detail/image capture and Capture Review upload flow. Requirements: exact product identity, separate Affiliate states, visible data source/time, and capture continuity when commission lookup fails. Owned paths: `apps/extension/src/panel/App.tsx`, `apps/extension/src/content/utils/number.ts`, `apps/extension/src/shared/types.ts`, `apps/extension/src/shared/shopeeAffiliateCommission.ts`, and the focused commission test. Completion: local focused tests and Extension build pass; API errors never produce a verified commission or block SmartAIHub capture.

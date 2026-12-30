@@ -126,6 +126,7 @@ export interface ProductCapturePayload {
   discountPercent?: number | null;
   commissionRatePercent?: number | null;
   commissionRateText?: string | null;
+  affiliateCommission?: ShopeeAffiliateCommissionEvidence | null;
   ratingScoreText: string | null;
   ratingScoreValue?: number | null;
   reviewCountText: string | null;
@@ -148,6 +149,31 @@ export interface ProductCapturePayload {
   fieldWarnings?: string[];
   rawDomText: string;
   htmlBlocks: Array<{ name: string; text: string; outerHTML?: string; metadata?: Record<string, unknown> }>;
+}
+
+export type ShopeeAffiliateCommissionStatus =
+  | "checking"
+  | "verified_exact_match"
+  | "not_found"
+  | "offer_unavailable"
+  | "login_required"
+  | "rate_limited"
+  | "request_error";
+
+export interface ShopeeAffiliateCommissionEvidence {
+  status: ShopeeAffiliateCommissionStatus;
+  source: "affiliate_xhr";
+  shopId: string;
+  itemId: string;
+  checkedAt: string;
+  productName?: string | null;
+  priceValue?: number | null;
+  commissionRatePercent?: number | null;
+  sellerCommissionPercent?: number | null;
+  shopeeCommissionPercent?: number | null;
+  isExtraCommission?: boolean | null;
+  estimatedCommissionAmount?: number | null;
+  errorCode?: string;
 }
 
 export interface PageDetection {

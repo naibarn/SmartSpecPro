@@ -51,10 +51,31 @@ export function parseShopeeProductUrl(inputUrl: string): ShopeeProductIds {
     pathname = parsed.pathname;
     cleanUrl = `${parsed.origin}${parsed.pathname}`;
   } catch {
+    if (!originalUrl.startsWith("/")) {
+      return { shopId: null, itemId: null, format: "not_found", originalUrl, cleanUrl, canonicalUrl: null };
+    }
     const withoutQuery = originalUrl.split("?")[0] ?? originalUrl;
     const withoutHash = withoutQuery.split("#")[0] ?? withoutQuery;
     pathname = withoutHash;
     cleanUrl = withoutHash;
+  }
+
+  if (!/(^|\.)shopee\.co\.th$/i.test(hostname)) {
+    return { shopId: null, itemId: null, format: "not_found", originalUrl, cleanUrl, canonicalUrl: null };
+  }
+
+  const metaLinkMatch = pathname.match(/\/lp\/meta\/(\d+)\/(\d+)\/?$/i);
+  if (metaLinkMatch) {
+    const shopId = metaLinkMatch[1];
+    const itemId = metaLinkMatch[2];
+    return {
+      shopId,
+      itemId,
+      format: "product_url",
+      originalUrl,
+      cleanUrl,
+      canonicalUrl: `https://${hostname}/product/${shopId}/${itemId}`,
+    };
   }
 
   const seoMatch = pathname.match(/(?:^|[-/])i\.(\d+)\.(\d+)\/?$/);

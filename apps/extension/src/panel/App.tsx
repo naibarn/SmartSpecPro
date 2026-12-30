@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import type { CategoryProductCandidate, ImageCandidate, PageDetection, ProductCapturePayload } from "../shared/types";
+import type { CategoryProductCandidate, ImageCandidate, PageDetection, ProductCapturePayload, ShopeeAffiliateCommissionEvidence } from "../shared/types";
+import { parseShopeeProductUrl } from "../content/utils/number";
+import { normalizeShopeeAffiliateCommissionResponse } from "../shared/shopeeAffiliateCommission";
 import {
   attachShopeeProductUrl,
   createManualMetaAdCandidate,
@@ -520,8 +522,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.179";
-const EXTENSION_BUILD_LABEL = "2026-12-29";
+const EXTENSION_VERSION = "0.1.180";
+const EXTENSION_BUILD_LABEL = "2026-12-30";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -1050,6 +1052,108 @@ function formatDateTime(value: string | null | undefined) {
   return new Date(time).toLocaleString();
 }
 
+async function waitForAffiliateTab(tabId: number, timeoutMs = 20_000): Promise<any> {
+  const current = await chrome.tabs.get(tabId);
+  if (current.status === "complete") return current;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error, tab?: any) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      if (error) reject(error);
+      else resolve(tab);
+    };
+    const onUpdated = (updatedTabId: number, changeInfo: any, tab: any) => {
+      if (updatedTabId === tabId && changeInfo.status === "complete") finish(undefined, tab);
+    };
+    const timeoutId = window.setTimeout(() => finish(new Error("affiliate_tab_load_timeout")), timeoutMs);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId)
+      .then((latest: any) => {
+        if (latest.status === "complete") finish(undefined, latest);
+      })
+      .catch((error: any) => finish(error instanceof Error ? error : new Error("affiliate_tab_unavailable")));
+  });
+}
+
+async function findOrOpenShopeeAffiliateTab(): Promise<number> {
+  const existingTabs = await chrome.tabs.query({ url: ["https://affiliate.shopee.co.th/*"] });
+  const existing = existingTabs.find((tab: any) => {
+    try {
+      return new URL(tab.url || "").hostname.toLowerCase() === "affiliate.shopee.co.th";
+    } catch {
+      return false;
+    }
+  });
+  if (existing?.id) {
+    await waitForAffiliateTab(existing.id);
+    return existing.id;
+  }
+  const created = await chrome.tabs.create({ url: SHOPEE_AFFILIATE_PRODUCT_OFFER_URL, active: false });
+  if (!created?.id) throw new Error("affiliate_tab_create_failed");
+  await waitForAffiliateTab(created.id);
+  return created.id;
+}
+
+async function queryShopeeAffiliateCommission(shopId: string, itemId: string, expectedPriceValue?: number | null): Promise<ShopeeAffiliateCommissionEvidence> {
+  const checkedAt = new Date().toISOString();
+  try {
+    const tabId = await findOrOpenShopeeAffiliateTab();
+    const executions = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      func: async (input: { itemId: string }) => {
+        const params = new URLSearchParams({
+          client_type: "1",
+          list_type: "0",
+          sort_type: "1",
+          keyword: input.itemId,
+          page_offset: "0",
+          page_limit: "10",
+        });
+        try {
+          const response = await fetch(`/api/v3/offer/product/list?${params.toString()}`, {
+            credentials: "include",
+            headers: {
+              "Affiliate-Program-Type": "1",
+              Accept: "application/json, text/plain, */*",
+            },
+          });
+          const text = await response.text();
+          let payload: unknown = null;
+          try {
+            payload = JSON.parse(text);
+          } catch {
+            payload = null;
+          }
+          return { httpStatus: response.status, pageUrl: response.url || location.href, payload };
+        } catch (error: any) {
+          return { httpStatus: 0, pageUrl: location.href, errorCode: "network_error" };
+        }
+      },
+      args: [{ itemId }],
+    });
+    const envelope = executions?.[0]?.result ?? {};
+    return normalizeShopeeAffiliateCommissionResponse(envelope, {
+      shopId,
+      itemId,
+      checkedAt,
+      expectedPriceValue,
+    });
+  } catch (error: any) {
+    return {
+      status: "request_error",
+      source: "affiliate_xhr",
+      shopId,
+      itemId,
+      checkedAt,
+      errorCode: "affiliate_lookup_unavailable",
+    };
+  }
+}
+
 function getMetaAdDestinationLabel(raw: string, index: number): string {
   let target = raw;
   for (let depth = 0; depth < 5; depth += 1) {
@@ -1404,7 +1508,18 @@ function buildReviewedProductPayload(input: {
       brand: { text: editable.brand, source: "user_review", confidence: editable.brand ? 0.95 : 0.2 },
       shopName: { text: editable.shopName, source: "user_review", confidence: editable.shopName ? 0.9 : 0.2 },
       priceCurrentText: { text: editable.priceCurrentText, source: "user_review", confidence: editable.priceCurrentText ? 0.95 : 0.2, normalized: parseNumber(editable.priceCurrentText) },
-      commissionRate: { text: editable.commissionRateText, source: "user_review", confidence: editable.commissionRateText ? 0.95 : 0.2, normalized: parsePercentInput(editable.commissionRateText) },
+      commissionRate: {
+        text: editable.commissionRateText,
+        source: product.affiliateCommission?.status === "verified_exact_match"
+          && parsePercentInput(editable.commissionRateText) === product.affiliateCommission.commissionRatePercent
+          ? "affiliate_xhr_exact_match"
+          : "user_review",
+        confidence: product.affiliateCommission?.status === "verified_exact_match"
+          && parsePercentInput(editable.commissionRateText) === product.affiliateCommission.commissionRatePercent
+          ? 1
+          : editable.commissionRateText ? 0.95 : 0.2,
+        normalized: parsePercentInput(editable.commissionRateText),
+      },
       affiliateUrl: { text: affiliateUrl ?? "", source: "user_review", confidence: affiliateUrl ? 0.95 : 0.2, normalized: affiliateUrl },
       ...(product.commissionCheckUrl ? {
         commissionCheckUrl: {
@@ -2492,6 +2607,8 @@ export default function App() {
   const socialGrowthHandoffInFlightRef = useRef(new Set<string>());
   const [product, setProduct] = useState<ProductCapturePayload | null>(null);
   const [liveProduct, setLiveProduct] = useState<ProductCapturePayload | null>(null);
+  const [affiliateCommissionCheck, setAffiliateCommissionCheck] = useState<ShopeeAffiliateCommissionEvidence | null>(null);
+  const affiliateCommissionAttemptsRef = useRef(new Set<string>());
   const [savedLookup, setSavedLookup] = useState<SavedProductLookup | null>(null);
   const [savedLookupState, setSavedLookupState] = useState<SavedProductLookupState>("idle");
   const [savedLookupError, setSavedLookupError] = useState("");
@@ -2949,6 +3066,7 @@ export default function App() {
     setReviewDraftStatus("");
     setProduct(nextProduct);
     setLiveProduct(nextProduct);
+    setAffiliateCommissionCheck(nextProduct.affiliateCommission ?? null);
     const baseEditable = toEditableProduct(nextProduct);
     setEditable(baseEditable);
     const nextSelectedImages = selectedImagesFromProduct(nextProduct);
@@ -2958,6 +3076,10 @@ export default function App() {
       .then((draft) => {
         if (!draft || productSourceRef.current !== nextProduct.sourceUrl) return;
         const restoredEditable = { ...baseEditable, ...draft.editable };
+        if (nextProduct.affiliateCommission?.status === "verified_exact_match"
+          && nextProduct.affiliateCommission.commissionRatePercent != null) {
+          restoredEditable.commissionRateText = `${nextProduct.affiliateCommission.commissionRatePercent}%`;
+        }
         const detectedNameConfidence = nextProduct.fieldEvidence?.productName?.confidence ?? 0;
         const draftNameIsStale = isMarketplaceProductNameNoise(restoredEditable.productName);
         if (draftNameIsStale && nextProduct.productName && detectedNameConfidence > 0.68) {
@@ -3031,6 +3153,9 @@ export default function App() {
         variantsText: current.variantsText || nextProduct.variantsText,
         sellerLocationText: current.sellerLocationText || nextProduct.sellerLocationText,
         descriptionText: current.descriptionText || nextProduct.descriptionText,
+        commissionRatePercent: current.commissionRatePercent ?? nextProduct.commissionRatePercent,
+        commissionRateText: current.commissionRateText || nextProduct.commissionRateText,
+        affiliateCommission: current.affiliateCommission ?? nextProduct.affiliateCommission,
         affiliateUrl: current.affiliateUrl || nextProduct.affiliateUrl,
         affiliateMatch: current.affiliateMatch || nextProduct.affiliateMatch,
         specificationText: current.specificationText || nextProduct.specificationText,
@@ -3088,11 +3213,88 @@ export default function App() {
     }
     setProduct(null);
     setLiveProduct(null);
+    setAffiliateCommissionCheck(null);
     setSelectedImages({});
     setHeroImageUrl("");
     setImageFilter("all");
     setReviewDraftStatus("");
     setEditable({ productName: "", brand: "", shopName: "", priceCurrentText: "", commissionRateText: "", affiliateUrl: "", soldCountText: "", ratingScoreText: "", reviewCountText: "", categoryText: "", productCategory: "auto", stockText: "", variantsText: "", sellerLocationText: "", descriptionText: "" });
+  }
+
+  async function checkProductAffiliateCommission(target: ProductCapturePayload, retry = false) {
+    if (target.platform !== "shopee") return;
+    const parsedUrl = parseShopeeProductUrl(target.sourceUrl);
+    const shopId = target.externalShopId || parsedUrl.shopId;
+    const itemId = target.externalProductId || parsedUrl.itemId;
+    const checkedAt = new Date().toISOString();
+    if (!shopId || !itemId || !/^\d+$/.test(shopId) || !/^\d+$/.test(itemId)) {
+      const invalid: ShopeeAffiliateCommissionEvidence = {
+        status: "request_error",
+        source: "affiliate_xhr",
+        shopId: shopId || "",
+        itemId: itemId || "",
+        checkedAt,
+        errorCode: "product_id_missing",
+      };
+      setAffiliateCommissionCheck(invalid);
+      return;
+    }
+    if ((parsedUrl.shopId && parsedUrl.shopId !== shopId) || (parsedUrl.itemId && parsedUrl.itemId !== itemId)) {
+      setAffiliateCommissionCheck({
+        status: "request_error",
+        source: "affiliate_xhr",
+        shopId,
+        itemId,
+        checkedAt,
+        errorCode: "product_identity_mismatch",
+      });
+      return;
+    }
+
+    const productKey = `${shopId}:${itemId}`;
+    if (retry) affiliateCommissionAttemptsRef.current.delete(productKey);
+    if (affiliateCommissionAttemptsRef.current.has(productKey)) return;
+    affiliateCommissionAttemptsRef.current.add(productKey);
+    const checking: ShopeeAffiliateCommissionEvidence = { status: "checking", source: "affiliate_xhr", shopId, itemId, checkedAt };
+    setAffiliateCommissionCheck(checking);
+
+    const mergeEvidence = (current: ProductCapturePayload | null, result: ShopeeAffiliateCommissionEvidence) => {
+      if (!current || current.platform !== "shopee") return current;
+      const currentUrlIds = parseShopeeProductUrl(current.sourceUrl);
+      const currentShopId = current.externalShopId || currentUrlIds.shopId;
+      const currentItemId = current.externalProductId || currentUrlIds.itemId;
+      if (currentShopId !== shopId || currentItemId !== itemId) return current;
+      return {
+        ...current,
+        ...(result.status === "verified_exact_match" && result.commissionRatePercent != null
+          ? {
+              commissionRatePercent: result.commissionRatePercent,
+              commissionRateText: `${result.commissionRatePercent}%`,
+            }
+          : {}),
+        affiliateCommission: result,
+      };
+    };
+    setProduct((current) => mergeEvidence(current, checking));
+    setLiveProduct((current) => mergeEvidence(current, checking));
+
+    const result = await queryShopeeAffiliateCommission(
+      shopId,
+      itemId,
+      target.priceCurrentValue ?? parseNumber(target.priceCurrentText),
+    );
+    const stillReviewingSameProduct = pageUrlRef.current === target.sourceUrl
+      || productSourceRef.current === target.sourceUrl;
+    if (!stillReviewingSameProduct) return;
+    setAffiliateCommissionCheck(result);
+    setProduct((current) => mergeEvidence(current, result));
+    setLiveProduct((current) => mergeEvidence(current, result));
+    if (result.status === "verified_exact_match" && result.commissionRatePercent != null) {
+      setEditable((current) => ({
+        ...current,
+        commissionRateText: `${result.commissionRatePercent}%`,
+      }));
+    }
   }
 
   function applyLiveSnapshot(snapshot: MarketplaceLiveSnapshot, options: { replace?: boolean; updateCandidates?: boolean } = {}) {
@@ -3133,6 +3335,7 @@ export default function App() {
       const shouldReplaceProduct = pageChanged || !currentSource || currentSource !== snapshot.product.sourceUrl;
       if (shouldReplaceProduct) {
         applyProductForReview(snapshot.product);
+        if (snapshot.page.pageType === "product") setActiveTab("capture");
       } else {
         mergeProductImagesForReview(snapshot.product);
       }
@@ -3179,6 +3382,20 @@ export default function App() {
     applyProductForReview(liveProduct);
     setStatus("Review latest detected images before upload");
   }, [liveProduct, product]);
+
+  useEffect(() => {
+    if (!liveProduct || liveProduct.platform !== "shopee") {
+      setAffiliateCommissionCheck(null);
+      return;
+    }
+    if (liveProduct.affiliateCommission) {
+      setAffiliateCommissionCheck(liveProduct.affiliateCommission);
+      return;
+    }
+    const parsed = parseShopeeProductUrl(liveProduct.sourceUrl);
+    if (!(liveProduct.externalShopId || parsed.shopId) || !(liveProduct.externalProductId || parsed.itemId)) return;
+    void checkProductAffiliateCommission(liveProduct);
+  }, [liveProduct?.sourceUrl, liveProduct?.externalShopId, liveProduct?.externalProductId, liveProduct?.affiliateCommission]);
 
   useEffect(() => {
     const handler = (message: any) => {
@@ -3543,6 +3760,11 @@ export default function App() {
 
   function openShopeeAffiliateOffer() {
     openStarterUrl(SHOPEE_AFFILIATE_PRODUCT_OFFER_URL);
+  }
+
+  async function openShopeeAffiliateLoginForCurrentCheck() {
+    const tabId = await findOrOpenShopeeAffiliateTab();
+    await chrome.tabs.update(tabId, { active: true });
   }
 
   function openTikTokSearch() {
@@ -8024,6 +8246,55 @@ export default function App() {
             {" | "}Variants {liveProduct.variantsText ? "found" : "not found"}
           </div>
           <button className="button primary" onClick={useLiveProductForReview}>Use latest detected details</button>
+        </div>
+      ) : null}
+
+      {(product || liveProduct)?.platform === "shopee" ? (
+        <div className="section" aria-live="polite" data-testid="shopee-affiliate-commission-check">
+          <strong>ตรวจค่าคอมจาก Shopee Affiliate</strong>
+          {affiliateCommissionCheck?.status === "checking" ? (
+            <div className="muted">กำลังตรวจ item ID ที่ตรงกันผ่าน Affiliate session ในแท็บเบื้องหลัง…</div>
+          ) : affiliateCommissionCheck?.status === "verified_exact_match" ? (
+            <div>
+              อัตราคอม {affiliateCommissionCheck.commissionRatePercent ?? "-"}%
+              {affiliateCommissionCheck.estimatedCommissionAmount != null
+                ? ` · ประมาณ ฿${affiliateCommissionCheck.estimatedCommissionAmount.toLocaleString("th-TH", { maximumFractionDigits: 2 })}/ชิ้น`
+                : ""}
+              {affiliateCommissionCheck.isExtraCommission === true
+                ? " · Extra Commission: มี"
+                : affiliateCommissionCheck.isExtraCommission === false
+                  ? " · Extra Commission: ไม่พบ"
+                  : " · Extra Commission: ยังยืนยันไม่ได้"}
+            </div>
+          ) : affiliateCommissionCheck?.status === "login_required" ? (
+            <div className="warning">Shopee Affiliate ยังไม่ได้เข้าสู่ระบบ กรุณาเปิดแท็บ Affiliate เพื่อล็อกอิน แล้วกลับมาที่สินค้านี้เพื่อลองตรวจอีกครั้ง</div>
+          ) : affiliateCommissionCheck?.status === "not_found" ? (
+            <div className="muted">ไม่พบ Affiliate offer ที่ตรงกับ shop/item ID นี้ จึงยังไม่ยืนยันอัตราคอม</div>
+          ) : affiliateCommissionCheck?.status === "offer_unavailable" ? (
+            <div className="muted">พบสินค้าตรงกัน แต่ response ไม่มีข้อมูลอัตราคอมสำหรับ offer นี้</div>
+          ) : affiliateCommissionCheck?.status === "rate_limited" ? (
+            <div className="warning">Shopee จำกัดการตรวจชั่วคราว โปรดลองอีกครั้งภายหลัง</div>
+          ) : affiliateCommissionCheck?.status === "request_error" ? (
+            <div className="warning">ตรวจ Affiliate ไม่สำเร็จ ({affiliateCommissionCheck.errorCode || "request_error"}) ข้อมูลสินค้ายังพร้อมให้บันทึกได้</div>
+          ) : (
+            <div className="muted">ระบบกำลังเริ่มตรวจอัตโนมัติจาก shop/item ID ใน URL</div>
+          )}
+          <div className="muted">
+            ID {affiliateCommissionCheck?.shopId || (product || liveProduct)?.externalShopId || "-"}/
+            {affiliateCommissionCheck?.itemId || (product || liveProduct)?.externalProductId || "-"}
+            {affiliateCommissionCheck?.checkedAt ? ` · ตรวจเมื่อ ${formatDateTime(affiliateCommissionCheck.checkedAt)}` : ""}
+            {affiliateCommissionCheck?.status === "verified_exact_match" ? " · แหล่งข้อมูล Affiliate XHR" : ""}
+          </div>
+          {affiliateCommissionCheck?.status === "login_required" ? (
+            <button className="button" onClick={() => run(openShopeeAffiliateLoginForCurrentCheck)}>เปิดแท็บ Shopee Affiliate เพื่อล็อกอิน</button>
+          ) : null}
+          {affiliateCommissionCheck && affiliateCommissionCheck.status !== "checking" && affiliateCommissionCheck.status !== "verified_exact_match" ? (
+            <button className="button" onClick={() => {
+              const currentProduct = product || liveProduct;
+              if (currentProduct) void checkProductAffiliateCommission(currentProduct, true);
+            }}>ลองตรวจค่าคอมอีกครั้ง</button>
+          ) : null}
+          <div className="muted">รายละเอียดสินค้าและรูปภาพจับจากหน้าสินค้าแล้ว ใช้ปุ่ม Upload selected ด้านล่างเพื่อบันทึกเข้า SmartAIHub</div>
         </div>
       ) : null}
 
