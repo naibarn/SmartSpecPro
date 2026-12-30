@@ -126,25 +126,50 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
     expect(startMarketplaceAutoReviewRun).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("starts auto review with effective defaults and hybrid opt-in %s", async hybrid => {
-    const overrides = {
-      frameStrategy: "video_shot_start_stop",
-      audioStrategy: "silent",
-      shotCount: 7,
-      overlayTextMode: "allow_text",
-      imageModel: "google-banana-2",
-      videoModel: "kling3/generate-kling-3-video",
-      qualityMode: "high",
-    };
-    const startPlan = {
-      planHash: "plan_override_1",
-      primaryAction: { actionId: "start_auto_storyboard_review" },
-      activeRunId: null,
-      canStart: true,
-      quotaDecision: "free_preview_allowed",
-      creditEstimate: { idempotencyKey: "hf_credit_1" },
-      defaults: {
-        outputMode: "storyboard_images",
+  it.each([
+    {
+      hybrid: false,
+      productId: "product_1",
+      contentMode: undefined,
+      expectedReferenceAnchors: null,
+    },
+    {
+      hybrid: true,
+      productId: "product_1",
+      contentMode: undefined,
+      expectedReferenceAnchors: null,
+    },
+    {
+      hybrid: false,
+      productId: "N/A",
+      contentMode: "documentary_visual_explainer",
+      expectedReferenceAnchors: {
+        contentMode: "documentary_visual_explainer",
+        requiredRoles: [],
+      },
+    },
+    {
+      hybrid: true,
+      productId: "N/A",
+      contentMode: "documentary_visual_explainer",
+      expectedReferenceAnchors: {
+        contentMode: "documentary_visual_explainer",
+        requiredRoles: [],
+      },
+    },
+    {
+      hybrid: false,
+      productId: "N/A",
+      contentMode: undefined,
+      expectedReferenceAnchors: {
+        contentMode: "visual_entertainment",
+        requiredRoles: [],
+      },
+    },
+  ] as const)(
+    "starts $productId with effective defaults, content mode and hybrid opt-in $hybrid",
+    async ({ hybrid, productId, contentMode, expectedReferenceAnchors }) => {
+      const overrides = {
         frameStrategy: "video_shot_start_stop",
         audioStrategy: "silent",
         shotCount: 7,
@@ -152,99 +177,118 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
         imageModel: "google-banana-2",
         videoModel: "kling3/generate-kling-3-video",
         qualityMode: "high",
-      },
-    };
-    const startedRun = {
-      id: "mar_override_1",
-      productId: "product_1",
-      status: "queued",
-      resultJson: {},
-    };
-    const getHyperframesAutoStoryboardReviewPlan = vi.fn(async () => startPlan);
-    const getMarketplaceAutoReviewRun = vi.fn();
-    const enqueueMarketplaceAutoReviewRun = vi.fn(async () => startedRun);
+      };
+      const startPlan = {
+        planHash: "plan_override_1",
+        primaryAction: { actionId: "start_auto_storyboard_review" },
+        activeRunId: null,
+        canStart: true,
+        quotaDecision: "free_preview_allowed",
+        creditEstimate: { idempotencyKey: "hf_credit_1" },
+        defaults: {
+          outputMode: "storyboard_images",
+          frameStrategy: "video_shot_start_stop",
+          audioStrategy: "silent",
+          shotCount: 7,
+          overlayTextMode: "allow_text",
+          imageModel: "google-banana-2",
+          videoModel: "kling3/generate-kling-3-video",
+          qualityMode: "high",
+        },
+      };
+      const startedRun = {
+        id: "mar_override_1",
+        productId,
+        status: "queued",
+        resultJson: {},
+      };
+      const getHyperframesAutoStoryboardReviewPlan = vi.fn(async () => startPlan);
+      const getMarketplaceAutoReviewRun = vi.fn();
+      const enqueueMarketplaceAutoReviewRun = vi.fn(async () => startedRun);
 
-    vi.doMock("../hyperframesAutoPlanService", () => ({
-      getHyperframesAutoStoryboardReviewPlan,
-      getHyperframesAutoStoryboardReviewPlanWithEvidence:
+      vi.doMock("../hyperframesAutoPlanService", () => ({
         getHyperframesAutoStoryboardReviewPlan,
-    }));
-    vi.doMock("../marketplaceAutoReviewService", () => ({
-      getMarketplaceAutoReviewRun,
-      enqueueMarketplaceAutoReviewRun,
-      // Feature 136 start-gates — see the note on the sibling mock above.
-      assertMarketplaceSequentialStoryboardAllowed: vi.fn(),
-      assertMarketplaceAutoReviewSequentialVideoModelSupported: vi.fn(),
-    }));
-    vi.doMock("../hyperframesTemplateRegistry", () => ({
-      listHyperframesTemplateRegistry: vi.fn(() => []),
-    }));
-    vi.doMock("../hyperframesFeatureAccessService", () => ({
-      buildHyperframesCreditEstimate: vi.fn(),
-      resolveHyperframesFeatureAccess: vi.fn(),
-      resolveHyperframesFeatureAccessForTenant: vi.fn(),
-    }));
-    vi.doMock("../marketplaceProductService", () => ({
-      getMarketplaceProductWithAccess: vi.fn(),
-    }));
-    vi.doMock("../hyperframesCompositionService", () => ({
-      buildHyperframesCompositionInput: vi.fn(),
-    }));
-    vi.doMock("../hyperframesRenderService", () => ({
-      buildHyperframesRenderJobPayload: vi.fn(),
-      buildHyperframesRenderProjection: vi.fn(),
-      cancelHyperframesRenderJob: vi.fn(),
-      getHyperframesRenderProjection: vi.fn(),
-      queueHyperframesRenderJob: vi.fn(),
-      redactHyperframesRenderProjectionForUser: vi.fn(render => render),
-      retryHyperframesRenderJob: vi.fn(),
-    }));
-    vi.doMock("../hyperframesLibraryFinalizeService", () => ({
-      finalizeHyperframesRenderToLibrary: vi.fn(),
-    }));
+        getHyperframesAutoStoryboardReviewPlanWithEvidence:
+          getHyperframesAutoStoryboardReviewPlan,
+      }));
+      vi.doMock("../marketplaceAutoReviewService", () => ({
+        getMarketplaceAutoReviewRun,
+        enqueueMarketplaceAutoReviewRun,
+        // Feature 136 start-gates — see the note on the sibling mock above.
+        assertMarketplaceSequentialStoryboardAllowed: vi.fn(),
+        assertMarketplaceAutoReviewSequentialVideoModelSupported: vi.fn(),
+      }));
+      vi.doMock("../hyperframesTemplateRegistry", () => ({
+        listHyperframesTemplateRegistry: vi.fn(() => []),
+      }));
+      vi.doMock("../hyperframesFeatureAccessService", () => ({
+        buildHyperframesCreditEstimate: vi.fn(),
+        resolveHyperframesFeatureAccess: vi.fn(),
+        resolveHyperframesFeatureAccessForTenant: vi.fn(),
+      }));
+      vi.doMock("../marketplaceProductService", () => ({
+        getMarketplaceProductWithAccess: vi.fn(),
+      }));
+      vi.doMock("../hyperframesCompositionService", () => ({
+        buildHyperframesCompositionInput: vi.fn(),
+      }));
+      vi.doMock("../hyperframesRenderService", () => ({
+        buildHyperframesRenderJobPayload: vi.fn(),
+        buildHyperframesRenderProjection: vi.fn(),
+        cancelHyperframesRenderJob: vi.fn(),
+        getHyperframesRenderProjection: vi.fn(),
+        queueHyperframesRenderJob: vi.fn(),
+        redactHyperframesRenderProjectionForUser: vi.fn(render => render),
+        retryHyperframesRenderJob: vi.fn(),
+      }));
+      vi.doMock("../hyperframesLibraryFinalizeService", () => ({
+        finalizeHyperframesRenderToLibrary: vi.fn(),
+      }));
 
-    const { startAutoStoryboardReviewForApi } =
-      await import("../hyperframesRuntimeApiService");
+      const { startAutoStoryboardReviewForApi } =
+        await import("../hyperframesRuntimeApiService");
 
-    const result = await startAutoStoryboardReviewForApi({
-      productId: startedRun.productId,
-      auth: { userId: 119, tenantId: "tenant_1" },
-      expectedPlanHash: startPlan.planHash,
-      idempotencyKey: "hf-auto-start:plan_override_1",
-      overrides,
-      ...(hybrid ? { hybridShotPlanning: true } : {}),
-      workflowMode: "job_workbench",
-    });
-
-    expect(result.run).toEqual(startedRun);
-    expect(result.render).toBeNull();
-    expect(getHyperframesAutoStoryboardReviewPlan).toHaveBeenCalledWith({
-      productId: startedRun.productId,
-      auth: { userId: 119, tenantId: "tenant_1" },
-      overrides,
-      workflowMode: "job_workbench",
-    });
-    expect(enqueueMarketplaceAutoReviewRun).toHaveBeenCalledWith(
-      {
-        productId: startedRun.productId,
+      const result = await startAutoStoryboardReviewForApi({
+        productId,
+        auth: { userId: 119, tenantId: "tenant_1" },
+        expectedPlanHash: startPlan.planHash,
         idempotencyKey: "hf-auto-start:plan_override_1",
-        creationIntent: "auto_review_video",
-        outputMode: "storyboard_images",
-        frameStrategy: "video_shot_start_stop",
-        audioStrategy: "silent",
-        shotCount: 7,
-        overlayTextMode: "allow_text",
-        imageModel: "google-banana-2",
-        videoModel: "kling3/generate-kling-3-video",
+        overrides,
         ...(hybrid ? { hybridShotPlanning: true } : {}),
-        generateVideo: false,
-        qualityMode: "premium_strict_qa",
-        referenceAnchors: null,
+        ...(contentMode ? { referenceAnchors: { contentMode } } : {}),
         workflowMode: "job_workbench",
-      },
-      { userId: 119, tenantId: "tenant_1" },
-      {}
-    );
-    expect(getMarketplaceAutoReviewRun).not.toHaveBeenCalled();
-  });
+      });
+
+      expect(result.run).toEqual(startedRun);
+      expect(result.render).toBeNull();
+      expect(getHyperframesAutoStoryboardReviewPlan).toHaveBeenCalledWith({
+        productId: startedRun.productId,
+        auth: { userId: 119, tenantId: "tenant_1" },
+        overrides,
+        workflowMode: "job_workbench",
+      });
+      expect(enqueueMarketplaceAutoReviewRun).toHaveBeenCalledWith(
+        {
+          productId: startedRun.productId,
+          idempotencyKey: "hf-auto-start:plan_override_1",
+          creationIntent: "auto_review_video",
+          outputMode: "storyboard_images",
+          frameStrategy: "video_shot_start_stop",
+          audioStrategy: "silent",
+          shotCount: 7,
+          overlayTextMode: "allow_text",
+          imageModel: "google-banana-2",
+          videoModel: "kling3/generate-kling-3-video",
+          ...(hybrid ? { hybridShotPlanning: true } : {}),
+          generateVideo: false,
+          qualityMode: "premium_strict_qa",
+          referenceAnchors: expectedReferenceAnchors,
+          workflowMode: "job_workbench",
+        },
+        { userId: 119, tenantId: "tenant_1" },
+        {}
+      );
+      expect(getMarketplaceAutoReviewRun).not.toHaveBeenCalled();
+    }
+  );
 });

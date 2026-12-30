@@ -1459,7 +1459,11 @@ export async function startAutoStoryboardReviewForApi(input: {
   const referenceAnchors = productless
     ? {
         ...(input.referenceAnchors ?? {}),
-        contentMode: "visual_entertainment",
+        contentMode:
+          input.referenceAnchors?.contentMode ===
+          "documentary_visual_explainer"
+            ? "documentary_visual_explainer"
+            : "visual_entertainment",
         requiredRoles: [],
       }
     : mergeSocialGrowthAutoReviewReferenceAnchors({
