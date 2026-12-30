@@ -291,7 +291,7 @@ Production targets, missing credentials and an actually unrecoverable destructiv
 operation retain their exact boundary; continue all other dev work.
 
 <!-- ASTRYX:START -->
-Astryx v0.6.3 · 164 components
+Astryx v0.7.13 · 174 components
 CLI: run every command as `npm run astryx -- <cmd>` from the repo root (shown below as `astryx ...`).
 
 SETUP (once, in your app entry e.g. main.tsx) — without these, components render unstyled:
@@ -315,7 +315,7 @@ RULES:
 
 MORE CLI:
   search "<query>"   find any component / hook / doc / template / block
-  component --list   164 components by category
+  component --list   174 components by category
   template --list    page + block recipes
   docs <topic>       browser-support, cli-integrations, color, elevation, getting-started, icons, illustrations, internationalization, layout, migration, motion, principles, shape, spacing, styling-libraries, styling, theme, tokens, typography, working-with-ai
   swizzle <Name>     eject component source for deep customization
