@@ -26396,11 +26396,24 @@ export async function failMarketplaceAutoReviewInitialization(
   ) {
     return;
   }
+  const metadata = asRecord(run.metadataJson) as RunMetadata;
+  const initializationControl = asRecord(metadata.initializationControl);
+  const failedAt = nowDate();
   await markRunFailed(
     db,
     run,
     "Auto Storyboard Review initialization failed after the retry limit. Please retry from the product page.",
-    "concept_story"
+    "concept_story",
+    undefined,
+    {
+      ...metadata,
+      initializationControl: {
+        ...initializationControl,
+        schemaVersion: 1,
+        status: "failed",
+        failedAt: failedAt.toISOString(),
+      },
+    } as RunMetadata,
   );
 }
 
@@ -27172,7 +27185,8 @@ async function markRunFailed(
   run: MarketplaceAutoReviewRun,
   message: string,
   stageKey?: StageKey | string,
-  stageOutput?: Record<string, unknown>
+  stageOutput?: Record<string, unknown>,
+  metadataJson?: RunMetadata,
 ) {
   const stages = stageKeysForMode(
     run.outputMode as MarketplaceAutoReviewOutputMode
@@ -27221,6 +27235,7 @@ async function markRunFailed(
     currentStage: stageKey ?? run.currentStage,
     errorMessage: message,
     completedAt: nowDate(),
+    ...(metadataJson ? { metadataJson } : {}),
   });
 }
 

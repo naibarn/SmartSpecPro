@@ -228,6 +228,33 @@ function isExactShotCountSchemaMismatch(error: unknown): boolean {
   });
 }
 
+function normalizeStagedCreativeStringList(
+  value: unknown,
+  maxItems: number,
+  maxLength: number,
+): string[] {
+  let candidates: unknown = value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      candidates = Array.isArray(parsed) || typeof parsed === "string"
+        ? parsed
+        : [trimmed];
+    } catch {
+      candidates = [trimmed];
+    }
+  }
+  if (typeof candidates === "string") candidates = [candidates];
+  if (!Array.isArray(candidates)) return [];
+  return candidates
+    .filter((item): item is string => typeof item === "string")
+    .map(item => item.trim().slice(0, maxLength))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
 function normalizeStagedCreativeMetadata(value: unknown):
   | StagedStoryArcPlan["creativeMetadata"]
   | undefined {
@@ -259,21 +286,17 @@ function normalizeStagedCreativeMetadata(value: unknown):
       .map(key => [key, typeof source[key] === "string" ? source[key].trim().slice(0, 240) : ""] as const)
       .filter(([, text]) => Boolean(text))
   );
-  const visualEventTypes = Array.isArray(source.visualEventTypes)
-    ? source.visualEventTypes
-        .filter((item): item is string => typeof item === "string")
-        .map(item => item.trim().slice(0, 100))
-        .filter(Boolean)
-        .slice(0, 12)
-    : [];
+  const visualEventTypes = normalizeStagedCreativeStringList(
+    source.visualEventTypes,
+    12,
+    100,
+  );
   if (visualEventTypes.length > 0) normalized.visualEventTypes = visualEventTypes;
-  const visualEvents = Array.isArray(source.visualEvents)
-    ? source.visualEvents
-        .filter((item): item is string => typeof item === "string")
-        .map(item => item.trim().slice(0, 160))
-        .filter(Boolean)
-        .slice(0, 24)
-    : [];
+  const visualEvents = normalizeStagedCreativeStringList(
+    source.visualEvents,
+    24,
+    160,
+  );
   if (visualEvents.length > 0) normalized.visualEvents = visualEvents;
   return Object.keys(normalized).length
     ? normalized as StagedStoryArcPlan["creativeMetadata"]
@@ -3735,8 +3758,17 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       narrationMode: z.string().trim().min(1).max(120).optional(),
       narrationVoiceProfile: z.string().trim().min(1).max(300).optional(),
       plotStructure: z.string().trim().min(1).max(240).optional(),
-      visualEventTypes: z.array(z.string().trim().min(1).max(100)).max(12).optional(),
-      visualEvents: z.array(z.string().trim().min(1).max(160)).max(24).optional(),
+      // These are optional creative hints. Models sometimes return a single
+      // string instead of an array, so normalize that shape without rejecting
+      // the otherwise valid story plan.
+      visualEventTypes: z.preprocess(
+        value => normalizeStagedCreativeStringList(value, 12, 100),
+        z.array(z.string().min(1).max(100)).max(12),
+      ).optional().catch(undefined),
+      visualEvents: z.preprocess(
+        value => normalizeStagedCreativeStringList(value, 24, 160),
+        z.array(z.string().min(1).max(160)).max(24),
+      ).optional().catch(undefined),
       audioMode: z.string().trim().min(1).max(120).optional(),
       musicDirection: z.string().trim().min(1).max(240).optional(),
       soundDesignDirection: z.string().trim().min(1).max(240).optional(),

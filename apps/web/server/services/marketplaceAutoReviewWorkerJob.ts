@@ -344,6 +344,8 @@ function buildDefinition(input: MarketplaceAutoReviewAdmission) {
   }
   const idempotencyKey = canonicalIdempotencyKey(input.idempotencyKey);
   const retryableLlmOnlyOperation =
+    operation.operation === "initialize_run" ||
+    operation.operation === "initialize_staged_metadata" ||
     operation.operation === "staged_person_detection" ||
     operation.operation === "staged_prompt_generation" ||
     operation.operation === "staged_social_caption_generation" ||
@@ -364,9 +366,10 @@ function buildDefinition(input: MarketplaceAutoReviewAdmission) {
       input: operation as unknown as Record<string, unknown>,
       idempotencyKey,
       retryPolicy: {
-        // LLM-only operations write deterministic checkpoints and can safely
-        // retry transient provider/transport errors. Media dispatch operations
-        // remain single-attempt because a retry could submit duplicate work.
+        // Story initialization and prompt-only operations write deterministic
+        // checkpoints and can safely retry transient provider/transport
+        // errors. Media dispatch operations remain single-attempt because a
+        // retry could submit duplicate work.
         maxAttempts: retryableLlmOnlyOperation ? 3 : 1,
         baseDelayMs: 5_000,
         maxDelayMs: 5 * 60_000,
