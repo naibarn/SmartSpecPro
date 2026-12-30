@@ -9,6 +9,7 @@ import {
   socialPosts,
   socialPages,
   socialProviderConnections,
+  verticalDramaCharacters,
   verticalDramaSeries,
   workerArtifacts,
   workerJobs,
@@ -44,6 +45,43 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+function normalizedIds(values: unknown[]): string[] {
+  return Array.from(
+    new Set(
+      values
+        .filter(
+          (value): value is string | number =>
+            (typeof value === "string" || typeof value === "number") &&
+            String(value).trim().length > 0
+        )
+        .map(value => String(value).trim())
+    )
+  );
+}
+
+export function collectMarketplaceAutoReviewCharacterLineage(metadataValue: unknown): {
+  seriesIds: string[];
+  characterIds: string[];
+} {
+  const metadata = record(metadataValue);
+  const manifest = Array.isArray(metadata.customReferenceManifest)
+    ? metadata.customReferenceManifest.map(record)
+    : [];
+  const characterEntries = manifest.filter(entry => entry.role === "character");
+
+  return {
+    seriesIds: normalizedIds([
+      ...(Array.isArray(metadata.characterSeriesIds)
+        ? metadata.characterSeriesIds
+        : []),
+      ...characterEntries.map(entry => entry.vdSeriesId),
+    ]),
+    characterIds: normalizedIds(
+      characterEntries.map(entry => entry.vdCharacterId)
+    ),
+  };
 }
 
 function validDate(value: unknown): Date | null {
@@ -210,6 +248,9 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       splitScreenMarkedAt: validDate(splitScreenManualPost.markedAt),
     }] as const;
   }));
+  const runMetadataById = new Map(
+    manualRunRows.map(row => [String(row.id), record(row.metadataJson)] as const)
+  );
   const renderJobIds = Array.from(
     new Set(
       runs.map(run => String(run.renderJobId ?? "").trim()).filter(Boolean)
@@ -251,19 +292,60 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       post,
     ]);
   }
-  const characterSeriesIdsByRunId = new Map(
+  const characterLineageByRunId = new Map(
     runs.map(run => {
-      const ids = record(run.metadataJson).characterSeriesIds;
-      const seriesIds = Array.isArray(ids)
-        ? ids
-            .filter(
-              (id): id is string => typeof id === "string" && Boolean(id.trim())
-            )
-            .map(id => id.trim())
-        : [];
-      return [String(run.id ?? "").trim(), seriesIds] as const;
+      const runId = String(run.id ?? "").trim();
+      const metadata = runMetadataById.get(runId) ?? record(run.metadataJson);
+      return [runId, collectMarketplaceAutoReviewCharacterLineage(metadata)] as const;
     })
   );
+  const numericCharacterIds = Array.from(
+    new Set(
+      Array.from(characterLineageByRunId.values()).flatMap(
+        lineage => lineage.characterIds
+      )
+    )
+  )
+    .map(id => Number(id))
+    .filter(id => Number.isSafeInteger(id) && id > 0);
+  const selectedCharacterRows = numericCharacterIds.length
+    ? await db
+        .select({
+          id: verticalDramaCharacters.id,
+          seriesId: verticalDramaCharacters.seriesId,
+        })
+        .from(verticalDramaCharacters)
+        .where(
+          and(
+            inArray(verticalDramaCharacters.id, numericCharacterIds),
+            eq(verticalDramaCharacters.userId, auth.userId),
+            eq(verticalDramaCharacters.tenantId, tenantId)
+          )
+        )
+    : [];
+  const seriesIdByCharacterId = new Map(
+    selectedCharacterRows.map(character => [
+      String(character.id),
+      String(character.seriesId),
+    ])
+  );
+  const characterSeriesIdsByRunId = new Map(
+    Array.from(characterLineageByRunId, ([runId, lineage]) => [
+      runId,
+      lineage.seriesIds,
+    ] as const)
+  );
+  for (const [runId, lineage] of characterLineageByRunId) {
+    const seriesIds = lineage.characterIds
+      .map(id => seriesIdByCharacterId.get(id))
+      .filter((id): id is string => Boolean(id));
+    characterSeriesIdsByRunId.set(
+      runId,
+      Array.from(
+        new Set([...(characterSeriesIdsByRunId.get(runId) ?? []), ...seriesIds])
+      )
+    );
+  }
   const characterSeriesIds = Array.from(
     new Set(Array.from(characterSeriesIdsByRunId.values()).flat())
   );

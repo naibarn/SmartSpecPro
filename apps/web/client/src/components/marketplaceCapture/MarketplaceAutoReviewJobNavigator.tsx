@@ -181,7 +181,7 @@ function runTonePresentation(run: MarketplaceAutoReviewJobSummary): {
 }
 
 function runTimestamp(run: MarketplaceAutoReviewJobSummary): number {
-  const value = run.createdAt ?? run.updatedAt;
+  const value = run.updatedAt ?? run.createdAt;
   const timestamp =
     value instanceof Date
       ? value.getTime()
@@ -383,6 +383,21 @@ function hasMissingShotVideo(run: MarketplaceAutoReviewJobSummary): boolean {
     (progress.videoArtifactsReady < progress.total ||
       progress.missingVideoShotIds.length > 0)
   );
+}
+
+function hasCombinedVideo(run: MarketplaceAutoReviewJobSummary): boolean {
+  return Boolean(text(run.videoPreviewUrl));
+}
+
+function jobFilterButtonClass(selected: boolean, isLight: boolean): string {
+  if (selected) {
+    return isLight
+      ? "border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-300"
+      : "border-sky-400 bg-sky-500/15 text-sky-100 ring-1 ring-sky-400/40";
+  }
+  return isLight
+    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10";
 }
 
 function hasCompleteShotImages(run: MarketplaceAutoReviewJobSummary): boolean {
@@ -804,8 +819,27 @@ export function MarketplaceAutoReviewJobNavigator({
     unpublishedVideoWithCompleteShotImages: allVisibleRuns.filter(
       hasUnpublishedVideoWithCompleteShotImages
     ).length,
+    missingCombinedVideo: allVisibleRuns.filter(
+      run => !hasCombinedVideo(run)
+    ).length,
+    unpostedCombinedVideo: allVisibleRuns.filter(
+      run =>
+        hasCombinedVideo(run) &&
+        run.facebookPublicationProgress?.video !== "published"
+    ).length,
+    unpostedSplitScreenVideo: allVisibleRuns.filter(
+      run => run.facebookPublicationProgress?.splitScreenVideo !== "published"
+    ).length,
   };
   const visibleRuns = allVisibleRuns.filter(run => {
+    if (jobFilter === "combined_video_missing") return !hasCombinedVideo(run);
+    if (jobFilter === "combined_video_unposted")
+      return (
+        hasCombinedVideo(run) &&
+        run.facebookPublicationProgress?.video !== "published"
+      );
+    if (jobFilter === "split_screen_video_unposted")
+      return run.facebookPublicationProgress?.splitScreenVideo !== "published";
     if (jobFilter === "fb_incomplete_required_posts")
       return run.facebookPublicationProgress?.allComplete !== true;
     if (jobFilter === "video_unpublished_images_complete")
@@ -899,44 +933,93 @@ export function MarketplaceAutoReviewJobNavigator({
           </label>
         ) : null}
         {allProducts ? (
-          <label
-            className={`mt-3 block text-[11px] font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}
-          >
-            กรองตามสถานะงาน (รายการที่โหลดแล้ว)
-            <select
-              aria-label="กรองตามสถานะงาน Auto Review"
-              className={`mt-1.5 min-h-10 w-full rounded-lg border px-2.5 text-xs focus:outline-none focus:ring-2 ${isLight ? "border-slate-300 bg-white text-slate-900 focus:ring-violet-400" : "border-white/15 bg-slate-900 text-white focus:ring-sky-400"}`}
-              value={jobFilter}
-              onChange={event => {
-                const nextFilter = event.target.value;
-                setJobFilter(nextFilter);
-                onScheduledOnlyChange?.(nextFilter === "fb_scheduled");
-              }}
+          <div className="mt-3 min-w-0">
+            <p
+              className={`text-[11px] font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}
             >
-              <option value="all">ทุกสถานะ ({allVisibleRuns.length})</option>
-              <option value="fb_incomplete_required_posts">
-                ยังโพสต์ไม่ครบ 3 รูปแบบ ({facebookStatusCounts.incompleteRequiredPosts})
-              </option>
-              <option value="video_unpublished_images_complete">
-                ยังไม่โพสต์วิดีโอ/วิดีโอแบ่งจอ และภาพครบทุกช็อต ({facebookStatusCounts.unpublishedVideoWithCompleteShotImages})
-              </option>
-              <option value="fb_not_published">
-                ยังไม่โพสต์ Facebook ({facebookStatusCounts.notPublished})
-              </option>
-              <option value="fb_scheduled">
-                รอโพสต์ล่วงหน้า (รวมช็อต/แบ่งจอ/โฆษณา/ภาพ) ({facebookStatusCounts.scheduled})
-              </option>
-              <option value="comment_pending">
-                รอยืนยันส่งคอมเมนต์ ({facebookStatusCounts.awaitingComment})
-              </option>
-              <option value="fb_published">
-                โพสต์ Facebook แล้ว ({facebookStatusCounts.published})
-              </option>
-              <option value="missing_shot_video">
-                ขาดวิดีโอรายช็อต ({facebookStatusCounts.missingShotVideos})
-              </option>
-            </select>
-          </label>
+              ตัวกรองงาน · เลื่อนแนวนอนได้
+            </p>
+            <div
+              className="mt-1.5 flex min-w-0 gap-1.5 overflow-x-auto whitespace-nowrap pb-1"
+              role="group"
+              aria-label="ตัวกรองสถานะงาน Auto Review"
+            >
+              {[
+                { value: "all", label: "ทุกสถานะ", count: allVisibleRuns.length },
+                {
+                  value: "combined_video_missing",
+                  label: "ไม่มีวิดีโอรวมช็อต",
+                  count: facebookStatusCounts.missingCombinedVideo,
+                },
+                {
+                  value: "combined_video_unposted",
+                  label: "วิดีโอรวมยังไม่โพสต์ Facebook",
+                  count: facebookStatusCounts.unpostedCombinedVideo,
+                },
+                {
+                  value: "split_screen_video_unposted",
+                  label: "วิดีโอแบ่งจอยังไม่โพสต์ Facebook",
+                  count: facebookStatusCounts.unpostedSplitScreenVideo,
+                },
+                {
+                  value: "fb_incomplete_required_posts",
+                  label: "ยังโพสต์ไม่ครบ 3 รูปแบบ",
+                  count: facebookStatusCounts.incompleteRequiredPosts,
+                },
+                {
+                  value: "video_unpublished_images_complete",
+                  label: "วิดีโอยังไม่โพสต์และภาพครบทุกช็อต",
+                  count: facebookStatusCounts.unpublishedVideoWithCompleteShotImages,
+                },
+                {
+                  value: "fb_not_published",
+                  label: "ยังไม่โพสต์ Facebook",
+                  count: facebookStatusCounts.notPublished,
+                },
+                {
+                  value: "fb_scheduled",
+                  label: "รอโพสต์ล่วงหน้า",
+                  count: facebookStatusCounts.scheduled,
+                },
+                {
+                  value: "comment_pending",
+                  label: "รอยืนยันส่งคอมเมนต์",
+                  count: facebookStatusCounts.awaitingComment,
+                },
+                {
+                  value: "fb_published",
+                  label: "โพสต์ Facebook แล้ว",
+                  count: facebookStatusCounts.published,
+                },
+                {
+                  value: "missing_shot_video",
+                  label: "ขาดวิดีโอรายช็อต",
+                  count: facebookStatusCounts.missingShotVideos,
+                },
+              ].map(option => {
+                const selected = jobFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-label={`${option.label} (${option.count})`}
+                    aria-pressed={selected}
+                    title={`${option.label} (${option.count})`}
+                    onClick={() => {
+                      setJobFilter(option.value);
+                      onScheduledOnlyChange?.(option.value === "fb_scheduled");
+                    }}
+                    className={`flex h-9 max-w-[12rem] min-w-[7.5rem] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 ${jobFilterButtonClass(selected, isLight)}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                    <span className="shrink-0 tabular-nums opacity-75">
+                      {option.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : null}
         <p className="mt-2 text-[10px] text-slate-500">
           {isThaiLocale
@@ -1131,10 +1214,11 @@ export function MarketplaceAutoReviewJobNavigator({
                           ) : null}
                           {characterSeriesNames.length > 0 ? (
                             <span
-                              className={`mt-1 block truncate text-[10px] ${isLight ? "text-violet-700" : "text-violet-300"}`}
+                              className={`mt-2 flex max-w-full items-start gap-1.5 rounded-lg border-2 px-2.5 py-2 text-xs font-extrabold leading-snug shadow-sm ${isLight ? "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-950 ring-1 ring-fuchsia-200" : "border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-100 ring-1 ring-fuchsia-300/20"}`}
                               title={characterSeriesNames.join(" · ")}
                             >
-                              ซีรีส์: {characterSeriesNames.join(" · ")}
+                              <span className="shrink-0 uppercase tracking-wide">ซีรีส์ที่เลือก</span>
+                              <span className="min-w-0 break-words">{characterSeriesNames.join(" · ")}</span>
                             </span>
                           ) : null}
                         </span>

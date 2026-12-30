@@ -1,9 +1,138 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { MarketplaceAutoReviewJobNavigator } from "../MarketplaceAutoReviewJobNavigator";
+import {
+  MarketplaceAutoReviewJobNavigator,
+  sortMarketplaceAutoReviewRunsNewestFirst,
+} from "../MarketplaceAutoReviewJobNavigator";
 
 describe("MarketplaceAutoReviewJobNavigator", () => {
+  it("sorts runs by latest update even if an older run was created first", () => {
+    const sorted = sortMarketplaceAutoReviewRunsNewestFirst([
+      {
+        id: "mar-created-later",
+        createdAt: "2026-12-29T12:00:00.000Z",
+        updatedAt: "2026-12-29T12:05:00.000Z",
+      },
+      {
+        id: "mar-updated-later",
+        createdAt: "2026-12-28T12:00:00.000Z",
+        updatedAt: "2026-12-30T08:00:00.000Z",
+      },
+    ]);
+
+    expect(sorted.map(run => run.id)).toEqual([
+      "mar-updated-later",
+      "mar-created-later",
+    ]);
+  });
+
+  it("highlights the selected series on the job card", () => {
+    render(
+      <MarketplaceAutoReviewJobNavigator
+        runs={[
+          {
+            id: "mar-series",
+            status: "completed",
+            characterSeriesNames: ["รถคันนี้ของครอบครัว"],
+          },
+        ]}
+        onOpenRun={vi.fn()}
+        onCreateNew={vi.fn()}
+      />
+    );
+
+    const seriesLabel = screen.getByText("ซีรีส์ที่เลือก");
+    expect(seriesLabel.closest("span.border-2")).toHaveClass(
+      "border-2",
+      "font-extrabold"
+    );
+    expect(screen.getByText("รถคันนี้ของครอบครัว")).toBeInTheDocument();
+  });
+
+  it("offers one-line quick filters for missing and unposted videos", () => {
+    const { container } = render(
+      <MarketplaceAutoReviewJobNavigator
+        allProducts
+        runs={[
+          {
+            id: "mar-no-combined",
+            status: "completed",
+            facebookPublicationProgress: {
+              video: "not_published",
+              splitScreenVideo: "published",
+              photos: [],
+              publishedPhotoCount: 0,
+              allComplete: false,
+            },
+          },
+          {
+            id: "mar-combined-unposted",
+            status: "completed",
+            videoPreviewUrl: "/video/combined.mp4",
+            facebookPublicationProgress: {
+              video: "not_published",
+              splitScreenVideo: "published",
+              photos: [],
+              publishedPhotoCount: 0,
+              allComplete: false,
+            },
+          },
+          {
+            id: "mar-split-unposted",
+            status: "completed",
+            videoPreviewUrl: "/video/split.mp4",
+            facebookPublicationProgress: {
+              video: "published",
+              splitScreenVideo: "not_published",
+              photos: [],
+              publishedPhotoCount: 0,
+              allComplete: false,
+            },
+          },
+        ]}
+        onOpenRun={vi.fn()}
+        onCreateNew={vi.fn()}
+      />
+    );
+
+    const visibleRunHrefs = () =>
+      Array.from(
+        container.querySelectorAll<HTMLAnchorElement>(
+          'a[href^="/marketplace/auto-review/"]'
+        )
+      ).map(link => link.getAttribute("href"));
+
+    expect(
+      screen.getByRole("group", { name: "ตัวกรองสถานะงาน Auto Review" })
+    ).toHaveClass("flex", "overflow-x-auto", "whitespace-nowrap");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ไม่มีวิดีโอรวมช็อต (1)" })
+    );
+    expect(visibleRunHrefs()).toEqual([
+      "/marketplace/auto-review/mar-no-combined",
+    ]);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "วิดีโอรวมยังไม่โพสต์ Facebook (1)",
+      })
+    );
+    expect(visibleRunHrefs()).toEqual([
+      "/marketplace/auto-review/mar-combined-unposted",
+    ]);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "วิดีโอแบ่งจอยังไม่โพสต์ Facebook (1)",
+      })
+    );
+    expect(visibleRunHrefs()).toEqual([
+      "/marketplace/auto-review/mar-split-unposted",
+    ]);
+  });
+
   it("shows the creation tone beside each content mode", () => {
     render(
       <MarketplaceAutoReviewJobNavigator

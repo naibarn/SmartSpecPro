@@ -24676,7 +24676,7 @@ export async function listMarketplaceAutoReviewRuns(
       )
     )
     .orderBy(
-      desc(marketplaceAutoReviewRuns.createdAt),
+      desc(marketplaceAutoReviewRuns.updatedAt),
       desc(marketplaceAutoReviewRuns.id)
     )
     .limit(limit)

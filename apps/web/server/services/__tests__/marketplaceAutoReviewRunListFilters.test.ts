@@ -9,19 +9,25 @@ import { listMarketplaceAutoReviewRuns } from "../marketplaceAutoReviewService";
 
 function setupDatabaseCapture() {
   let whereClause: unknown;
+  let orderByClauses: unknown[] = [];
   const query: Record<string, any> = {};
   query.from = vi.fn(() => query);
   query.where = vi.fn((condition: unknown) => {
     whereClause = condition;
     return query;
   });
-  query.orderBy = vi.fn(() => query);
+  query.orderBy = vi.fn((...clauses: unknown[]) => {
+    orderByClauses = clauses;
+    return query;
+  });
   query.limit = vi.fn(() => query);
   query.offset = vi.fn(async () => []);
   mocks.getDb.mockResolvedValue({ select: vi.fn(() => query) });
 
   return {
     whereSql: () => new PgDialect().sqlToQuery(whereClause as never).sql,
+    orderBySql: () =>
+      orderByClauses.map(clause => new PgDialect().sqlToQuery(clause as never).sql),
   };
 }
 
@@ -49,5 +55,21 @@ describe("Marketplace Auto Review run list content filters", () => {
 
     expect(capture.whereSql()).toContain("IN ('product_review', 'product_showcase')");
     expect(capture.whereSql()).not.toContain("<> 'product_review'");
+  });
+
+  it("orders the job list by most recently updated run", async () => {
+    const capture = setupDatabaseCapture();
+
+    await listMarketplaceAutoReviewRuns(
+      { limit: 50, summary: true },
+      { userId: 42, tenantId: "tenant-1" }
+    );
+
+    expect(capture.orderBySql()[0]).toContain(
+      '"marketplace_auto_review_runs"."updatedAt" desc'
+    );
+    expect(capture.orderBySql()[1]).toContain(
+      '"marketplace_auto_review_runs"."id" desc'
+    );
   });
 });
