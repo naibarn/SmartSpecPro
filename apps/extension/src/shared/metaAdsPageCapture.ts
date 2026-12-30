@@ -54,10 +54,21 @@ function isPotentialDestination(raw: string): boolean {
 
 function cleanAdCaption(text: string, pageName?: string): string {
   let caption = text;
-  const metadataStart = caption.search(/(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*\d{8,40}/i);
-  if (metadataStart >= 0) caption = caption.slice(0, metadataStart);
-  if (pageName) caption = caption.replace(new RegExp(`^${pageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "");
-  caption = caption.replace(/^(?:ได้รับการสนับสนุน|sponsored)\s*/i, "").trim();
+  const sponsoredMarker = /ได้รับการสนับสนุน|sponsored/i.exec(caption);
+  if (sponsoredMarker?.index != null) {
+    caption = caption.slice(sponsoredMarker.index + sponsoredMarker[0].length);
+  } else {
+    const detailsMarker = /ดูรายละเอียดโฆษณา|see ad details/i.exec(caption);
+    if (detailsMarker?.index != null) caption = caption.slice(detailsMarker.index + detailsMarker[0].length);
+    else {
+      const metadataStart = caption.search(/(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*\d{8,40}/i);
+      if (metadataStart >= 0) caption = caption.slice(0, metadataStart);
+      if (pageName) caption = caption.replace(new RegExp(`^${pageName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "");
+    }
+  }
+  const trailingMetadata = caption.search(/(?:\bID\s*(?:คลัง(?:โฆษณา)?)|\b(?:Ad\s*)?Library\s*ID|รหัส(?:คลัง)?โฆษณา)\s*[:#]?\s*\d{8,40}/i);
+  if (trailingMetadata >= 0) caption = caption.slice(0, trailingMetadata);
+  caption = caption.replace(/^(?:กำลังใช้งาน|active)\s*/i, "").replace(/^(?:ได้รับการสนับสนุน|sponsored)\s*/i, "").trim();
   return caption.slice(0, 2_000);
 }
 

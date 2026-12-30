@@ -34,6 +34,14 @@ test("normalizes rendered Thai ad cards, start dates, and Shopee destinations", 
   assert.deepEqual(ads[0].imageUrls, ["https://scontent.example-cdn.com/ad-image.jpg"]);
 });
 
+test("extracts the ad caption when Meta places status and Library ID before the sponsored content", () => {
+  const [ad] = normalizeMetaAdsLibraryPageCards([{
+    text: "กำลังใช้งาน ID คลัง: 1838564030709074 ได้เริ่มเผยแพร่เมื่อ 23 ธ.ค. 2026 แพลตฟอร์ม Facebook ดูรายละเอียดโฆษณา Huawei Mobile ได้รับการสนับสนุน โดดเด่นตั้งแต่แรกเห็น จอพับกว้างกับ Wide-Fold",
+    links: [{ href: "https://www.facebook.com/huaweimobile/", text: "Huawei Mobile" }],
+  }]);
+  assert.equal(ad?.bodyTexts[0], "โดดเด่นตั้งแต่แรกเห็น จอพับกว้างกับ Wide-Fold");
+});
+
 test("deduplicates ads by library ID and keeps distinct external destination URLs", () => {
   const ads = normalizeMetaAdsLibraryPageCards([
     { text: "Ad Library ID 1786519876059255 Example ad text", links: [{ href: "https://example.com/product", text: "Visit" }] },
