@@ -77,6 +77,8 @@ export interface CategoryProductCandidate {
   ratingText?: string | null;
   commissionRatePercent?: number | null;
   commissionRateText?: string | null;
+  sellerCommissionPercent?: number | null;
+  shopeeCommissionPercent?: number | null;
   affiliateUrl?: string | null;
   commissionCheckUrl?: string | null;
   affiliateLinkAvailable?: boolean | null;
@@ -126,6 +128,8 @@ export interface ProductCapturePayload {
   discountPercent?: number | null;
   commissionRatePercent?: number | null;
   commissionRateText?: string | null;
+  sellerCommissionPercent?: number | null;
+  shopeeCommissionPercent?: number | null;
   affiliateCommission?: ShopeeAffiliateCommissionEvidence | null;
   ratingScoreText: string | null;
   ratingScoreValue?: number | null;
@@ -174,6 +178,8 @@ export interface ShopeeAffiliateCommissionEvidence {
   shopeeCommissionPercent?: number | null;
   isExtraCommission?: boolean | null;
   estimatedCommissionAmount?: number | null;
+  affiliateUrl?: string | null;
+  affiliateLinkErrorCode?: string;
   errorCode?: string;
 }
 

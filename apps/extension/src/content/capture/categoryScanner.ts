@@ -1,4 +1,5 @@
 import type { CategoryProductCandidate } from "../../shared/types";
+import { parseShopeeAffiliateOfferDetailCommissionText } from "../../shared/shopeeAffiliateCommission";
 import { parseDiscountPercent, parseShopeeProductUrl, parseSoldCount, parseThaiPrice } from "../utils/number";
 
 const SHOPEE_AFFILIATE_PRODUCT_OFFER_URL = "https://affiliate.shopee.co.th/offer/product_offer";
@@ -610,6 +611,23 @@ function cardMatchesRequestedProduct(card: HTMLElement, input: ShopeeAffiliateLi
 }
 
 function findAffiliateCardByRequest(input: ShopeeAffiliateLinkRequest): HTMLElement | null {
+  const routeItemId = location.pathname.match(AFFILIATE_PRODUCT_OFFER_PATH_PATTERN)?.[1] ?? null;
+  const requestedItemId = compactText(input.externalProductId || "")
+    || requestProductMatch(input).shopeeProducts.find((item) => item.itemId)?.itemId
+    || requestProductMatch(input).offerProductIds[0]
+    || "";
+  if (routeItemId && requestedItemId === routeItemId) {
+    const productLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
+      .map((anchor) => parseShopeeProductUrl(anchor.href))
+      .filter((parsed) => parsed.itemId === routeItemId && parsed.shopId);
+    const requestedShopId = compactText(input.externalShopId || "")
+      || requestProductMatch(input).shopeeProducts.find((item) => item.itemId === routeItemId)?.shopId
+      || "";
+    if (requestedShopId && productLinks.length > 0 && !productLinks.some((parsed) => parsed.shopId === requestedShopId)) return null;
+    if (!requestedShopId || productLinks.length === 0 || productLinks.some((parsed) => parsed.shopId === requestedShopId)) {
+      return document.body;
+    }
+  }
   const cards = findAffiliateOfferCards(160);
   if (input.affiliateCardKey) {
     const exact = cards.find((card) => affiliateCardKey(card) === input.affiliateCardKey);
@@ -782,7 +800,88 @@ export async function resolveShopeeAffiliateLink(input: ShopeeAffiliateLinkReque
   };
 }
 
-function scanShopeeAffiliateOfferPage(limit = 60): CategoryProductCandidate[] {
+function scanShopeeAffiliateProductOfferDetail(target?: { shopId?: string | null; itemId?: string | null }): CategoryProductCandidate[] {
+  const routeItemId = location.pathname.match(AFFILIATE_PRODUCT_OFFER_PATH_PATTERN)?.[1] ?? null;
+  if (!routeItemId || (target?.itemId && target.itemId !== routeItemId)) return [];
+
+  const productLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
+    .map((anchor) => ({ url: anchor.href, parsed: parseShopeeProductUrl(anchor.href) }))
+    .filter((item) => item.parsed.itemId === routeItemId && item.parsed.shopId);
+  const exactLink = productLinks.find((item) => !target?.shopId || item.parsed.shopId === target.shopId);
+  if (target?.shopId && productLinks.length > 0 && !exactLink) return [];
+  const shopId = exactLink?.parsed.shopId ?? target?.shopId ?? null;
+  if (!shopId) return [];
+
+  const allText = elementSearchText(document.body);
+  const detailText = allText.split(/รายละเอียดข้อเสนอ|รายละเอียดข้อเสนอสินค้า|ค่าคอมมิชชัน|commission/i)[0] || allText;
+  const lines = textLines(detailText);
+  const priceText = extractAffiliatePriceText(detailText);
+  const commission = parseShopeeAffiliateOfferDetailCommissionText(allText);
+  const title = extractAffiliateTitle(document.body, lines);
+  const imageUrl = bestCardImage(document.body);
+  const productUrl = exactLink?.parsed.canonicalUrl ?? `https://shopee.co.th/product/${shopId}/${routeItemId}`;
+  const linkButton = findAffiliateLinkButton(document.body);
+  const affiliateUrl = findAffiliateUrl(document.body, productUrl);
+  const soldCountText = extractAffiliateSoldText(detailText, lines);
+  const rect = document.body.getBoundingClientRect();
+  const score = scoreCandidate({
+    soldCountNormalized: parseSoldCount(soldCountText),
+    priceCurrent: parseThaiPrice(priceText),
+    discountPercent: parseDiscountPercent(detailText.match(/-\d+%/)?.[0] ?? null),
+    isMall: /mall/i.test(detailText),
+    hasFreeShippingBadge: /ส่งฟรี|free shipping|โค้ดส่งฟรี|voucher/i.test(detailText),
+    hasClearImage: Boolean(imageUrl),
+    rankOnPage: 1,
+    hasExtraCommissionBadge: commission.isExtraCommission,
+    commissionRatePercent: commission.commissionRatePercent,
+    affiliateUrl,
+  });
+  const offerUrl = `${SHOPEE_AFFILIATE_PRODUCT_OFFER_URL}/${routeItemId}`;
+  return [{
+    platform: "shopee",
+    sourceUrl: location.href,
+    externalProductId: routeItemId,
+    externalShopId: shopId,
+    title,
+    url: productUrl,
+    priceText,
+    soldCountText,
+    soldCountValue: parseSoldCount(soldCountText),
+    commissionRatePercent: commission.commissionRatePercent,
+    commissionRateText: commission.commissionRatePercent == null ? null : `${commission.commissionRatePercent}%`,
+    sellerCommissionPercent: commission.sellerCommissionPercent,
+    shopeeCommissionPercent: commission.shopeeCommissionPercent,
+    affiliateUrl,
+    commissionCheckUrl: offerUrl,
+    affiliateLinkAvailable: Boolean(linkButton),
+    affiliateCardKey: affiliateCardKey(document.body),
+    imageUrl,
+    badges: [commission.isExtraCommission ? "extra_comm" : "", linkButton ? "get_link_button" : "", affiliateUrl ? "affiliate_url" : ""].filter(Boolean),
+    position: 0,
+    boundingBox: rectLike(rect),
+    score: score.score,
+    scoreReasons: score.reasons,
+    originalUrl: productUrl,
+    cleanUrl: productUrl,
+    canonicalUrl: exactLink?.parsed.canonicalUrl ?? productUrl,
+    urlFormat: exactLink?.parsed.format ?? "product_url",
+  }];
+}
+
+function scanShopeeAffiliateOfferPage(limit = 60, target?: { shopId?: string | null; itemId?: string | null }): CategoryProductCandidate[] {
+  const routeItemId = location.pathname.match(AFFILIATE_PRODUCT_OFFER_PATH_PATTERN)?.[1] ?? null;
+  if (routeItemId) {
+    const detailCandidate = scanShopeeAffiliateProductOfferDetail(target);
+    if (detailCandidate.length > 0) {
+      lastShopeeAffiliateScanDiagnostics = {
+        ...lastShopeeAffiliateScanDiagnostics,
+        mode: "product_offer_detail",
+        candidateCount: detailCandidate.length,
+        exactRouteItemId: routeItemId,
+      };
+      return detailCandidate;
+    }
+  }
   const cardNodes = findAffiliateOfferCards(limit)
     .map((node) => {
       const rect = node.getBoundingClientRect();
@@ -952,8 +1051,8 @@ export function captureShopeeAffiliateDomDiagnostics() {
   };
 }
 
-export function scanShopeeCategoryPage(limit = 60): CategoryProductCandidate[] {
-  if (isShopeeAffiliateProductOfferPage()) return scanShopeeAffiliateOfferPage(limit);
+export function scanShopeeCategoryPage(limit = 60, target?: { shopId?: string | null; itemId?: string | null }): CategoryProductCandidate[] {
+  if (isShopeeAffiliateProductOfferPage()) return scanShopeeAffiliateOfferPage(limit, target);
 
   const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
     .filter((a) => /i\.\d+\.\d+/.test(a.href) || /\/product\/\d+\/\d+/.test(a.href))

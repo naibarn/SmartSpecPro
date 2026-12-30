@@ -166,7 +166,13 @@ chrome.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: 
     if (message?.type === "SCAN_CATEGORY") {
       const page = detectMarketplacePage();
       if (!page.platform) throw new Error("unsupported_page");
-      const candidates = getScanFunction(page.platform)(message.limit ?? 60);
+      const target = {
+        shopId: typeof message.expectedShopId === "string" ? message.expectedShopId : null,
+        itemId: typeof message.expectedItemId === "string" ? message.expectedItemId : null,
+      };
+      const candidates = isShopeeAffiliateProductOfferPage()
+        ? scanShopeeCategoryPage(message.limit ?? 60, target)
+        : getScanFunction(page.platform)(message.limit ?? 60);
       const scanner = isShopeeAffiliateProductOfferPage() ? getLastShopeeAffiliateScanDiagnostics() : null;
       const domDiagnostics = isShopeeAffiliateProductOfferPage() && candidates.length === 0
         ? captureShopeeAffiliateDomDiagnostics()

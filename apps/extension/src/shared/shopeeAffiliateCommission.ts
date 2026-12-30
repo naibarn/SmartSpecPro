@@ -13,7 +13,16 @@ export interface ShopeeAffiliateDomCandidate {
   title?: string | null;
   priceText?: string | null;
   commissionRatePercent?: number | null;
+  sellerCommissionPercent?: number | null;
+  shopeeCommissionPercent?: number | null;
   badges?: string[];
+}
+
+export interface ShopeeAffiliateOfferDetailCommission {
+  commissionRatePercent: number | null;
+  sellerCommissionPercent: number | null;
+  shopeeCommissionPercent: number | null;
+  isExtraCommission: boolean;
 }
 
 type AffiliateLookupEnvelope = {
@@ -186,6 +195,53 @@ export function normalizeShopeeAffiliateCommissionResponse(
   };
 }
 
+/**
+ * Reads the commission columns shown on a product offer detail page. The
+ * product offer table can contain a different Shopee rate for each channel,
+ * so return the highest channel total while preserving both components.
+ */
+export function parseShopeeAffiliateOfferDetailCommissionText(rawText: string): ShopeeAffiliateOfferDetailCommission {
+  const compact = rawText.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  const extraCommMatches = Array.from(compact.matchAll(/extra\s*comm/gi));
+  const extraCommIndex = extraCommMatches.at(-1)?.index ?? -1;
+  const commissionIndex = compact.search(/ค่าคอมมิชชัน|ค่าคอมมิชชั่น|commission/i);
+  const start = extraCommIndex >= 0 ? extraCommIndex : commissionIndex;
+  if (start < 0) {
+    return { commissionRatePercent: null, sellerCommissionPercent: null, shopeeCommissionPercent: null, isExtraCommission: false };
+  }
+  const section = compact.slice(start, start + 2400);
+  const values = Array.from(section.matchAll(/(\d{1,2}(?:\.\d+)?)\s*%/g))
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isFinite(value) && value >= 0 && value <= 100)
+    .slice(0, 12);
+  if (values.length === 0) {
+    return { commissionRatePercent: null, sellerCommissionPercent: null, shopeeCommissionPercent: null, isExtraCommission: /extra\s*comm/i.test(section) };
+  }
+
+  let bestSellerRate = values[0];
+  let bestShopeeRate = 0;
+  let bestTotalRate = values[0];
+  if (values.length >= 2) {
+    for (let index = 0; index + 1 < values.length; index += 2) {
+      const sellerRate = values[index];
+      const shopeeRate = values[index + 1];
+      const totalRate = sellerRate + shopeeRate;
+      if (totalRate > bestTotalRate) {
+        bestSellerRate = sellerRate;
+        bestShopeeRate = shopeeRate;
+        bestTotalRate = totalRate;
+      }
+    }
+  }
+
+  return {
+    commissionRatePercent: bestTotalRate,
+    sellerCommissionPercent: bestSellerRate,
+    shopeeCommissionPercent: bestShopeeRate,
+    isExtraCommission: /extra\s*comm/i.test(section),
+  };
+}
+
 /** Accept DOM evidence only when the Affiliate card exposes both exact IDs. */
 export function normalizeShopeeAffiliateDomCandidate(
   candidate: ShopeeAffiliateDomCandidate,
@@ -203,6 +259,8 @@ export function normalizeShopeeAffiliateDomCandidate(
     && commissionRate <= 100;
   const priceValue = parsePrice(candidate.priceText) ?? input.expectedPriceValue ?? null;
   const isExtraCommission = candidate.badges?.includes("extra_comm") ?? false;
+  const sellerCommission = candidate.sellerCommissionPercent ?? null;
+  const shopeeCommission = candidate.shopeeCommissionPercent ?? null;
   const base = {
     source: "affiliate_dom" as const,
     shopId,
@@ -211,6 +269,8 @@ export function normalizeShopeeAffiliateDomCandidate(
     productName: asText(candidate.title),
     priceValue,
     isExtraCommission,
+    sellerCommissionPercent: sellerCommission,
+    shopeeCommissionPercent: shopeeCommission,
   };
 
   if (!hasCommissionRate) return { ...base, status: "offer_unavailable" };
@@ -218,6 +278,8 @@ export function normalizeShopeeAffiliateDomCandidate(
     ...base,
     status: "verified_dom_match",
     commissionRatePercent: commissionRate,
+    sellerCommissionPercent: sellerCommission,
+    shopeeCommissionPercent: shopeeCommission,
     estimatedCommissionAmount: priceValue == null ? null : Number((priceValue * commissionRate / 100).toFixed(2)),
   };
 }
