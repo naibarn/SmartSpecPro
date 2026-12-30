@@ -43,8 +43,11 @@
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     },
     "section-05-product-page-affiliate-capture": {
-      "status": "in_progress",
-      "next_action": "Complete build and focused Extension test verification for exact-ID automatic commission lookup from Shopee product pages; repair any integration issues."
+      "status": "checkpointed",
+      "next_action": "Install Extension 0.1.180 from the Dashboard and verify automatic commission status in a signed-in Affiliate session on the sample Shopee product URL.",
+      "checkpoint_sha": "2d117565b2bfc5d51f239fca1b6ca4e474dd5b68",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "merged_main_sha": "2d117565b2bfc5d51f239fca1b6ca4e474dd5b68"
     }
   },
   "pre_commit": {
@@ -56,15 +59,16 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-29T06:54:25.685085+00:00",
-  "generation": 29,
-  "updated_at": "2026-12-30T01:36:20.330475+00:00",
+  "generation": 32,
+  "updated_at": "2026-12-30T01:46:20.048335+00:00",
   "progress": {
-    "active_section": "section-03-extension-ad-mode",
-    "next_action": "Earlier Meta-page capture is integrated; remaining live browser validation is independent of the new section-05 product-page Affiliate lookup.",
+    "active_section": "section-05-product-page-affiliate-capture",
+    "next_action": "Install Extension 0.1.180 from the Dashboard and verify automatic commission status in a signed-in Affiliate session on the sample Shopee product URL.",
     "gaps": [
-      "Live verification in the user’s logged-in Meta Ads Library browser remains pending."
+      "Live verification in the user’s logged-in Meta Ads Library browser remains pending.",
+      "Authenticated live Shopee Affiliate lookup and end-to-end product save remain unverified in the user browser; Dashboard latest metadata and ZIP delivery are verified."
     ],
-    "merged_main_sha": "fca50c27e18cc2d55fd03a63909da95f56d90cf5",
+    "merged_main_sha": "2d117565b2bfc5d51f239fca1b6ca4e474dd5b68",
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
 }
