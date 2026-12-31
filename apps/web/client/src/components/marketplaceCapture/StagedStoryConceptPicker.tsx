@@ -5,7 +5,10 @@ import { useEffect, useId, useState } from "react";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import type { MarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
+import type {
+  MarketplaceAutoReviewContentMode,
+  MarketplaceAutoReviewTipsSubtone,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 
 const hookMechanismLabels: Record<string, [string, string]> = {
   impossible_world: ["โลกเหนือจริง", "Impossible world"], extreme_action: ["แอ็กชันสุดขั้ว", "Extreme action"],
@@ -39,6 +42,7 @@ export function StagedStoryConceptPicker(props: {
   disabled?: boolean;
   locale?: "th" | "en";
   contentMode?: MarketplaceAutoReviewContentMode;
+  contentSubTone?: MarketplaceAutoReviewTipsSubtone;
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
   const groupId = useId();
@@ -79,6 +83,8 @@ export function StagedStoryConceptPicker(props: {
   const isProductInspiredContent = props.contentMode === "product_inspired";
   const isTipsKnowledgeContent =
     props.contentMode === "tips_knowledge_commerce";
+  const isCuriosityProductStory =
+    props.contentSubTone === "curiosity_product_story";
   const isVisualEntertainmentContent =
     props.contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
@@ -94,7 +100,15 @@ export function StagedStoryConceptPicker(props: {
     <section className="mt-3 rounded-lg border-2 border-sky-300 bg-sky-50 p-3 shadow-sm">
       <header className="rounded-md border border-sky-200 bg-white px-3 py-2">
         <p className="text-sm font-bold text-sky-950">
-          {isTipsKnowledgeContent || isDocumentaryVisualExplainerContent ? "เลือกหัวข้อความรู้" : isVisualEntertainmentContent ? "เลือกแนวคิดภาพยนตร์สั้น" : isProductShowcaseContent ? "เลือกแนวทางนำเสนอสินค้า" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
+          {isCuriosityProductStory
+            ? "เลือกเรื่องชวนรู้และความเชื่อมโยงสินค้า"
+            : isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
+              ? "เลือกหัวข้อความรู้"
+              : isVisualEntertainmentContent
+                ? "เลือกแนวคิดภาพยนตร์สั้น"
+                : isProductShowcaseContent
+                  ? "เลือกแนวทางนำเสนอสินค้า"
+                  : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-700">
           {hasCompleteDrafts
@@ -110,11 +124,16 @@ export function StagedStoryConceptPicker(props: {
         value={chosenConceptId}
         onValueChange={setChosenConceptId}
         aria-label={
-            isProductInspiredContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
-            ? "เลือกหนึ่งไอเดียคอนเทนต์"
-            : isTipsKnowledgeContent
-              ? "เลือกหนึ่งหัวข้อความรู้"
-              : "เลือกหนึ่งแนวคิดรีวิว"
+          isCuriosityProductStory
+            ? "เลือกหนึ่งเรื่องชวนรู้"
+            : isProductInspiredContent ||
+                isVisualEntertainmentContent ||
+                isDocumentaryVisualExplainerContent ||
+                isProductShowcaseContent
+              ? "เลือกหนึ่งไอเดียคอนเทนต์"
+              : isTipsKnowledgeContent
+                ? "เลือกหนึ่งหัวข้อความรู้"
+                : "เลือกหนึ่งแนวคิดรีวิว"
         }
         className="mt-3"
         disabled={props.disabled || props.generationStatus === "generating"}
@@ -158,7 +177,14 @@ export function StagedStoryConceptPicker(props: {
                       ) : null}
                     </span>
                     <span className="mt-1 block text-xs font-semibold text-slate-800">
-                      {option.angle}
+                      {isCuriosityProductStory ? (
+                        <>
+                          <strong>{thai ? "ความเชื่อมโยงกับสินค้า: " : "Product link: "}</strong>
+                          {option.angle}
+                        </>
+                      ) : (
+                        option.angle
+                      )}
                     </span>
                   </span>
                 </span>

@@ -78,7 +78,10 @@ import {
   type StagedProductCrop,
   type StagedProductFidelity,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
-import type { MarketplaceAutoReviewEmotionalDirectionConfig } from "@shared/marketplaceAutoReview/emotionalDirection";
+import type {
+  MarketplaceAutoReviewEmotionalDirectionConfig,
+  MarketplaceAutoReviewTipsSubtone,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   isMarketplaceAutoContinuationStale,
@@ -351,6 +354,8 @@ export type StagedReviewState = {
     planRevision?: number;
     creativeMetadata?: {
       knowledgeTopic?: string;
+      contentSubTone?: MarketplaceAutoReviewTipsSubtone;
+      productIntegrationStrategy?: string;
       presentationStyle?: string;
       creativeFormat?: string;
       visualEntertainmentFormat?: string;
@@ -4171,6 +4176,7 @@ export function StagedCheckpointReviewPanel(props: {
             generatedShotCount={generatedStoryShotCount}
             generationStatus={storyGenerationStatus}
             contentMode={props.state?.storyPlan?.contentMode ?? "product_review"}
+            contentSubTone={props.state?.storyPlan?.creativeMetadata?.contentSubTone}
             disabled={!storyConceptSelectionAvailable || props.pending}
             onApply={(selectedConcept, autoContinue) =>
               props.onRetry({

@@ -26,6 +26,34 @@ describe("StagedStoryConceptPicker", () => {
     ).toBeTruthy();
   });
 
+  it("labels the concept angle as the product-link sentence for curiosity stories", () => {
+    render(
+      <StagedStoryConceptPicker
+        options={[
+          {
+            conceptId: "idea-1",
+            title: "เงาสะท้อนชวนสงสัย",
+            angle: "คำถามเรื่องของที่พกเชื่อมกับความจุที่ระบุบนขวด",
+            storySummary: "ตัวละครสงสัยกับเงา ก่อนคุยถึงของที่พกในแต่ละวัน",
+            dialoguePreview: "มิน: เงานั่นดูแปลกจัง\nพลอย: หรือเป็นของที่เราพกอยู่?",
+          },
+        ]}
+        planRevision={1}
+        contentMode="tips_knowledge_commerce"
+        contentSubTone="curiosity_product_story"
+        onApply={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("ความเชื่อมโยงกับสินค้า:")).toBeTruthy();
+    expect(
+      screen.getByText("คำถามเรื่องของที่พกเชื่อมกับความจุที่ระบุบนขวด")
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("radiogroup", { name: "เลือกหนึ่งเรื่องชวนรู้" })
+    ).toBeTruthy();
+  });
+
   it("shows full story and dialogue drafts before starting automatic storyboard production", () => {
     const onApply = vi.fn();
     render(
