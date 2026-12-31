@@ -253,6 +253,13 @@ button, input, textarea, select {
   overflow-wrap: anywhere;
 }
 
+.production-project-title.story-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 .production-project-summary {
   color: #475569;
   font-size: 12px;

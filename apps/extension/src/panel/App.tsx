@@ -382,6 +382,8 @@ interface AutoReviewProjectSummary {
   id: string;
   productId: string;
   productName: string;
+  hasProduct?: boolean;
+  storySummary?: string | null;
   thumbnailUrl: string | null;
   status: string;
   generatedImageCount: number | null;
@@ -7920,7 +7922,7 @@ export default function App() {
             <div className="auto-review-filter-row">
               <input
                 className="input"
-                placeholder="Search product name"
+                placeholder="Search product name or story"
                 value={autoReviewProjectSearch}
                 onChange={(event) => setAutoReviewProjectSearch(event.target.value)}
                 onKeyDown={(event) => {
@@ -7967,37 +7969,47 @@ export default function App() {
               <strong>Projects ({autoReviewProjects.length})</strong>
               <span className="muted">max 50</span>
             </div>
-            {autoReviewProjects.length > 0 ? autoReviewProjects.map((project) => (
-              <button
-                type="button"
-                className="production-project-card"
-                key={project.id}
-                onClick={() => run(() => loadAutoReviewProject(project.id))}
-              >
-                {project.thumbnailUrl ? (
-                  draggableProductImage({
-                    url: project.thumbnailUrl,
-                    alt: "",
-                    title: `product-review-${project.id}`,
-                    className: "production-project-thumb",
-                  })
-                ) : (
-                  <div className="production-project-thumb empty" />
-                )}
-                <span className="production-project-body">
-                  <span className="production-project-title">{project.productName || project.id}</span>
-                  <span className="muted">
-                    {project.status} | {project.generatedImageCount == null || project.shotsTotal == null
-                      ? "Shot image status unavailable"
-                      : `Images ${project.generatedImageCount}/${project.shotsTotal}`} | {project.uploadedVideoCount == null || project.shotsTotal == null
-                      ? "Video status unavailable"
-                      : project.shotsTotal === 0
-                        ? "No video shots"
-                        : `Videos ${project.uploadedVideoCount}/${project.shotsTotal} uploaded${project.uploadedVideoCount < project.shotsTotal ? ` · ${project.shotsTotal - project.uploadedVideoCount} pending` : " · complete"}`} | {formatDateTime(project.updatedAt)}
+            {autoReviewProjects.length > 0 ? autoReviewProjects.map((project) => {
+              const hasProduct = project.hasProduct ?? Boolean(project.productId && project.productId !== "N/A");
+              const storySummary = project.storySummary?.trim() || "";
+              const projectTitle = hasProduct ? project.productName || project.id : storySummary || project.id;
+              return (
+                <button
+                  type="button"
+                  className="production-project-card"
+                  key={project.id}
+                  onClick={() => run(() => loadAutoReviewProject(project.id))}
+                >
+                  {project.thumbnailUrl ? (
+                    draggableProductImage({
+                      url: project.thumbnailUrl,
+                      alt: "",
+                      title: `product-review-${project.id}`,
+                      className: "production-project-thumb",
+                    })
+                  ) : (
+                    <div className="production-project-thumb empty" />
+                  )}
+                  <span className="production-project-body">
+                    <span
+                      className={`production-project-title${!hasProduct && storySummary ? " story-summary" : ""}`}
+                      title={!hasProduct && storySummary ? storySummary : undefined}
+                    >
+                      {projectTitle}
+                    </span>
+                    <span className="muted">
+                      {project.status} | {project.generatedImageCount == null || project.shotsTotal == null
+                        ? "Shot image status unavailable"
+                        : `Images ${project.generatedImageCount}/${project.shotsTotal}`} | {project.uploadedVideoCount == null || project.shotsTotal == null
+                        ? "Video status unavailable"
+                        : project.shotsTotal === 0
+                          ? "No video shots"
+                          : `Videos ${project.uploadedVideoCount}/${project.shotsTotal} uploaded${project.uploadedVideoCount < project.shotsTotal ? ` · ${project.shotsTotal - project.uploadedVideoCount} pending` : " · complete"}`} | {formatDateTime(project.updatedAt)}
+                    </span>
                   </span>
-                </span>
-              </button>
-            )) : (
+                </button>
+              );
+            }) : (
               <div className="muted">{autoReviewProjectsBusy ? "Loading projects..." : "No Product Review projects found."}</div>
             )}
           </div>

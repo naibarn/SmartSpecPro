@@ -164,6 +164,39 @@ function countShotMediaProgress(metadataJson: unknown): {
   };
 }
 
+function productlessProjectStorySummary(metadataJson: unknown): string | null {
+  const metadata = record(metadataJson);
+  const stagedPipeline = record(metadata.stagedPipeline);
+  const stagedStoryboard = record(metadata.stagedSequentialStoryboard);
+  const legacyStoryboard = record(metadata.sequentialStoryboard);
+  const stagedShots = Array.isArray(stagedStoryboard.shots) ? stagedStoryboard.shots : [];
+  const legacyShots = Array.isArray(legacyStoryboard.shots) ? legacyStoryboard.shots : [];
+  const firstStagedShot = record(stagedShots[0]);
+  const firstLegacyShot = record(legacyShots[0]);
+
+  const candidates = [
+    record(stagedPipeline.plan).storySummary,
+    record(metadata.concept).storySummary,
+    legacyStoryboard.storySummary,
+    firstStagedShot.storySummary,
+    firstStagedShot.title,
+    firstLegacyShot.storySummary,
+    firstLegacyShot.title,
+  ];
+  return candidates.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim() ?? null;
+}
+
+function productlessProjectFirstShotImageUrl(metadataJson: unknown): string | null {
+  const metadata = record(metadataJson);
+  const stagedStoryboard = record(metadata.stagedSequentialStoryboard);
+  const legacyStoryboard = record(metadata.sequentialStoryboard);
+  const stagedShots = Array.isArray(stagedStoryboard.shots) ? stagedStoryboard.shots : [];
+  const legacyShots = Array.isArray(legacyStoryboard.shots) ? legacyStoryboard.shots : [];
+  const firstStagedImageUrl = toStringOrNull(record(stagedShots[0]).imageArtifactUrl)?.trim();
+  const firstLegacyImageUrl = toStringOrNull(record(legacyShots[0]).imageArtifactUrl)?.trim();
+  return firstStagedImageUrl || firstLegacyImageUrl || null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* 1. List auto review projects                                              */
 /* -------------------------------------------------------------------------- */
@@ -172,6 +205,8 @@ export interface AutoReviewProjectSummary {
   id: string;
   productId: string;
   productName: string;
+  hasProduct: boolean;
+  storySummary: string | null;
   thumbnailUrl: string | null;
   status: string;
   generatedImageCount: number | null;
@@ -245,15 +280,19 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
   const query = String(input.query ?? "").trim().toLowerCase();
   const projects = matchingRunRows
     .map((row): AutoReviewProjectSummary => {
+      const hasProduct = Boolean(row.productId);
       const product = row.productId
         ? productSummaryById.get(row.productId)
         : undefined;
       const { generatedImageCount, uploadedVideoCount, shotsTotal } = countShotMediaProgress(row.metadataJson);
+      const storySummary = hasProduct ? null : productlessProjectStorySummary(row.metadataJson);
       return {
         id: row.id,
         productId: row.productId ?? "N/A",
         productName: product?.productName ?? (row.productId ? "" : "ไม่มีสินค้า"),
-        thumbnailUrl: product?.thumbnailUrl ?? null,
+        hasProduct,
+        storySummary,
+        thumbnailUrl: product?.thumbnailUrl ?? (hasProduct ? null : productlessProjectFirstShotImageUrl(row.metadataJson)),
         status: row.status,
         generatedImageCount,
         uploadedVideoCount,
@@ -264,6 +303,7 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
     })
     .filter((project) => !query || [
       project.productName,
+      project.storySummary,
       project.id,
       project.status,
     ].join(" ").toLowerCase().includes(query))
