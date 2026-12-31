@@ -124,6 +124,92 @@ function uniqueText(values: unknown[]): string[] {
   );
 }
 
+function legacyVisualCreationInputDetails(
+  value: string
+): { label: string; value: string }[] | null {
+  const markers = [
+    { key: "topic", text: "Optional story topic or premise:" },
+    {
+      key: "formats",
+      text: "Selected creative format constraints (use only these formats):",
+    },
+    {
+      key: "dynamics",
+      text: "Selected narrative dynamics constraints (use only these devices):",
+    },
+    {
+      key: "guidance",
+      text: "Additional open-ended creative guidance:",
+    },
+  ] as const;
+  const found = markers
+    .map(marker => ({ ...marker, index: value.indexOf(marker.text) }))
+    .filter(marker => marker.index >= 0)
+    .sort((left, right) => left.index - right.index);
+  if (found.length === 0) return null;
+
+  const details: { label: string; value: string }[] = [];
+  const prefix = value.slice(0, found[0].index).trim();
+  if (prefix) details.push({ label: "คำแนะนำเพิ่มเติม", value: prefix });
+
+  let trailingIdeaGuidance = "";
+  for (const [index, marker] of found.entries()) {
+    const start = marker.index + marker.text.length;
+    const end = found[index + 1]?.index ?? value.length;
+    const section = value.slice(start, end).trim();
+    if (!section) continue;
+
+    if (marker.key === "topic") {
+      details.push({
+        label: "หัวข้อหรือประกายเรื่องที่ใช้เริ่มงาน",
+        value: section,
+      });
+    } else if (marker.key === "formats") {
+      const [selectedLine, ...remainingLines] = section.split(/\r?\n/);
+      details.push({
+        label: "รูปแบบการเล่าที่เลือก",
+        value: (selectedLine ?? "")
+          .split(",")
+          .map(format => format.trim())
+          .filter(Boolean)
+          .map(format => VISUAL_CREATIVE_FORMAT_LABELS[format] ?? format)
+          .join(" · "),
+      });
+      trailingIdeaGuidance = remainingLines.join("\n").trim();
+    } else if (marker.key === "dynamics") {
+      const [selectedLine, ...remainingLines] = section.split(/\r?\n/);
+      details.push({
+        label: "จังหวะเรื่องที่เลือก",
+        value: (selectedLine ?? "")
+          .split(",")
+          .map(dynamic => dynamic.trim())
+          .filter(Boolean)
+          .map(dynamic => VISUAL_NARRATIVE_DYNAMIC_LABELS[dynamic] ?? dynamic)
+          .join(" · "),
+      });
+      trailingIdeaGuidance = [
+        trailingIdeaGuidance,
+        remainingLines.join("\n").trim(),
+      ]
+        .filter(Boolean)
+        .join("\n");
+    } else {
+      details.push({ label: "คำแนะนำเพิ่มเติม", value: section });
+    }
+  }
+
+  if (
+    trailingIdeaGuidance &&
+    !found.some(marker => marker.key === "guidance")
+  ) {
+    details.push({
+      label: "รายละเอียดจากไอเดียที่เลือก",
+      value: trailingIdeaGuidance,
+    });
+  }
+  return details.filter(detail => detail.value).length > 0 ? details : null;
+}
+
 export function MarketplaceAutoReviewContentModeNotice(props: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
   tone?: string | null;
@@ -230,6 +316,7 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
       : "",
   ]).join(" · ");
   const creationInputs = props.creationInputs;
+  const legacyIdeaGuidance = cleanText(props.additionalIdeaGuidance);
   const creationInputDetails = creationInputs
     ? props.contentMode === "visual_entertainment"
       ? [
@@ -299,13 +386,12 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
                 : cleanText(creationInputs.mascot) || "ไม่ได้ระบุ",
           },
         ]
-    : cleanText(props.additionalIdeaGuidance)
-      ? [
-          {
-            label: "ข้อมูลที่ส่งให้ AI",
-            value: cleanText(props.additionalIdeaGuidance),
-          },
-        ]
+    : legacyIdeaGuidance
+      ? props.contentMode === "visual_entertainment"
+        ? legacyVisualCreationInputDetails(legacyIdeaGuidance) ?? [
+            { label: "ข้อมูลที่ส่งให้ AI", value: legacyIdeaGuidance },
+          ]
+        : [{ label: "ข้อมูลที่ส่งให้ AI", value: legacyIdeaGuidance }]
     : null;
 
   return (
