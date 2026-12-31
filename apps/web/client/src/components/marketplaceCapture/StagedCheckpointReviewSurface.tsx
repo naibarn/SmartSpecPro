@@ -1078,16 +1078,42 @@ export function StagedCheckpointReviewSurface(props: {
     );
     let uploadToken: string | null = null;
     try {
-      const init = await initShotMediaUploadMutation.mutateAsync({
-        runId,
-        shotId: input.shotId,
-        stage: input.stage,
-        fileName: input.file.name,
-        fileType: input.file.type || "application/octet-stream",
-        fileSizeBytes: input.file.size,
-        expectedStateDigest: stateDigest,
-        idempotencyKey,
-      });
+      // Uploads can be initiated after a worker updates the shot while the
+      // user is choosing a file. Read the latest digest immediately before
+      // creating the presigned upload, then recover once if another update
+      // lands in the small gap between this read and the mutation.
+      const getLatestStateDigest = async () => {
+        const refreshed = await stateQuery.refetch();
+        return refreshed.data?.stateDigest ?? "";
+      };
+      const createUpload = (expectedStateDigest: string) =>
+        initShotMediaUploadMutation.mutateAsync({
+          runId,
+          shotId: input.shotId,
+          stage: input.stage,
+          fileName: input.file.name,
+          fileType: input.file.type || "application/octet-stream",
+          fileSizeBytes: input.file.size,
+          expectedStateDigest,
+          idempotencyKey,
+        });
+      const init = await (async () => {
+        let expectedStateDigest = await getLatestStateDigest();
+        if (!expectedStateDigest) {
+          throw new Error(
+            "ยังโหลดสถานะช็อตล่าสุดไม่สำเร็จ กรุณารีเฟรชแล้วลองอีกครั้ง"
+          );
+        }
+        try {
+          return await createUpload(expectedStateDigest);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          if (!message.includes("staged_state_drift")) throw error;
+          expectedStateDigest = await getLatestStateDigest();
+          if (!expectedStateDigest) throw error;
+          return await createUpload(expectedStateDigest);
+        }
+      })();
       uploadToken = init.uploadToken;
       await putMarketplaceShotMediaToR2(
         input.file,
