@@ -1598,6 +1598,22 @@ export const marketplaceCaptureRouter = router({
               .optional()
               .nullable(),
             targetAudience: z.string().trim().max(1200).optional(),
+            creationInputs: z
+              .object({
+                topic: z.string().trim().max(1200).nullable().optional(),
+                researchContext: z.string().trim().max(500).nullable().optional(),
+                knowledgeFormats: z
+                  .array(z.string().trim().min(1).max(80))
+                  .max(20)
+                  .optional(),
+                knowledgeDomains: z
+                  .array(z.string().trim().min(1).max(80))
+                  .max(60)
+                  .optional(),
+                mascot: z.string().trim().max(200).nullable().optional(),
+              })
+              .optional()
+              .nullable(),
             reviewTone: z
               .enum([
                 "warm_honest",

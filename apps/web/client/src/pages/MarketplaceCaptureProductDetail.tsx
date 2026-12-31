@@ -6811,6 +6811,20 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent,
         requiredRoles,
         contentMode: autoReviewContentMode,
+        ...(autoReviewContentMode === "documentary_visual_explainer"
+          ? {
+              creationInputs: {
+                topic: documentaryVisualExplainerTopic.trim() || null,
+                researchContext:
+                  documentaryVisualExplainerResearchScope
+                    .trim()
+                    .slice(0, 500) || null,
+                knowledgeFormats: documentaryVisualExplainerFormats,
+                knowledgeDomains: documentaryVisualExplainerDomains,
+                mascot: documentaryMascotName,
+              },
+            }
+          : {}),
         ...(creationIntent === "auto_review_video" || creationIntent === "video"
           ? { hookIntensity, ...(hookConceptCount === 5 ? { hookConceptCount: 5 as const } : {}) }
           : {}),

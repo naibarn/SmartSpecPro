@@ -495,6 +495,14 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   // every non-staged run (nothing there reads them).
   shotDurationSeconds?: number | null;
   shotCount?: number | "auto" | null;
+  /** User-entered documentary setup values shown later in the job history. */
+  creationInputs?: {
+    topic?: string | null;
+    researchContext?: string | null;
+    knowledgeFormats?: string[] | null;
+    knowledgeDomains?: string[] | null;
+    mascot?: string | null;
+  } | null;
 };
 
 type ResolvedMarketplaceAutoReviewReferenceAnchors = {
@@ -534,6 +542,13 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
   // above — staged-pipeline-only, absent for every other run.
   shotDurationSeconds?: number | null;
   shotCount?: number | "auto" | null;
+  creationInputs?: {
+    topic: string | null;
+    researchContext: string | null;
+    knowledgeFormats: string[];
+    knowledgeDomains: string[];
+    mascot: string | null;
+  };
 };
 
 type AuthContext = { userId: number; tenantId?: string };
@@ -6569,6 +6584,9 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   const creativePresets = normalizeAutoReviewCreativePresetSelections(
     params.referenceAnchors?.creativePresets
   );
+  const creationInputs = normalizeMarketplaceAutoReviewCreationInputs(
+    params.referenceAnchors?.creationInputs
+  );
   const characterImageUrl =
     cleanText(params.referenceAnchors?.characterImageUrl) || null;
   const environmentImageUrl =
@@ -6741,6 +6759,7 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     ...(emotionalDirection ? { emotionalDirection } : {}),
     storytellingStructure,
     creativePresets,
+    ...(creationInputs ? { creationInputs } : {}),
     excludePromotionalContent:
       params.referenceAnchors?.excludePromotionalContent !== false,
     requiredRoles,
@@ -7857,6 +7876,9 @@ function referenceAnchorsInputSnapshot(
   value: unknown
 ): Record<string, unknown> {
   const anchors = asRecord(value);
+  const creationInputs = normalizeMarketplaceAutoReviewCreationInputs(
+    anchors.creationInputs
+  );
   const lockPolicy = asRecord(anchors.lockPolicy);
   const emotionalDirection = normalizeEmotionalDirectionConfig(
     anchors.emotionalDirection
@@ -7917,6 +7939,7 @@ function referenceAnchorsInputSnapshot(
     creativePresets: normalizeAutoReviewCreativePresetSelections(
       anchors.creativePresets
     ),
+    ...(creationInputs ? { creationInputs } : {}),
     ...(typeof anchors.excludePromotionalContent === "boolean"
       ? { excludePromotionalContent: anchors.excludePromotionalContent }
       : {}),
@@ -7951,6 +7974,42 @@ function referenceAnchorsInputSnapshot(
         lockPolicy.allowEnvironmentReplacement === true,
     }),
   });
+}
+
+function normalizeMarketplaceAutoReviewCreationInputs(
+  value: unknown
+): {
+  topic: string | null;
+  researchContext: string | null;
+  knowledgeFormats: string[];
+  knowledgeDomains: string[];
+  mascot: string | null;
+} | null {
+  const inputs = asRecord(value);
+  const topic = cleanText(inputs.topic).slice(0, 1200) || null;
+  const researchContext =
+    cleanText(inputs.researchContext).slice(0, 500) || null;
+  const knowledgeFormats = Array.isArray(inputs.knowledgeFormats)
+    ? Array.from(
+        new Set(inputs.knowledgeFormats.map(cleanText).filter(Boolean))
+      ).slice(0, 20)
+    : [];
+  const knowledgeDomains = Array.isArray(inputs.knowledgeDomains)
+    ? Array.from(
+        new Set(inputs.knowledgeDomains.map(cleanText).filter(Boolean))
+      ).slice(0, 60)
+    : [];
+  const mascot = cleanText(inputs.mascot).slice(0, 200) || null;
+  if (
+    !topic &&
+    !researchContext &&
+    knowledgeFormats.length === 0 &&
+    knowledgeDomains.length === 0 &&
+    !mascot
+  ) {
+    return null;
+  }
+  return { topic, researchContext, knowledgeFormats, knowledgeDomains, mascot };
 }
 
 function buildMarketplaceAutoReviewInputSnapshot(params: {
@@ -21665,6 +21724,10 @@ function serializeRun(
           metadata.planningArchitectureVersion ?? null,
         resolvedAudioStrategy: metadata.resolvedAudioStrategy ?? null,
         referenceAnchors: metadata.referenceAnchors ?? null,
+        additionalIdeaGuidance:
+          typeof metadata.additionalIdeaGuidance === "string"
+            ? metadata.additionalIdeaGuidance.slice(0, 4000)
+            : null,
         ...(characterSeriesIds.length > 0 ? { characterSeriesIds } : {}),
         imageAttemptReviews: summarizeImageAttemptReviewsForUi(metadata),
         storyboardGridUrl: metadata.storyboardGridUrl ?? null,

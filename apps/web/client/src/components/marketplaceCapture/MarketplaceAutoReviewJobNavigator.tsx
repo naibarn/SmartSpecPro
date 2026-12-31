@@ -20,7 +20,12 @@ import {
   AuthenticatedMediaVideo,
 } from "@/components/media/AuthenticatedMediaImage";
 import { Button } from "@astryxdesign/core/Button";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { HStack } from "@astryxdesign/core/HStack";
+import {
+  MetadataList,
+  MetadataListItem,
+} from "@astryxdesign/core/MetadataList";
 import { Token } from "@astryxdesign/core/Token";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -35,6 +40,11 @@ import {
   resolveMarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewContentMode,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
+import {
+  getDocumentaryKnowledgeDomainLabel,
+  getDocumentaryKnowledgeFormatLabel,
+} from "@shared/marketplaceAutoReview/documentaryVisualExplainer";
+import { getAutoReviewCreativePreset } from "@shared/hyperframes/autoReviewCreativePresets";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 
 export type MarketplaceAutoReviewJobSummary = Record<string, any>;
@@ -178,6 +188,162 @@ function runTonePresentation(run: MarketplaceAutoReviewJobSummary): {
       : MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(emotion => emotion.id === tone)
           ?.label ?? tone;
   return { label: `โทน: ${toneLabel}`, color: "blue" };
+}
+
+function runCreationDetails(
+  run: MarketplaceAutoReviewJobSummary
+): { label: string; value: string }[] {
+  const metadata =
+    run.metadataJson && typeof run.metadataJson === "object"
+      ? run.metadataJson
+      : {};
+  const anchors =
+    metadata.referenceAnchors && typeof metadata.referenceAnchors === "object"
+      ? metadata.referenceAnchors
+      : {};
+  const details: { label: string; value: string }[] = [];
+  const add = (label: string, value: unknown) => {
+    if (typeof value === "string" && value.trim()) {
+      details.push({ label, value: value.trim() });
+    }
+  };
+
+  const creationInputs =
+    anchors.creationInputs && typeof anchors.creationInputs === "object"
+      ? anchors.creationInputs
+      : null;
+  if (creationInputs) {
+    add("หัวข้อ/คำถาม", creationInputs.topic);
+    add("บริบทการค้นคว้า", creationInputs.researchContext);
+    if (
+      Array.isArray(creationInputs.knowledgeFormats) &&
+      creationInputs.knowledgeFormats.length > 0
+    ) {
+      details.push({
+        label: "รูปแบบความรู้",
+        value: creationInputs.knowledgeFormats
+          .map((format: unknown) =>
+            getDocumentaryKnowledgeFormatLabel(String(format))
+          )
+          .join(" · "),
+      });
+    }
+    if (
+      Array.isArray(creationInputs.knowledgeDomains) &&
+      creationInputs.knowledgeDomains.length > 0
+    ) {
+      details.push({
+        label: "หมวดความรู้",
+        value: creationInputs.knowledgeDomains
+          .map((domain: unknown) =>
+            getDocumentaryKnowledgeDomainLabel(String(domain))
+          )
+          .join(" · "),
+      });
+    }
+    add(
+      "Mascot ผู้ช่วยภาพ",
+      creationInputs.mascot === "auto"
+        ? "ให้ AI สร้างให้เหมาะกับเรื่อง"
+        : creationInputs.mascot
+    );
+  }
+
+  add(
+    "กลุ่มผู้ชม",
+    anchors.targetAudience ?? anchors.tipsKnowledge?.targetAudience
+  );
+  add(
+    "รูปแบบ",
+    anchors.reviewFormat === "drama_tie_in"
+      ? "เชื่อมโยงซีรีส์"
+      : anchors.reviewFormat
+  );
+  const visualStyleLabels: Record<string, string> = {
+    supernatural: "เหนือจริง",
+    magic: "เวทมนตร์",
+    futuristic: "โลกอนาคต",
+    graphic_explainer: "กราฟิกอธิบาย",
+  };
+  add(
+    "แนวภาพ",
+    typeof anchors.visualStyle === "string"
+      ? visualStyleLabels[anchors.visualStyle] ?? anchors.visualStyle
+      : undefined
+  );
+  add(
+    "โครงเรื่อง",
+    typeof anchors.storytellingStructure === "string"
+      ? anchors.storytellingStructure.replaceAll("_", " ")
+      : undefined
+  );
+  const characterModeLabels: Record<string, string> = {
+    product_only: "เน้นสินค้า ไม่มีผู้พูด",
+    hands_only: "เห็นเฉพาะมือ",
+    described_character: "ตัวละครตามคำบรรยาย",
+    uploaded_reference: "ใช้ภาพอ้างอิงตัวละคร",
+  };
+  add(
+    "ตัวละคร/ผู้พูด",
+    typeof anchors.characterMode === "string"
+      ? characterModeLabels[anchors.characterMode] ?? anchors.characterMode
+      : undefined
+  );
+  add("รายละเอียดตัวละคร", anchors.characterBrief);
+  if (
+    Array.isArray(anchors.creativePresets) &&
+    anchors.creativePresets.length > 0
+  ) {
+    const presetLabels = anchors.creativePresets
+      .map((selection: { presetId?: unknown }) =>
+        typeof selection?.presetId === "string"
+          ? getAutoReviewCreativePreset(selection.presetId)?.thaiLabel ??
+            selection.presetId
+          : ""
+      )
+      .filter(Boolean);
+    if (presetLabels.length > 0) {
+      details.push({
+        label: "แนวทางที่เลือก",
+        value: presetLabels.join(" · "),
+      });
+    }
+  }
+  const productDemoLabels: Record<string, string> = {
+    auto: "ให้ระบบเลือก",
+    required: "ต้องแสดงการใช้สินค้า",
+    none: "ไม่เน้นการสาธิตสินค้า",
+  };
+  add(
+    "การสาธิตสินค้า",
+    typeof anchors.productDemoMode === "string"
+      ? productDemoLabels[anchors.productDemoMode] ?? anchors.productDemoMode
+      : undefined
+  );
+  if (typeof anchors.excludePromotionalContent === "boolean") {
+    details.push({
+      label: "หลีกเลี่ยงเนื้อหาโปรโมต",
+      value: anchors.excludePromotionalContent ? "ใช่" : "ไม่",
+    });
+  }
+  if (typeof anchors.shotCount === "number" || anchors.shotCount === "auto") {
+    details.push({
+      label: "จำนวนช็อต",
+      value:
+        anchors.shotCount === "auto" ? "ให้ระบบเลือก" : String(anchors.shotCount),
+    });
+  }
+  if (typeof anchors.shotDurationSeconds === "number") {
+    details.push({
+      label: "ความยาวต่อช็อต",
+      value: `${anchors.shotDurationSeconds} วินาที`,
+    });
+  }
+
+  if (!creationInputs) {
+    add("ข้อมูลที่ส่งให้ระบบ", metadata.additionalIdeaGuidance);
+  }
+  return details;
 }
 
 function runTimestamp(run: MarketplaceAutoReviewJobSummary): number {
@@ -1125,6 +1291,7 @@ export function MarketplaceAutoReviewJobNavigator({
               jobTitle(run);
             const contentMode = runContentModePresentation(run);
             const tone = runTonePresentation(run);
+            const creationDetails = runCreationDetails(run);
             return (
               <li key={runId} className="relative">
                 <div
@@ -1402,6 +1569,31 @@ export function MarketplaceAutoReviewJobNavigator({
                     />
                   ) : null}
                 </div>
+                {creationDetails.length > 0 ? (
+                  <VStack as="section" gap={1}>
+                    <Collapsible
+                      defaultIsOpen={false}
+                      trigger={
+                        <Text type="label">
+                          ดูตัวเลือกและข้อมูลตอนสร้าง ({creationDetails.length})
+                        </Text>
+                      }
+                    >
+                      <MetadataList columns="single" label={{ position: "top" }}>
+                        {creationDetails.map(detail => (
+                          <MetadataListItem
+                            key={detail.label}
+                            label={detail.label}
+                          >
+                            <Text type="body" wordBreak="break-word">
+                              {detail.value}
+                            </Text>
+                          </MetadataListItem>
+                        ))}
+                      </MetadataList>
+                    </Collapsible>
+                  </VStack>
+                ) : null}
                 {allProducts && hasVideoPreview && onMarkVideoManuallyPosted && manualPostActions.length > 0 ? (
                   <VStack as="section" gap={1}>
                     {manualPostActions.map(action => {
