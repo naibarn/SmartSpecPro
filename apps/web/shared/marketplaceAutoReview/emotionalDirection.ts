@@ -53,6 +53,12 @@ export const MARKETPLACE_AUTO_REVIEW_CONTENT_MODES = [
 ] as const;
 export type MarketplaceAutoReviewContentMode =
   (typeof MARKETPLACE_AUTO_REVIEW_CONTENT_MODES)[number];
+export const MARKETPLACE_AUTO_REVIEW_PRODUCT_CONTENT_MODES = [
+  "product_review",
+  "product_inspired",
+  "tips_knowledge_commerce",
+  "product_showcase",
+] as const satisfies readonly MarketplaceAutoReviewContentMode[];
 
 export const MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS: ReadonlyArray<{
   title: string;

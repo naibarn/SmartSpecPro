@@ -42,7 +42,9 @@ describe("Marketplace Auto Review run list content filters", () => {
       { userId: 42, tenantId: "tenant-1" }
     );
 
-    expect(capture.whereSql()).toContain("NOT IN ('product_review', 'product_showcase')");
+    expect(capture.whereSql()).toContain(
+      "NOT IN ('product_review', 'product_inspired', 'tips_knowledge_commerce', 'product_showcase')"
+    );
   });
 
   it("groups Product Showcase with product-review jobs in the server-side listing", async () => {
@@ -53,7 +55,9 @@ describe("Marketplace Auto Review run list content filters", () => {
       { userId: 42, tenantId: "tenant-1" }
     );
 
-    expect(capture.whereSql()).toContain("IN ('product_review', 'product_showcase')");
+    expect(capture.whereSql()).toContain(
+      "IN ('product_review', 'product_inspired', 'tips_knowledge_commerce', 'product_showcase')"
+    );
     expect(capture.whereSql()).not.toContain("<> 'product_review'");
   });
 

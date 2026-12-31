@@ -173,6 +173,7 @@ import {
 } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
 import {
   MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_CONTENT_MODES,
   normalizeEmotionalDirectionConfig,
   resolveMarketplaceAutoReviewStorytellingStructure,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
@@ -24628,6 +24629,7 @@ export async function listMarketplaceAutoReviewRuns(
     socialChannel?: "facebook" | "instagram";
     pageId?: number;
     contentMode?: MarketplaceAutoReviewContentMode;
+    /** Kept for API compatibility; groups all product-content modes together. */
     includeProductShowcase?: boolean;
     excludeProductReview?: boolean;
     scheduledOnly?: boolean;
@@ -24651,6 +24653,9 @@ export async function listMarketplaceAutoReviewRuns(
   const validContentModes = sql.join(
     MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(mode => sql`${mode}`),
     sql`, `
+  );
+  const productContentModes = sql.raw(
+    MARKETPLACE_AUTO_REVIEW_PRODUCT_CONTENT_MODES.map(mode => `'${mode}'`).join(", ")
   );
   const resolvedContentMode = sql`COALESCE(
     CASE
@@ -24746,11 +24751,11 @@ export async function listMarketplaceAutoReviewRuns(
           : undefined,
         input.contentMode
           ? input.includeProductShowcase && input.contentMode === "product_review"
-            ? sql`${resolvedContentMode} IN ('product_review', 'product_showcase')`
+            ? sql`${resolvedContentMode} IN (${productContentModes})`
             : sql`${resolvedContentMode} = ${input.contentMode}`
           : undefined,
         input.excludeProductReview
-          ? sql`${resolvedContentMode} NOT IN ('product_review', 'product_showcase')`
+          ? sql`${resolvedContentMode} NOT IN (${productContentModes})`
           : undefined,
         input.scheduledOnly
           ? exists(

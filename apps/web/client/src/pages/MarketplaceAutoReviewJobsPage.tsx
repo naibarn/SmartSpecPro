@@ -32,6 +32,7 @@ import { trpc } from "@/lib/trpc";
 import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "@shared/marketplaceAutoReview/productContext";
 import {
   MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
+  MARKETPLACE_AUTO_REVIEW_PRODUCT_CONTENT_MODES,
   type MarketplaceAutoReviewContentMode,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 
@@ -127,6 +128,7 @@ export default function MarketplaceAutoReviewJobsPage({
         : selectedContentMode === ALL_CONTENT_MODES || selectedContentMode === "product_review"
           ? undefined
           : selectedContentMode,
+      // Keep all product-focused modes in the product-content results page.
       includeProductShowcase: isProductReviewPage,
       excludeProductReview: !isProductReviewPage,
       scheduledOnly: scheduledOnly || undefined,
@@ -201,8 +203,8 @@ export default function MarketplaceAutoReviewJobsPage({
     <AppPage
       title={isProductReviewPage ? "งานรีวิวสินค้า" : "งานคอนเทนต์อื่น"}
       description={isProductReviewPage
-        ? "รวมงานรีวิวสินค้าและ Product Showcase เรียงจากงานที่สร้างล่าสุด"
-        : "รวมงานคอนเทนต์ทุกประเภท ยกเว้นงานรีวิวสินค้าและ Product Showcase เรียงจากงานที่สร้างล่าสุด"}
+        ? "รวมงานคอนเทนต์สินค้า: รีวิวสินค้า, Product Showcase, Content จากสินค้า และ Tips & Knowledge เรียงจากงานที่สร้างล่าสุด"
+        : "รวมงานคอนเทนต์อื่น เช่น Visual Entertainment และ Documentary & Visual Explainer โดยไม่รวมกลุ่มคอนเทนต์สินค้า เรียงจากงานที่สร้างล่าสุด"}
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
         { label: isProductReviewPage ? "งานรีวิวสินค้า" : "งานคอนเทนต์อื่น" },
@@ -517,8 +519,9 @@ export default function MarketplaceAutoReviewJobsPage({
                     </SelectItem>
                     {MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.filter(
                       contentMode =>
-                        contentMode !== "product_review" &&
-                        contentMode !== "product_showcase"
+                        !MARKETPLACE_AUTO_REVIEW_PRODUCT_CONTENT_MODES.some(
+                          productContentMode => productContentMode === contentMode
+                        )
                     ).map(contentMode => (
                       <SelectItem key={contentMode} value={contentMode}>
                         {CONTENT_MODE_LABELS[contentMode]}
@@ -539,8 +542,8 @@ export default function MarketplaceAutoReviewJobsPage({
         </h2>
         <p className="mt-1 leading-6">
           {isProductReviewPage
-            ? "หน้านี้แสดงงานรีวิวสินค้าและ Product Showcase เลือกกรองตามสินค้า ชื่อซีรีส์ และช่องทาง Social ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"
-            : "หน้านี้แสดงงานคอนเทนต์ทุกประเภท ยกเว้นรีวิวสินค้าและ Product Showcase เลือกกรองตามสินค้า ชื่อซีรีส์ ช่องทาง Social และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"}
+            ? "หน้านี้แสดงงานคอนเทนต์สินค้า ได้แก่ รีวิวสินค้า, Product Showcase, Content จากสินค้า และ Tips & Knowledge เลือกกรองตามสินค้า ชื่อซีรีส์ และช่องทาง Social ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"
+            : "หน้านี้แสดงงานคอนเทนต์อื่น เช่น Visual Entertainment และ Documentary & Visual Explainer โดยไม่รวมกลุ่มคอนเทนต์สินค้า เลือกกรองตามชื่อซีรีส์ ช่องทาง Social และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"}
         </p>
       </section>
       <MarketplaceAutoReviewJobNavigator
