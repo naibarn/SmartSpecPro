@@ -363,9 +363,6 @@ function runCreationDetails(
     });
   }
 
-  if (!creationInputs) {
-    add("ข้อมูลที่ส่งให้ระบบ", metadata.additionalIdeaGuidance);
-  }
   return details;
 }
 

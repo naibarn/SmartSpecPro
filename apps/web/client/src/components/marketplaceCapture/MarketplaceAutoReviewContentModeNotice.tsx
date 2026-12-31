@@ -210,6 +210,75 @@ function legacyVisualCreationInputDetails(
   return details.filter(detail => detail.value).length > 0 ? details : null;
 }
 
+function legacyDocumentaryCreationInputDetails(
+  value: string
+): { label: string; value: string }[] | null {
+  const marker = "DOCUMENTARY_RESEARCH_CONTEXT_JSON:";
+  const contextLine = value
+    .split(/\r?\n/)
+    .find(line => line.trimStart().startsWith(marker));
+  if (!contextLine) return null;
+
+  let context: Record<string, unknown>;
+  try {
+    context = JSON.parse(
+      contextLine.slice(contextLine.indexOf(marker) + marker.length).trim()
+    ) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  const guidanceLine = (label: string) => {
+    const prefix = `${label}:`;
+    return (
+      value
+        .split(/\r?\n/)
+        .find(line => line.trimStart().startsWith(prefix))
+        ?.trimStart()
+        .slice(prefix.length)
+        .trim() ?? ""
+    );
+  };
+  const topic = cleanText(context.topic, guidanceLine("Selected research idea"));
+  const researchContext = cleanText(
+    context.researchScope,
+    guidanceLine("Research context")
+  );
+  const knowledgeFormat = cleanText(
+    context.knowledgeFormat,
+    guidanceLine("Knowledge format")
+  );
+  const knowledgeDomain = cleanText(
+    context.knowledgeDomain,
+    guidanceLine("Knowledge area")
+  );
+  const details = [
+    ...(topic
+      ? [{ label: "หัวข้อหรือไอเดียที่ใช้เริ่มงาน", value: topic }]
+      : []),
+    ...(researchContext
+      ? [{ label: "บริบทการค้นคว้า", value: researchContext }]
+      : []),
+    ...(knowledgeFormat
+      ? [
+          {
+            label: "รูปแบบความรู้ที่เลือก",
+            value: getDocumentaryKnowledgeFormatLabel(knowledgeFormat),
+          },
+        ]
+      : []),
+    ...(knowledgeDomain
+      ? [
+          {
+            label: "หมวดความรู้ที่เลือก",
+            value: getDocumentaryKnowledgeDomainLabel(knowledgeDomain),
+          },
+        ]
+      : []),
+  ];
+  return details.length > 0 ? details : null;
+}
+
 export function MarketplaceAutoReviewContentModeNotice(props: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
   tone?: string | null;
@@ -389,9 +458,24 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
     : legacyIdeaGuidance
       ? props.contentMode === "visual_entertainment"
         ? legacyVisualCreationInputDetails(legacyIdeaGuidance) ?? [
-            { label: "ข้อมูลที่ส่งให้ AI", value: legacyIdeaGuidance },
+            {
+              label: "ข้อมูลตั้งต้น",
+              value: "งานนี้ไม่มีข้อมูลตัวเลือกแยกฟิลด์ที่บันทึกไว้",
+            },
           ]
-        : [{ label: "ข้อมูลที่ส่งให้ AI", value: legacyIdeaGuidance }]
+        : props.contentMode === "documentary_visual_explainer"
+          ? legacyDocumentaryCreationInputDetails(legacyIdeaGuidance) ?? [
+              {
+                label: "ข้อมูลตั้งต้น",
+                value: "งานนี้ไม่มีข้อมูลตัวเลือกแยกฟิลด์ที่บันทึกไว้",
+              },
+            ]
+          : [
+              {
+                label: "ข้อมูลตั้งต้น",
+                value: "งานนี้ไม่มีข้อมูลตัวเลือกแยกฟิลด์ที่บันทึกไว้",
+              },
+            ]
     : null;
 
   return (
