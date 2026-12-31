@@ -545,14 +545,17 @@ export function selectStagedLeadCast(
   return [host, guest].filter((member): member is StagedCastMember => !!member);
 }
 
-/** Resolve the dialogue roster for a content mode. Visual Entertainment uses
- * the selected adult cast count as the voice count; other staged content keeps
- * the existing host/guest product-review contract. */
+/** Resolve the dialogue roster for a content mode. Visual Entertainment and
+ * Documentary & Visual Explainer use every selected adult as an eligible
+ * speaker; product-review flows retain the host/guest contract. */
 export function selectStagedDialogueCast(
   cast: StagedCastMember[] | null | undefined,
   contentMode: MarketplaceAutoReviewContentMode = "product_review"
 ): StagedCastMember[] {
-  if (contentMode === "visual_entertainment") {
+  if (
+    contentMode === "visual_entertainment" ||
+    contentMode === "documentary_visual_explainer"
+  ) {
     return (cast ?? []).filter(member => !isStagedCastMemberMinor(member));
   }
   return selectStagedLeadCast(cast);
@@ -3293,7 +3296,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "บทพูดภาษาไทยต้องเป็นบทสนทนาธรรมชาติที่ขับเคลื่อนด้วยตัวละครที่ผู้ใช้เลือกทุกคน แต่ละคนต้องมีบทพูดอย่างน้อยหนึ่งครั้งตลอดเรื่อง และมีช่วงโต้ตอบกันระหว่างตัวละครอย่างน้อยสองคน ผู้บรรยายใช้เสริมได้แต่ห้ามแทนบทพูดของตัวละคร ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า"
           : "บทพูดภาษาไทยถ้ามีให้เป็นธรรมชาติและเข้ากับตัวละครกับเหตุการณ์ ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า และสามารถใช้ผู้บรรยายหรือเล่าด้วยภาพโดยไม่มีบทพูดได้"
         : isDocumentaryVisualExplainerContent
-          ? "บทบรรยายภาษาไทยต้องอธิบายความรู้ด้วยภาษาพูดที่เข้าใจง่าย ถูกต้องตามแหล่งอ้างอิง และพอดีกับเวลาช็อต ให้ mascot หรือผู้บรรยายเล่าได้โดยไม่ทำให้ข้อเท็จจริงกลายเป็นเรื่องเล่น"
+          ? "บทพูดภาษาไทยต้องอธิบายความรู้ด้วยภาษาพูดที่เข้าใจง่าย ถูกต้องตามแหล่งอ้างอิง และพอดีกับเวลาช็อต ใช้ผู้บรรยายหรือบทสนทนาตัวละครตามวิธีเล่าที่เลือก; เมื่อให้ตัวละครพูด ต้องระบุผู้พูดทุกบรรทัดผ่าน dialogueTurns และ castId ที่ตรงกับ Cast Roster ห้ามปล่อยบทพูดตัวละครเป็นข้อความไม่ระบุผู้พูด"
         : isProductInspiredContent
         ? "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือประโยคแนะนำแบบโฆษณา ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : isTipsKnowledgeContent
@@ -3304,7 +3307,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "Use natural character dialogue driven by every adult character the user selected. Every selected adult must speak at least once across the full story, and include at least one natural exchange between two or more selected characters. Narration may supplement dialogue but must not replace the selected characters' lines. Product explanation is optional."
           : "Dialogue, when useful, should sound natural for the character and story event. Product explanation is optional; narrator-led, hybrid, and visual-only storytelling are all valid."
         : isDocumentaryVisualExplainerContent
-          ? "Narration should explain the researched knowledge in clear, natural language, stay faithful to cited evidence, and fit the shot duration. The mascot or an off-screen narrator may explain; do not turn factual claims into fictional certainty."
+          ? "Spoken lines should explain the researched knowledge in clear, natural language, stay faithful to cited evidence, and fit the shot duration. Use narration or character dialogue according to the selected narration mode; when a character speaks, assign every line through dialogueTurns using the exact castId from the Cast Roster. Never leave character dialogue unattributed. Do not turn factual claims into fictional certainty."
         : isProductInspiredContent
         ? "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic advertising advice. Each line should respond to what the other person said or did."
         : isTipsKnowledgeContent

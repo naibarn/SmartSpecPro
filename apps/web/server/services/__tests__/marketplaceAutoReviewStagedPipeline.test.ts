@@ -866,6 +866,88 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     expect(plannerPrompts).toContain("GENERATED CHARACTER MODE");
     expect(plannerPrompts).toContain("speaker-named transcript");
   });
+
+  it("keeps Documentary character dialogue attributed when cast roles are support", async () => {
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        storySummary: "สุธีและสุชาดาอธิบายการลงเขาอย่างปลอดภัย",
+        conceptOptions: [],
+        creativeMetadata: { narrationMode: "บทสนทนาตัวละครพร้อมภาพอธิบาย" },
+        shots: [
+          {
+            shotId: 1,
+            title: "ทางเลือกตามระบบเกียร์",
+            storySummary: "เปรียบเทียบการใช้เกียร์ต่ำก่อนลงเขา",
+            visualSummary: "สุธีชี้แผนภาพสองฝั่ง สุชาดาอธิบาย",
+            productInShot: false,
+            movementDirection: "แผนภาพกางออกเป็นสองฝั่ง",
+            dialogue: "เกียร์ธรรมดาให้เลือกเกียร์ต่ำไว้ก่อนลง ส่วนเกียร์ออโต้ก็เลือกช่วงหรือโหมดต่ำตามที่รถรองรับ",
+            dialogueTurns: [
+              {
+                castId: "cast-2",
+                line: "เกียร์ธรรมดาให้เลือกเกียร์ต่ำไว้ก่อนลง ส่วนเกียร์ออโต้ก็เลือกช่วงหรือโหมดต่ำตามที่รถรองรับ",
+              },
+            ],
+            castInShot: ["cast-1", "cast-2"],
+          },
+          {
+            shotId: 2,
+            title: "จบคำอธิบาย",
+            storySummary: "ทั้งคู่สรุปภาพเปรียบเทียบ",
+            visualSummary: "สุธีและสุชาดายืนข้างแผนภาพ",
+            productInShot: false,
+            movementDirection: "แผนภาพหยุดนิ่ง",
+            castInShot: ["cast-1", "cast-2"],
+          },
+        ],
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        reviews: [
+          { shotId: 1, verdict: "natural", issue: "none" },
+          { shotId: 2, verdict: "natural", issue: "none" },
+        ],
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-documentary-dialogue",
+      userId: 1,
+      tenantId: "t1",
+      referenceManifestHash: "refs-documentary-dialogue",
+      product: { productId: "N/A", productName: "ไม่มีสินค้า", imageUrls: [] },
+      contentMode: "documentary_visual_explainer",
+      additionalIdeaGuidance: "สารคดีภาพอธิบายด้วยบทสนทนาของตัวละคร",
+      cast: [
+        { castId: "cast-1", name: "สุธี", source: "uploaded", role: "support", imageIndex: 1 },
+        { castId: "cast-2", name: "สุชาดา", source: "uploaded", role: "support", imageIndex: 2 },
+      ],
+      shotCount: 2,
+      skipConceptSelection: true,
+      model: "gpt-4o",
+    });
+
+    expect(plan.conversationMode).toBe("two_person_conversation");
+    expect(plan.shots[0]?.dialogue).toBe(
+      "สุชาดา: เกียร์ธรรมดาให้เลือกเกียร์ต่ำไว้ก่อนลง ส่วนเกียร์ออโต้ก็เลือกช่วงหรือโหมดต่ำตามที่รถรองรับ"
+    );
+    expect(plan.shots[0]?.dialogueTurns).toEqual([
+      {
+        castId: "cast-2",
+        speakerName: "สุชาดา",
+        line: "เกียร์ธรรมดาให้เลือกเกียร์ต่ำไว้ก่อนลง ส่วนเกียร์ออโต้ก็เลือกช่วงหรือโหมดต่ำตามที่รถรองรับ",
+      },
+    ]);
+    const plannerPrompt = vi.mocked(callLLMStructured).mock.calls.slice(-2)[0]?.[0]?.systemPrompt;
+    expect(plannerPrompt).toContain("บทสนทนาตัวละคร");
+    expect(plannerPrompt).toContain('castId "cast-1": สุธี');
+    expect(plannerPrompt).toContain('castId "cast-2": สุชาดา');
+  });
 });
 
 describe("productless Visual Entertainment setup context", () => {
