@@ -156,6 +156,8 @@ export async function attachMarketplaceAutoReviewJobPreviews<
   Array<
     T & {
       productThumbnailUrl: string | null;
+      firstShotStartFrameUrl: string | null;
+      storySummary: string | null;
       videoPreviewUrl: string | null;
       videoPreviewPosterUrl: string | null;
       characterSeriesNames: string[];
@@ -182,6 +184,8 @@ export async function attachMarketplaceAutoReviewJobPreviews<
   const result = runs.map(run => ({
     ...run,
     productThumbnailUrl: null,
+    firstShotStartFrameUrl: null,
+    storySummary: null,
     videoPreviewUrl: null,
     videoPreviewPosterUrl: null,
     characterSeriesNames: [],
@@ -250,6 +254,50 @@ export async function attachMarketplaceAutoReviewJobPreviews<
   }));
   const runMetadataById = new Map(
     manualRunRows.map(row => [String(row.id), record(row.metadataJson)] as const)
+  );
+  const storyPreviewByRunId = new Map(
+    manualRunRows.map(row => {
+      const metadata = record(row.metadataJson);
+      const stagedStoryboard = record(metadata.stagedSequentialStoryboard);
+      const legacyStoryboard = record(metadata.sequentialStoryboard);
+      const stagedShots = Array.isArray(stagedStoryboard.shots)
+        ? stagedStoryboard.shots
+        : [];
+      const legacyShots = Array.isArray(legacyStoryboard.shots)
+        ? legacyStoryboard.shots
+        : [];
+      const firstStagedShot = record(stagedShots[0]);
+      const firstLegacyShot = record(legacyShots[0]);
+      const stagedPipeline = record(metadata.stagedPipeline);
+      const storySummary = firstText(
+        record(stagedPipeline.plan).storySummary,
+        record(metadata.concept).storySummary,
+        legacyStoryboard.storySummary,
+        firstStagedShot.storySummary,
+        firstStagedShot.title,
+        firstLegacyShot.storySummary,
+        firstLegacyShot.title
+      );
+      const firstShotImage = firstText(
+        firstStagedShot.imageArtifactUrl,
+        firstLegacyShot.imageArtifactUrl,
+        Array.isArray(metadata.startFrameUrls) ? metadata.startFrameUrls[0] : null,
+        Array.isArray(metadata.storyboardFrameUrls)
+          ? metadata.storyboardFrameUrls[0]
+          : null
+      );
+      return [
+        String(row.id),
+        {
+          firstShotStartFrameUrl: libraryMediaUrl(
+            firstShotImage,
+            null,
+            "source_key"
+          ),
+          storySummary,
+        },
+      ] as const;
+    })
   );
   const renderJobIds = Array.from(
     new Set(
@@ -758,6 +806,10 @@ export async function attachMarketplaceAutoReviewJobPreviews<
               : "not_published";
     return {
       ...run,
+      firstShotStartFrameUrl:
+        storyPreviewByRunId.get(String(run.id ?? ""))?.firstShotStartFrameUrl ?? null,
+      storySummary:
+        storyPreviewByRunId.get(String(run.id ?? ""))?.storySummary ?? null,
       facebookPublishStatus,
       facebookPublicationProgress,
       facebookScheduledAt: facebookPublishStatus === "scheduled" && latestPost?.scheduledAt instanceof Date

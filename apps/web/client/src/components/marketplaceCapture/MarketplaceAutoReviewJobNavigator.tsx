@@ -1265,7 +1265,19 @@ export function MarketplaceAutoReviewJobNavigator({
             const mediaProgress = stagedProgress(run);
             const storyAnimationShotCount =
               Number(run.metadataJson?.storyAnimationShotCount) || 0;
+            const contentMode = runContentModePresentation(run);
+            const showStoryCardPreview = ![
+              "product_review",
+              "product_showcase",
+            ].includes(contentMode.mode);
             const productThumbnailUrl = text(run.productThumbnailUrl);
+            const firstShotStartFrameUrl = text(run.firstShotStartFrameUrl);
+            const cardImageUrl = showStoryCardPreview
+              ? firstShotStartFrameUrl
+              : productThumbnailUrl;
+            const cardStorySummary = showStoryCardPreview
+              ? text(run.storySummary)
+              : "";
             const videoPreviewUrl = text(run.videoPreviewUrl);
             const videoPreviewPosterUrl = text(run.videoPreviewPosterUrl);
             const characterSeriesNames = Array.isArray(run.characterSeriesNames)
@@ -1299,6 +1311,12 @@ export function MarketplaceAutoReviewJobNavigator({
             );
             const productThumbnailClassName = `shrink-0 rounded-md border object-cover ${largeProductThumbnails ? "h-24 w-24" : "h-16 w-16"} ${isLight ? "border-slate-200 bg-slate-100" : "border-white/10 bg-white/10"}`;
             const productThumbnailFallbackClassName = `flex shrink-0 items-center justify-center rounded-md border px-1 text-center text-[9px] ${largeProductThumbnails ? "h-24 w-24" : "h-16 w-16"} ${isLight ? "border-slate-200 bg-slate-100 text-slate-500" : "border-white/10 bg-white/10 text-slate-400"}`;
+            const cardImageFallbackClassName = showStoryCardPreview
+              ? `flex shrink-0 items-center justify-center rounded-md border px-1 text-center text-[9px] ${largeProductThumbnails ? "h-24 w-20" : "h-16 w-14"} ${isLight ? "border-slate-200 bg-slate-100 text-slate-500" : "border-white/10 bg-white/10 text-slate-400"}`
+              : productThumbnailFallbackClassName;
+            const cardImageClassName = showStoryCardPreview
+              ? `shrink-0 rounded-md border object-cover ${largeProductThumbnails ? "h-24 w-20" : "h-16 w-14"} ${isLight ? "border-slate-200 bg-slate-100" : "border-white/10 bg-white/10"}`
+              : productThumbnailClassName;
             const deleteActionPosition = hasVideoPreview
               ? "right-2 top-2 sm:right-[8.5rem]"
               : "right-2 top-2";
@@ -1309,7 +1327,6 @@ export function MarketplaceAutoReviewJobNavigator({
               productNameById.get(String(run.productId ?? "")) ||
               productName ||
               jobTitle(run);
-            const contentMode = runContentModePresentation(run);
             const tone = runTonePresentation(run);
             const creationDetails = runCreationDetails(run);
             return (
@@ -1350,24 +1367,46 @@ export function MarketplaceAutoReviewJobNavigator({
                     }}
                   >
                     <span className="flex items-start justify-between gap-2">
-                      <span className="flex min-w-0 flex-1 items-start gap-3">
-                        {productThumbnailUrl ? (
+                      <HStack as="span" gap={3} align="start" className="min-w-0 flex-1">
+                        {cardImageUrl ? (
                           <AuthenticatedMediaImage
-                            src={productThumbnailUrl}
-                            alt={`ภาพสินค้า: ${productLabel}`}
+                            src={cardImageUrl}
+                            alt={showStoryCardPreview
+                              ? `ภาพ start frame ช็อตแรก: ${jobTitle(run)}`
+                              : `ภาพสินค้า: ${productLabel}`}
                             loading={largeProductThumbnails ? "eager" : "lazy"}
-                            className={productThumbnailClassName}
+                            className={cardImageClassName}
                             fallback={
-                              <span
-                                className={productThumbnailFallbackClassName}
+                              <HStack
+                                as="span"
+                                gap={0}
+                                hAlign="center"
+                                vAlign="center"
+                                className={cardImageFallbackClassName}
                               >
-                                ภาพสินค้าไม่พร้อม
-                              </span>
+                                <Text type="supporting" size="2xs">
+                                  {showStoryCardPreview
+                                    ? "ภาพช็อตแรกไม่พร้อม"
+                                    : "ภาพสินค้าไม่พร้อม"}
+                                </Text>
+                              </HStack>
                             }
                             onError={handleMediaLoadError}
                           />
+                        ) : showStoryCardPreview ? (
+                          <HStack
+                            as="span"
+                            gap={0}
+                            hAlign="center"
+                            vAlign="center"
+                            className={cardImageFallbackClassName}
+                          >
+                            <Text type="supporting" size="2xs">
+                              ภาพช็อตแรกยังไม่มี
+                            </Text>
+                          </HStack>
                         ) : null}
-                        <span className="min-w-0 flex-1">
+                        <VStack as="span" gap={0.5} align="start" className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
                             <span
                               className={`block truncate text-sm font-semibold ${isLight ? "text-slate-950" : "text-white"}`}
@@ -1387,6 +1426,14 @@ export function MarketplaceAutoReviewJobNavigator({
                           >
                             {shortRunId(runId)}
                           </span>
+                          {cardStorySummary ? (
+                            <VStack as="span" gap={0.5} align="start" className="mt-2 min-w-0">
+                              <Text type="label">เรื่องย่อ</Text>
+                              <Text type="supporting" maxLines={3} wordBreak="break-word">
+                                {cardStorySummary}
+                              </Text>
+                            </VStack>
+                          ) : null}
                           {allProducts && run.productId ? (
                             <span
                               className="mt-1 block truncate text-[10px] text-slate-500"
@@ -1408,8 +1455,8 @@ export function MarketplaceAutoReviewJobNavigator({
                               <span className="min-w-0 break-words">{characterSeriesNames.join(" · ")}</span>
                             </span>
                           ) : null}
-                        </span>
-                      </span>
+                        </VStack>
+                      </HStack>
                       <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                     </span>
                     <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
