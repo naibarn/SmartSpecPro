@@ -1611,6 +1611,16 @@ export const marketplaceCaptureRouter = router({
                   .max(60)
                   .optional(),
                 mascot: z.string().trim().max(200).nullable().optional(),
+                creativeFormats: z
+                  .array(z.string().trim().min(1).max(120))
+                  .max(20)
+                  .optional(),
+                narrativeDynamics: z
+                  .array(z.string().trim().min(1).max(120))
+                  .max(30)
+                  .optional(),
+                additionalGuidance: z.string().trim().max(3000).nullable().optional(),
+                selectedIdeaGuidance: z.string().trim().max(3000).nullable().optional(),
               })
               .optional()
               .nullable(),

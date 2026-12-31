@@ -213,8 +213,31 @@ function runCreationDetails(
       ? anchors.creationInputs
       : null;
   if (creationInputs) {
-    add("หัวข้อ/คำถาม", creationInputs.topic);
-    add("บริบทการค้นคว้า", creationInputs.researchContext);
+    const creationMode = runContentModePresentation(run).mode;
+    if (creationMode === "visual_entertainment") {
+      add("หัวข้อหรือประกายเรื่อง", creationInputs.topic);
+      if (Array.isArray(creationInputs.creativeFormats)) {
+        details.push({
+          label: "รูปแบบการเล่าที่เลือก",
+          value: creationInputs.creativeFormats.length
+            ? creationInputs.creativeFormats.join(" · ")
+            : "ไม่ได้เลือก — ให้ AI เลือก",
+        });
+      }
+      if (Array.isArray(creationInputs.narrativeDynamics)) {
+        details.push({
+          label: "จังหวะเรื่องที่เลือก",
+          value: creationInputs.narrativeDynamics.length
+            ? creationInputs.narrativeDynamics.join(" · ")
+            : "ไม่ได้เลือก — ให้ AI เลือก",
+        });
+      }
+      add("คำแนะนำเพิ่มเติม", creationInputs.additionalGuidance);
+      add("รายละเอียดจากไอเดียที่เลือก", creationInputs.selectedIdeaGuidance);
+    } else {
+      add("หัวข้อ/คำถาม", creationInputs.topic);
+      add("บริบทการค้นคว้า", creationInputs.researchContext);
+    }
     if (
       Array.isArray(creationInputs.knowledgeFormats) &&
       creationInputs.knowledgeFormats.length > 0

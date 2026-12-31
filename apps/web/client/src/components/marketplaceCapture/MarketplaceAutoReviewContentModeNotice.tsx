@@ -1,11 +1,19 @@
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import {
+  MetadataList,
+  MetadataListItem,
+} from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   type MarketplaceAutoReviewContentMode,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
+import {
+  getDocumentaryKnowledgeDomainLabel,
+  getDocumentaryKnowledgeFormatLabel,
+} from "@shared/marketplaceAutoReview/documentaryVisualExplainer";
 import {
   isMarketplaceAutoReviewVisualStyle,
   marketplaceAutoReviewVisualStyleLabel,
@@ -64,6 +72,38 @@ const STORY_STRUCTURE_LABELS: Record<string, string> = {
     "จุดเด่นสินค้า → สาธิต → พิสูจน์ → ความเหมาะสม → CTA",
 };
 
+const VISUAL_CREATIVE_FORMAT_LABELS: Record<string, string> = {
+  "Surreal Comedy": "ตลกเหนือจริง",
+  "Absurd Storytelling": "การเล่าเรื่องไร้เหตุผล",
+  "Sci-fi Comedy": "ตลกไซไฟ",
+  "Fantasy Adventure": "ผจญภัยแฟนตาซี",
+  "Everyday Fantasy": "แฟนตาซีในชีวิตประจำวัน",
+  "Culture Clash": "ความต่างทางวัฒนธรรม",
+  "Character Contrast Comedy": "ตลกจากความต่างของตัวละคร",
+  "Unexpected Ending": "ตอนจบเหนือความคาดหมาย",
+  "Wholesome Comedy": "ตลกอบอุ่นหัวใจ",
+  "Recurring Character Series": "ซีรีส์ตัวละครต่อเนื่อง",
+  "Narrator-driven Comedy": "ตลกเล่าผ่านผู้บรรยาย",
+  "Custom AI-generated Format": "รูปแบบใหม่ที่ AI สร้าง",
+};
+
+const VISUAL_NARRATIVE_DYNAMIC_LABELS: Record<string, string> = {
+  "Unexpected Hook": "เปิดเรื่องเหนือคาด",
+  "Curiosity Gap": "เว้นปริศนาให้อยากรู้ต่อ",
+  "Character Contrast": "ความต่างของตัวละคร",
+  "Incongruity Comedy": "มุกจากความไม่เข้ากัน",
+  "Escalating Events": "เหตุการณ์ทวีความเข้มข้น",
+  "Running Gag": "มุกต่อเนื่อง",
+  "Unexpected Reveal": "เฉลยเหนือคาด",
+  "Plot Reversal": "พลิกทิศทางเรื่อง",
+  "Emotional Shift": "เปลี่ยนอารมณ์",
+  "Narrative Surprise": "จุดพลิกผันน่าประหลาดใจ",
+  "Visual Payoff": "คลี่คลายด้วยภาพ",
+  "Comic Payoff": "มุกส่งท้าย",
+  "Optional Cliffhanger": "ทิ้งปมได้ตามเหมาะสม",
+  "Series Continuation": "เล่าต่อเป็นตอน",
+};
+
 function cleanText(...values: unknown[]): string {
   return (
     values
@@ -91,6 +131,18 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
   visualStyle?: string | null;
   hybridShotPlanning?: boolean;
   shotCount?: number | null;
+  creationInputs?: {
+    topic?: string | null;
+    researchContext?: string | null;
+    knowledgeFormats?: string[] | null;
+    knowledgeDomains?: string[] | null;
+    mascot?: string | null;
+    creativeFormats?: string[] | null;
+    narrativeDynamics?: string[] | null;
+    additionalGuidance?: string | null;
+    selectedIdeaGuidance?: string | null;
+  } | null;
+  additionalIdeaGuidance?: string | null;
   storyPlan?: {
     title?: string | null;
     storySummary?: string | null;
@@ -177,6 +229,84 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
         }`
       : "",
   ]).join(" · ");
+  const creationInputs = props.creationInputs;
+  const creationInputDetails = creationInputs
+    ? props.contentMode === "visual_entertainment"
+      ? [
+          {
+            label: "หัวข้อหรือประกายเรื่องที่ใช้เริ่มงาน",
+            value: cleanText(creationInputs.topic) || "ไม่ได้ระบุ",
+          },
+          {
+            label: "รูปแบบการเล่าที่เลือก",
+            value:
+              uniqueText(creationInputs.creativeFormats ?? [])
+                .map(format => VISUAL_CREATIVE_FORMAT_LABELS[format] ?? format)
+                .join(" · ") ||
+              "ไม่ได้เลือก — ให้ AI เลือก",
+          },
+          {
+            label: "จังหวะเรื่องที่เลือก",
+            value:
+              uniqueText(creationInputs.narrativeDynamics ?? [])
+                .map(dynamic => VISUAL_NARRATIVE_DYNAMIC_LABELS[dynamic] ?? dynamic)
+                .join(" · ") ||
+              "ไม่ได้เลือก — ให้ AI เลือก",
+          },
+          {
+            label: "คำแนะนำเพิ่มเติม",
+            value: cleanText(creationInputs.additionalGuidance) || "ไม่ได้ระบุ",
+          },
+          ...(cleanText(creationInputs.selectedIdeaGuidance)
+            ? [
+                {
+                  label: "รายละเอียดจากไอเดียที่เลือก",
+                  value: cleanText(creationInputs.selectedIdeaGuidance),
+                },
+              ]
+            : []),
+        ]
+      : [
+          {
+            label: "หัวข้อหรือคำถามที่ใช้เริ่มงาน",
+            value: cleanText(creationInputs.topic) || "ไม่ได้ระบุ",
+          },
+          {
+            label: "บริบทการค้นคว้า",
+            value: cleanText(creationInputs.researchContext) || "ไม่ได้ระบุ",
+          },
+          {
+            label: "รูปแบบความรู้ที่เลือก",
+            value:
+              uniqueText(creationInputs.knowledgeFormats ?? [])
+                .map(getDocumentaryKnowledgeFormatLabel)
+                .join(" · ") ||
+              "ไม่ได้เลือก",
+          },
+          {
+            label: "หมวดความรู้ที่เลือก",
+            value:
+              uniqueText(creationInputs.knowledgeDomains ?? [])
+                .map(getDocumentaryKnowledgeDomainLabel)
+                .join(" · ") ||
+              "ไม่ได้เลือก",
+          },
+          {
+            label: "Mascot ผู้ช่วยภาพ",
+            value:
+              cleanText(creationInputs.mascot) === "auto"
+                ? "ให้ AI สร้างให้เหมาะกับเรื่อง"
+                : cleanText(creationInputs.mascot) || "ไม่ได้ระบุ",
+          },
+        ]
+    : cleanText(props.additionalIdeaGuidance)
+      ? [
+          {
+            label: "ข้อมูลที่ส่งให้ AI",
+            value: cleanText(props.additionalIdeaGuidance),
+          },
+        ]
+    : null;
 
   return (
     <Card variant="cyan" padding={3}>
@@ -215,6 +345,19 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
         ) : null}
         {props.tone !== undefined ? (
           <Text type="supporting">โทนที่เลือกตอนสร้าง: {toneLabel}</Text>
+        ) : null}
+        {creationInputDetails ? (
+          <MetadataList
+            title="ตัวเลือกและข้อมูลที่ให้ตอนสร้างงาน"
+            columns="single"
+            label={{ position: "top" }}
+          >
+            {creationInputDetails.map(item => (
+              <MetadataListItem key={item.label} label={item.label}>
+                {item.value}
+              </MetadataListItem>
+            ))}
+          </MetadataList>
         ) : null}
       </VStack>
     </Card>

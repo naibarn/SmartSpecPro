@@ -495,13 +495,17 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   // every non-staged run (nothing there reads them).
   shotDurationSeconds?: number | null;
   shotCount?: number | "auto" | null;
-  /** User-entered documentary setup values shown later in the job history. */
+  /** User-entered creation values shown later in the job detail and job history. */
   creationInputs?: {
     topic?: string | null;
     researchContext?: string | null;
     knowledgeFormats?: string[] | null;
     knowledgeDomains?: string[] | null;
     mascot?: string | null;
+    creativeFormats?: string[] | null;
+    narrativeDynamics?: string[] | null;
+    additionalGuidance?: string | null;
+    selectedIdeaGuidance?: string | null;
   } | null;
 };
 
@@ -548,6 +552,10 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
     knowledgeFormats: string[];
     knowledgeDomains: string[];
     mascot: string | null;
+    creativeFormats: string[];
+    narrativeDynamics: string[];
+    additionalGuidance: string | null;
+    selectedIdeaGuidance: string | null;
   };
 };
 
@@ -7984,6 +7992,10 @@ function normalizeMarketplaceAutoReviewCreationInputs(
   knowledgeFormats: string[];
   knowledgeDomains: string[];
   mascot: string | null;
+  creativeFormats: string[];
+  narrativeDynamics: string[];
+  additionalGuidance: string | null;
+  selectedIdeaGuidance: string | null;
 } | null {
   const inputs = asRecord(value);
   const topic = cleanText(inputs.topic).slice(0, 1200) || null;
@@ -8000,16 +8012,50 @@ function normalizeMarketplaceAutoReviewCreationInputs(
       ).slice(0, 60)
     : [];
   const mascot = cleanText(inputs.mascot).slice(0, 200) || null;
+  const creativeFormats = Array.isArray(inputs.creativeFormats)
+    ? Array.from(new Set(inputs.creativeFormats.map(cleanText).filter(Boolean))).slice(0, 20)
+    : [];
+  const narrativeDynamics = Array.isArray(inputs.narrativeDynamics)
+    ? Array.from(new Set(inputs.narrativeDynamics.map(cleanText).filter(Boolean))).slice(0, 30)
+    : [];
+  const additionalGuidance = cleanText(inputs.additionalGuidance).slice(0, 3000) || null;
+  const selectedIdeaGuidance = cleanText(inputs.selectedIdeaGuidance).slice(0, 3000) || null;
+  const hasCreationInputShape = [
+    "topic",
+    "researchContext",
+    "knowledgeFormats",
+    "knowledgeDomains",
+    "mascot",
+    "creativeFormats",
+    "narrativeDynamics",
+    "additionalGuidance",
+    "selectedIdeaGuidance",
+  ].some(key => Object.prototype.hasOwnProperty.call(inputs, key));
   if (
+    !hasCreationInputShape &&
     !topic &&
     !researchContext &&
     knowledgeFormats.length === 0 &&
     knowledgeDomains.length === 0 &&
-    !mascot
+    !mascot &&
+    creativeFormats.length === 0 &&
+    narrativeDynamics.length === 0 &&
+    !additionalGuidance &&
+    !selectedIdeaGuidance
   ) {
     return null;
   }
-  return { topic, researchContext, knowledgeFormats, knowledgeDomains, mascot };
+  return {
+    topic,
+    researchContext,
+    knowledgeFormats,
+    knowledgeDomains,
+    mascot,
+    creativeFormats,
+    narrativeDynamics,
+    additionalGuidance,
+    selectedIdeaGuidance,
+  };
 }
 
 function buildMarketplaceAutoReviewInputSnapshot(params: {

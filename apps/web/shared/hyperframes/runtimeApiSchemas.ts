@@ -247,6 +247,32 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
           .array(AutoReviewCreativePresetSelectionSchema)
           .max(8)
           .optional(),
+        creationInputs: z
+          .object({
+            topic: z.string().trim().max(1200).nullable().optional(),
+            researchContext: z.string().trim().max(500).nullable().optional(),
+            knowledgeFormats: z
+              .array(z.string().trim().min(1).max(80))
+              .max(20)
+              .optional(),
+            knowledgeDomains: z
+              .array(z.string().trim().min(1).max(80))
+              .max(60)
+              .optional(),
+            mascot: z.string().trim().max(200).nullable().optional(),
+            creativeFormats: z
+              .array(z.string().trim().min(1).max(120))
+              .max(20)
+              .optional(),
+            narrativeDynamics: z
+              .array(z.string().trim().min(1).max(120))
+              .max(30)
+              .optional(),
+            additionalGuidance: z.string().trim().max(3000).nullable().optional(),
+            selectedIdeaGuidance: z.string().trim().max(3000).nullable().optional(),
+          })
+          .optional()
+          .nullable(),
         excludePromotionalContent: z.boolean().optional(),
         requiredRoles: z
           .array(z.enum(["product", "character", "environment"]))

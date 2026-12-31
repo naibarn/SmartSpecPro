@@ -250,6 +250,18 @@ export type StagedReviewState = {
   storytellingStructure?: string | null;
   visualStyle?: string | null;
   hybridShotPlanning?: boolean;
+  creationInputs?: {
+    topic?: string | null;
+    researchContext?: string | null;
+    knowledgeFormats?: string[];
+    knowledgeDomains?: string[];
+    mascot?: string | null;
+    creativeFormats?: string[];
+    narrativeDynamics?: string[];
+    additionalGuidance?: string | null;
+    selectedIdeaGuidance?: string | null;
+  } | null;
+  additionalIdeaGuidance?: string | null;
   stateDigest: string;
   planRevision: number;
   planReview: { status: string; redraftCount?: number };

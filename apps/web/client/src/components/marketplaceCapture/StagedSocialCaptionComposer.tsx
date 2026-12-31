@@ -786,6 +786,8 @@ export function StagedSocialCaptionComposer(props: {
           hybridShotPlanning={props.state.hybridShotPlanning}
           shotCount={props.state.shots.length}
           storyPlan={props.state.storyPlan}
+          creationInputs={props.state.creationInputs}
+          additionalIdeaGuidance={props.state.additionalIdeaGuidance}
         />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">

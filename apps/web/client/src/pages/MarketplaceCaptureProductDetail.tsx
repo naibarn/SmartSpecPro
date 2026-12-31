@@ -6732,7 +6732,10 @@ export default function MarketplaceCaptureProductDetail() {
   }, []);
 
   const buildAutoReviewReferenceAnchors = useCallback(
-    (creationIntent: AutoReviewStartAction) => {
+    (
+      creationIntent: AutoReviewStartAction,
+      visualIdeaSelection?: ReturnType<typeof getVisualEntertainmentIdeaSelection>
+    ) => {
       const productImageRef = resolvedProductAnchorImage?.hash
         ? `product-image-sha256:${resolvedProductAnchorImage.hash}`
         : resolvedProductAnchorImage?.removableId
@@ -6824,6 +6827,27 @@ export default function MarketplaceCaptureProductDetail() {
                 mascot: documentaryMascotName,
               },
             }
+          : autoReviewContentMode === "visual_entertainment"
+            ? {
+                creationInputs: {
+                  topic:
+                    (visualIdeaSelection?.topic ??
+                      visualEntertainmentStoryTopic.trim()) || null,
+                  creativeFormats:
+                    visualIdeaSelection?.creativeFormats ??
+                    visualEntertainmentSelectedFormats,
+                  narrativeDynamics:
+                    visualIdeaSelection?.narrativeDynamics ??
+                    visualEntertainmentSelectedDynamics,
+                  additionalGuidance:
+                    visualEntertainmentAdditionalGuidance.trim().slice(0, 3000) ||
+                    null,
+                  selectedIdeaGuidance:
+                    (visualIdeaSelection?.generatedIdeaGuidance ??
+                      visualEntertainmentGeneratedIdeaGuidance.trim()).slice(0, 3000) ||
+                    null,
+                },
+              }
           : {}),
         ...(creationIntent === "auto_review_video" || creationIntent === "video"
           ? { hookIntensity, ...(hookConceptCount === 5 ? { hookConceptCount: 5 as const } : {}) }
@@ -7051,6 +7075,11 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewTone,
       autoReviewEmotionalDirection,
       autoReviewContentMode,
+      visualEntertainmentAdditionalGuidance,
+      visualEntertainmentGeneratedIdeaGuidance,
+      visualEntertainmentSelectedDynamics,
+      visualEntertainmentSelectedFormats,
+      visualEntertainmentStoryTopic,
       autoReviewProductDemoMode,
       autoReviewVisualStyle,
       autoReviewTipsKnowledgeConfig,
@@ -7347,7 +7376,10 @@ export default function MarketplaceCaptureProductDetail() {
         ? { workflowMode: "job_workbench" as const }
         : {}),
       transportMetadata,
-      referenceAnchors: buildAutoReviewReferenceAnchors("auto_review_video"),
+      referenceAnchors: buildAutoReviewReferenceAnchors(
+        "auto_review_video",
+        selectedStoryIdeaValues
+      ),
     });
   }
 
