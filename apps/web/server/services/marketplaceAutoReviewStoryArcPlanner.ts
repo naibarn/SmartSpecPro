@@ -617,9 +617,10 @@ export function getStagedDialogueSpeakerLabels(
     typeof dialogue === "string" ? dialogue : "",
     cast
   );
-  const speakers = parseSpeakerNamedDialogue(safeDialogue)?.map(
-    line => line.speakerName
-  ) ?? [];
+  const speakers = parseSpeakerNamedDialogue(
+    safeDialogue,
+    cast?.map(member => member.name)
+  )?.map(line => line.speakerName) ?? [];
   if (speakers.length > 0 || !safeDialogue.trim()) {
     return Array.from(
       new Map(
@@ -1068,18 +1069,41 @@ export function renderStagedDialogueFromTurns(
 }
 
 function parseSpeakerNamedDialogue(
-  dialogue: string
+  dialogue: string,
+  knownSpeakerNames: readonly string[] = []
 ): Array<{ speakerName: string; line: string }> | undefined {
   const lines = normalizeStagedDialogueTranscript(dialogue)
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean);
   if (lines.length === 0) return undefined;
-  const parsed = lines.map(line => {
-    const match = line.match(/^([^:\n]{1,100}):\s*(.+)$/);
+  const escapedNames = Array.from(
+    new Set(knownSpeakerNames.map(name => clean(name)).filter(Boolean))
+  )
+    .sort((left, right) => right.length - left.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parsed = lines.flatMap(line => {
+    const inlinePattern = escapedNames.length
+      ? new RegExp(`(^|\\s)(${escapedNames.join("|")})[:：]\\s*`, "giu")
+      : undefined;
+    const inlineMatches = inlinePattern
+      ? Array.from(line.matchAll(inlinePattern))
+      : [];
+    if (inlineMatches.length > 1) {
+      const firstMatch = inlineMatches[0]!;
+      if (line.slice(0, firstMatch.index ?? 0).trim()) return [null];
+      return inlineMatches.map((match, index) => {
+        const lineStart = (match.index ?? 0) + match[0].length;
+        const lineEnd = inlineMatches[index + 1]?.index ?? line.length;
+        const speakerName = match[2]?.trim();
+        const spokenLine = line.slice(lineStart, lineEnd).trim();
+        return speakerName && spokenLine ? { speakerName, line: spokenLine } : null;
+      });
+    }
+    const match = line.match(/^([^:\n]{1,100})[:：]\s*(.+)$/);
     const speakerName = match?.[1]?.trim();
     const spokenLine = match?.[2]?.trim();
-    return speakerName && spokenLine ? { speakerName, line: spokenLine } : null;
+    return [speakerName && spokenLine ? { speakerName, line: spokenLine } : null];
   });
   return parsed.every(
     (line): line is { speakerName: string; line: string } => !!line
@@ -1095,9 +1119,12 @@ function parseSpeakerNamedDialogue(
  */
 export function parseStagedDialogueTurns(
   dialogue: string,
-  cast: StagedCastMember[] | null | undefined
+  cast: readonly StagedCastMember[] | null | undefined
 ): StagedDialogueTurn[] | undefined {
-  const parsed = parseSpeakerNamedDialogue(dialogue);
+  const parsed = parseSpeakerNamedDialogue(
+    dialogue,
+    cast?.map(member => member.name)
+  );
   if (!parsed || !cast?.length) return undefined;
   const normalizedName = (value: string) =>
     value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -1781,8 +1808,8 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
 
 function stagedSpokenDialogueFormattingInstruction(language: "th" | "en"): string {
   return language === "th"
-    ? "กฎรูปแบบนี้ใช้เฉพาะข้อความที่พูดออกเสียง ได้แก่ dialogue, dialogueTurns[].line และ dialoguePreview ที่เป็นบทพูด ห้ามเปลี่ยน title, summary, visual/action, product facts หรือคำสั่งช็อต ห้ามใช้เครื่องหมาย ๆ ให้พูดซ้ำคำก่อนหน้า เช่น สบาย สบาย และ มาก มาก; เขียน 2-in-1 เป็น ทูอินวัน; เขียนคำย่อทุกคำเป็นคำเต็มตามบริบท เช่น มก. เป็น มิลลิกรัม มล. เป็น มิลลิลิตร ซม. เป็น เซนติเมตร และ ม. เป็น เมตร; ห้ามใช้ 100%, หนึ่งร้อยเปอร์เซ็นต์ หรือถ้อยคำรับประกันผลแบบแน่นอน ให้ใช้สำนวนที่ตรงบริบทและไม่กล่าวอ้างเกินข้อเท็จจริง; เขียนตัวเลขโดยไม่ใส่ comma คั่นหลักพัน; ตัดอักขระพิเศษออกหรือเขียนแทนเป็นคำที่พูดได้ กฎนี้บังคับแม้บทพูดส่วนอื่นจะเป็นธรรมชาติอยู่แล้ว"
-    : "Apply these formatting rules only to spoken text: dialogue, dialogueTurns[].line, and spoken dialoguePreview. Do not change titles, summaries, visual/action text, product facts, or shot instructions. Do not use the Thai repetition mark ๆ; repeat the preceding word (for example, สบาย สบาย and มาก มาก). Write 2-in-1 as ทูอินวัน. Expand every abbreviation into its full spoken words in context (for example, มก. as มิลลิกรัม, มล. as มิลลิลิตร, ซม. as เซนติเมตร, and ม. as เมตร). Never use 100%, หนึ่งร้อยเปอร์เซ็นต์, or wording that guarantees an outcome; use contextually accurate, non-absolute wording without adding claims. Omit grouping commas in numbers. Remove special characters from spoken text or spell out their meaning when needed. These rules are mandatory even when the dialogue is otherwise natural.";
+    ? "กฎรูปแบบนี้ใช้เฉพาะข้อความที่พูดออกเสียง ได้แก่ dialogue, dialogueTurns[].line และ dialoguePreview ที่เป็นบทพูด ห้ามเปลี่ยน title, summary, visual/action, product facts หรือคำสั่งช็อต ถ้า dialogue เป็นบทสนทนาที่ใส่ชื่อผู้พูด ให้แยกผู้พูดแต่ละคนเป็นคนละบรรทัดในรูปแบบ ชื่อ: คำพูด ห้ามรวมคำพูดของหลายคนไว้บรรทัดเดียว; ห้ามใช้เครื่องหมาย ๆ ให้พูดซ้ำคำก่อนหน้า เช่น สบาย สบาย และ มาก มาก; เขียน 2-in-1 เป็น ทูอินวัน; เขียนคำย่อทุกคำเป็นคำเต็มตามบริบท เช่น มก. เป็น มิลลิกรัม มล. เป็น มิลลิลิตร ซม. เป็น เซนติเมตร และ ม. เป็น เมตร; ห้ามใช้ 100%, หนึ่งร้อยเปอร์เซ็นต์ หรือถ้อยคำรับประกันผลแบบแน่นอน ให้ใช้สำนวนที่ตรงบริบทและไม่กล่าวอ้างเกินข้อเท็จจริง; เขียนตัวเลขโดยไม่ใส่ comma คั่นหลักพัน; ตัดอักขระพิเศษออกหรือเขียนแทนเป็นคำที่พูดได้ กฎนี้บังคับแม้บทพูดส่วนอื่นจะเป็นธรรมชาติอยู่แล้ว"
+    : "Apply these formatting rules only to spoken text: dialogue, dialogueTurns[].line, and spoken dialoguePreview. Do not change titles, summaries, visual/action text, product facts, or shot instructions. When dialogue uses speaker names, put each speaker turn on its own line in `Name: spoken words` format; never combine multiple speakers on one line. Do not use the Thai repetition mark ๆ; repeat the preceding word (for example, สบาย สบาย and มาก มาก). Write 2-in-1 as ทูอินวัน. Expand every abbreviation into its full spoken words in context (for example, มก. as มิลลิกรัม, มล. as มิลลิลิตร, ซม. as เซนติเมตร, and ม. as เมตร). Never use 100%, หนึ่งร้อยเปอร์เซ็นต์, or wording that guarantees an outcome; use contextually accurate, non-absolute wording without adding claims. Omit grouping commas in numbers. Remove special characters from spoken text or spell out their meaning when needed. These rules are mandatory even when the dialogue is otherwise natural.";
 }
 
 export function isStagedProductVisibleInShot(
@@ -2509,7 +2536,10 @@ export function buildStagedVideoPrompt(input: {
   const safeDialogue = isProductShowcaseContent
     ? stripStagedDialogueSpeakerLabels(safeDialogueSource)
     : safeDialogueSource;
-  const namedDialogue = parseSpeakerNamedDialogue(safeDialogue);
+  const namedDialogue = parseSpeakerNamedDialogue(
+    safeDialogue,
+    cast.map(member => member.name)
+  );
   const minorCast = cast.filter(isStagedCastMemberMinor);
   const usesSpeakerBinding = !isProductShowcaseContent &&
     (isConversation || (namedDialogue !== undefined && cast.length > 0));
@@ -3570,7 +3600,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
 The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isDocumentaryVisualExplainerContent ? "Make the selected knowledge understandable through dominant graphics or explanatory images. Keep the same mascot identity as a recurring silent visual guide separate from speakers; product presence is optional." : isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${storyWardrobeDirection}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}${productDemoDirection}`;
   const generatedCharacterDirection =
     isVisualEntertainmentContent && (input.cast?.length ?? 0) === 0
-      ? `GENERATED CHARACTER MODE: The user did not select reference cast members. Follow the user's character brief and selected story premise; invent consistent adult characters when needed. Write natural spoken lines in dialogue as a speaker-named transcript (for example, "Min: ...\nRen: ..."). Do not emit dialogueTurns, castInShot, or supportingBeats because no reference cast IDs exist.\nCharacter brief: ${JSON.stringify(clean(input.characterBrief).slice(0, 2000) || "Invent characters suited to the story.")}`
+      ? `GENERATED CHARACTER MODE: The user did not select reference cast members. Follow the user's character brief and selected story premise; invent consistent adult characters when needed. Write natural spoken lines in dialogue as a speaker-named transcript with exactly one speaker per line (for example, "Min: ...\nRen: ..."). Never put two speaker names or turns on the same line. Do not emit dialogueTurns, castInShot, or supportingBeats because no reference cast IDs exist.\nCharacter brief: ${JSON.stringify(clean(input.characterBrief).slice(0, 2000) || "Invent characters suited to the story.")}`
       : "";
   const openingHookDirection = [
     "FIRST THREE SECONDS: Within the existing opening shot, start mid-action with one clear focal point readable on mute. Aim for 0–1s unusual image, 1–2s a visible question or tension, 2–3s a first clue or consequence that leads into the story. No intro card, greeting or extra shots. Respect user guidance, cast, exposure and timing constraints.",
@@ -4173,9 +4203,20 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         if (isVisualOnlyNarration(creativeMetadata?.narrationMode)) {
           dialogue = "";
         } else if (conversationMode !== "solo") {
-          const authoredTurns = Array.isArray(shot.dialogueTurns)
+          const namedTranscriptTurns = parseStagedDialogueTurns(
+            clean(shot.dialogue ?? ""),
+            input.cast
+          );
+          const structuredTurns = Array.isArray(shot.dialogueTurns)
             ? shot.dialogueTurns
-            : parseStagedDialogueTurns(clean(shot.dialogue ?? ""), input.cast);
+            : undefined;
+          // Some model responses provide the named transcript with both turns
+          // but collapse them into one dialogueTurns item. Prefer the exact
+          // speaker labels in that transcript when it gives us more turns.
+          const authoredTurns = namedTranscriptTurns &&
+            namedTranscriptTurns.length > (structuredTurns?.length ?? 0)
+            ? namedTranscriptTurns
+            : structuredTurns ?? namedTranscriptTurns;
           const resolvedTurns = (authoredTurns ?? []).flatMap(turn => {
             const member = castById.get(turn.castId);
             if (!member) {

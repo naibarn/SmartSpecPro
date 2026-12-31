@@ -34,6 +34,7 @@ import {
 } from "./productReviewSequentialStoryboardSkillRunner";
 import {
   isStagedCastMemberMinor,
+  parseStagedDialogueTurns,
   removeStagedMinorDialogueLines,
   selectStagedLeadCast,
   type StagedCastMember,
@@ -508,7 +509,11 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
 }> {
   let dialogue: Array<{ speaker: string; line: string }>;
   try {
-    dialogue = parseDialogue(input.dialogue, input.singleSpeakerDialogueFallback);
+    dialogue = parseDialogue(
+      input.dialogue,
+      input.singleSpeakerDialogueFallback,
+      input.cast
+    );
   } catch {
     return { bindings: {}, issue: "dialogue_invalid" };
   }
@@ -719,8 +724,16 @@ function absoluteUrl(value: string, publicUrl?: string | null): string {
 
 function parseDialogue(
   dialogue: string,
-  defaultSpeaker?: string | null
+  defaultSpeaker?: string | null,
+  cast: readonly StagedCastMember[] = []
 ): Array<{ speaker: string; line: string }> {
+  const resolvedTurns = parseStagedDialogueTurns(dialogue, cast);
+  if (resolvedTurns?.length) {
+    return resolvedTurns.map(turn => ({
+      speaker: turn.speakerName,
+      line: turn.line,
+    }));
+  }
   const fallbackSpeaker = defaultSpeaker?.trim();
   const lines = dialogue
     .split(/\r?\n/)
@@ -771,7 +784,7 @@ function resolveMarketplaceVideoPromptDialogue(input: {
   try {
     return {
       dialogue: filterMinorDialogueTurns(
-        parseDialogue(input.dialogue, defaultSpeaker),
+        parseDialogue(input.dialogue, defaultSpeaker, input.cast),
         input.cast
       ),
       offCameraVoiceover: input.documentaryInsert === true,

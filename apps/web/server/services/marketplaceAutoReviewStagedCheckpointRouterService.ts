@@ -72,6 +72,7 @@ import {
   resolveProductShowcaseCastIdsForShot,
   getStagedDialogueSpeakerLabels,
   parseStagedDialogueTurns,
+  renderStagedDialogueFromTurns,
   removeStagedMinorDialogueLines,
   type StagedCastMember,
   type StagedStoryArcPlan,
@@ -2097,12 +2098,16 @@ export async function getStagedAutoReviewCheckpointState(
     });
     const planCast = Array.isArray(plan.cast) ? plan.cast : [];
     const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, planCast);
+    const namedDialogueTurns = parseStagedDialogueTurns(safeDialogue, planCast);
+    const displayDialogue = namedDialogueTurns?.length
+      ? renderStagedDialogueFromTurns(namedDialogueTurns)
+      : normalizeStagedDialogueTranscript(shot.dialogue);
     const storyAnimationPlan = base.hybridShotPlanning === true
       ? planHybridStoryAnimationPreview([
           {
             shotId: shot.shotId,
             dialogue: safeDialogue,
-            dialogueTurns: parseStagedDialogueTurns(safeDialogue, planCast),
+            dialogueTurns: namedDialogueTurns,
             visualIntent:
               stagedTextOrEmpty(detail.approvedShotAction) ||
               stagedTextOrEmpty(detail.visualSummary),
@@ -2155,7 +2160,7 @@ export async function getStagedAutoReviewCheckpointState(
       revision: shot.revision,
       state: shot.state,
       storySummary: shot.storySummary,
-      dialogue: normalizeStagedDialogueTranscript(shot.dialogue),
+      dialogue: displayDialogue,
       dialogueDeliveryMode,
       hasOnlyMinorsInShot,
       speakerFallbackName: (() => {
