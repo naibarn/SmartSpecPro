@@ -451,6 +451,7 @@ export type StagedReviewState = {
     speakerFallbackName?: string | null;
     imagePrompt?: string | null;
     videoPrompt?: string | null;
+    productPreviewVideoId?: string | null;
     storyAnimationPlan?: {
       status:
         | "planned"
@@ -1452,6 +1453,10 @@ export function StagedCheckpointReviewPanel(props: {
     shotId: number;
     productReferenceUrls: string[] | null;
   }) => Promise<void> | void;
+  onUpdateShotProductPreviewVideo?: (input: {
+    shotId: number;
+    productPreviewVideoId: string | null;
+  }) => Promise<void> | void;
   onEditShotImage?: (input: { shotId: number; instruction: string }) => void;
   onAcceptShotImageEdit?: (shotId: number) => void;
   onDiscardShotImageEdit?: (shotId: number) => void;
@@ -2205,6 +2210,18 @@ export function StagedCheckpointReviewPanel(props: {
   };
 
   const [savingShotProductReferenceForShot, setSavingShotProductReferenceForShot] = useState<number | null>(null);
+  const [savingShotProductPreviewVideoForShot, setSavingShotProductPreviewVideoForShot] = useState<number | null>(null);
+  const updateShotProductPreviewVideo = async (shotId: number, productPreviewVideoId: string | null) => {
+    if (!props.onUpdateShotProductPreviewVideo) return;
+    setSavingShotProductPreviewVideoForShot(shotId);
+    try {
+      await props.onUpdateShotProductPreviewVideo({ shotId, productPreviewVideoId });
+    } catch (error) {
+      toast.error("บันทึกตัวเลือก Video Preview ไม่สำเร็จ กรุณาตรวจข้อความแจ้งเตือนแล้วลองอีกครั้ง");
+    } finally {
+      setSavingShotProductPreviewVideoForShot(null);
+    }
+  };
   const uploadProductReferenceForShot = async (shotId: number, file: File) => {
     if (!props.onUpdateReferenceManifest || !props.onUpdateShotProductReferences) return;
     if (!file.type.startsWith("image/")) {
@@ -6447,6 +6464,10 @@ export function StagedCheckpointReviewPanel(props: {
                 );
                 const productFidelityWarning = productFidelityWarningShots.has(shot.shotId);
                 const nextProductReference = shot.productReferenceUrls?.[0];
+                const productPreviewVideos = productPreviewVideosQuery.data ?? [];
+                const selectedProductPreviewVideo = productPreviewVideos.find(
+                  video => video.id === shot.productPreviewVideoId,
+                );
                 const reviewedProductReference = shot.generatedProductReferenceUrl ?? nextProductReference;
                 const imageCorrection = props.state.correctionRequired;
                 const imageCorrectionApplies =
@@ -7100,6 +7121,50 @@ export function StagedCheckpointReviewPanel(props: {
                                   />
                                 </label>
                               </div>
+                            </fieldset>
+                            <fieldset className="rounded-lg border border-violet-200 bg-background/80 p-2">
+                              <legend className="px-1 text-xs font-semibold text-violet-900">
+                                วิดีโอ Preview สินค้า · ใช้เฉพาะสร้างวิดีโอ
+                              </legend>
+                              <VStack gap={1}>
+                                <select
+                                  aria-label={`วิดีโอ Preview สินค้าสำหรับช็อตที่ ${shot.shotId}`}
+                                  value={shot.productPreviewVideoId ?? ""}
+                                  disabled={props.pending || savingShotProductPreviewVideoForShot === shot.shotId || !props.onUpdateShotProductPreviewVideo || isTaskInFlight(shot.videoTaskStatus) || productPreviewVideos.length === 0}
+                                  onChange={event => void updateShotProductPreviewVideo(shot.shotId, event.target.value || null)}
+                                  className="min-h-9 w-full rounded border border-violet-200 bg-white px-2 text-sm text-slate-900"
+                                >
+                                  <option value="">ไม่ใช้ Video Preview · ใช้ภาพที่อนุมัติตามปกติ</option>
+                                  {shot.productPreviewVideoId && !selectedProductPreviewVideo && !productPreviewVideosQuery.isLoading && !productPreviewVideosQuery.isError ? (
+                                    <option value={shot.productPreviewVideoId}>วิดีโอเดิมไม่อยู่ในรายการแล้ว</option>
+                                  ) : null}
+                                  {productPreviewVideos.map(video => (
+                                    <option key={video.id} value={video.id}>
+                                      {video.fileName} · {(video.durationMs / 1000).toFixed(1)} วินาที
+                                    </option>
+                                  ))}
+                                </select>
+                                {selectedProductPreviewVideo?.url ? (
+                                  <video
+                                    controls
+                                    preload="metadata"
+                                    src={selectedProductPreviewVideo.url}
+                                    aria-label={`ตัวอย่างวิดีโอสินค้าที่เลือกสำหรับช็อตที่ ${shot.shotId}`}
+                                    style={{ inlineSize: "100%", maxBlockSize: "var(--spacing-40)", borderRadius: "var(--radius-md)" }}
+                                  />
+                                ) : null}
+                                <Text as="p" type="supporting">
+                                  {productPreviewVideosQuery.isLoading
+                                    ? "กำลังโหลดรายการ Video Preview ของสินค้า…"
+                                    : productPreviewVideosQuery.isError
+                                      ? "โหลดรายการ Video Preview ไม่สำเร็จ กรุณารีเฟรชข้อมูล"
+                                      : productPreviewVideos.length === 0
+                                    ? "สินค้านี้ยังไม่มีวิดีโอ Preview ให้เลือก"
+                                    : savingShotProductPreviewVideoForShot === shot.shotId
+                                      ? "กำลังบันทึกตัวเลือกวิดีโอ…"
+                                      : "เมื่อเลือก วิดีโอ Preview จะเป็น input หลักของการสร้างวิดีโอ และภาพช็อตที่อนุมัติเป็นภาพประกอบลำดับที่สอง ตัวเลือกนี้ไม่เปลี่ยนการสร้างภาพ start frame และไม่ใช่ B-roll หากโมเดลไม่รองรับ input ทั้งสองชนิด ระบบจะแจ้งก่อนส่งงาน"}
+                                </Text>
+                              </VStack>
                             </fieldset>
                           </VStack>
                         ) : null}

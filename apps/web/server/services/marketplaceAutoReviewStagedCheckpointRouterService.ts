@@ -114,6 +114,7 @@ import {
   generateStagedImagePromptWithRecovery,
 } from "./marketplaceAutoReviewStagedPromptCompiler";
 import { selectPrimaryMarketplaceProductVideoReference } from "./marketplaceAutoReviewVideoReferences";
+import { resolveMarketplaceProductVideoForUse } from "./marketplaceProductVideoService";
 import {
   detectMarketplaceAutoReviewShotPeople,
   generateMarketplaceAutoReviewVideoPrompt,
@@ -2169,6 +2170,9 @@ export async function getStagedAutoReviewCheckpointState(
       approvedShotAction: shot.approvedShotAction ?? null,
       imagePrompt: shot.imagePrompt ?? null,
       videoPrompt: shot.videoPrompt ?? null,
+      productPreviewVideoId: productVisible && typeof (shot as any).productPreviewVideoId === "string"
+        ? (shot as any).productPreviewVideoId
+        : null,
       storyAnimationPlan,
       storyAnimation: finalRenderSettings.storyAnimations?.find(
         item => item.shotId === shot.shotId
@@ -5872,6 +5876,9 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
                 shotId: target.shotId,
                 prompt,
                 imageArtifactHash: requireStagedImageArtifactHash(shot),
+                productPreviewVideoId: typeof (shot as any).productPreviewVideoId === "string"
+                  ? (shot as any).productPreviewVideoId
+                  : null,
               }),
           provider: target.promptOnly
             ? preparedPrompt.provider
@@ -6622,6 +6629,9 @@ export async function editStagedAutoReviewShot(input: {
               shotId: input.shotId,
               prompt: content,
               imageArtifactHash: requireStagedImageArtifactHash(shot),
+              productPreviewVideoId: typeof (shot as any).productPreviewVideoId === "string"
+                ? (shot as any).productPreviewVideoId
+                : null,
             }),
         model: "user-edit",
         provider: "user",
@@ -8095,6 +8105,13 @@ export function buildStagedSingleShotRefreshInput(input: {
       })
     );
   }
+  if (input.stage === "video" && typeof (shot as any).productPreviewVideoId === "string") {
+    userInstructionParts.push(
+      plan.languagePlan?.promptLanguage === "th"
+        ? "ลำดับ input สำหรับสร้างวิดีโอ: วิดีโอ Preview สินค้าที่ผู้ใช้เลือกคือ Reference Video 1 และเป็น input หลักสำหรับรูปลักษณ์กับการเคลื่อนไหวของสินค้า ส่วน Image 1 คือภาพช็อตที่อนุมัติ ใช้เป็น input ภาพลำดับที่สองเพื่อประกอบองค์ประกอบและบริบทเท่านั้น เมื่อภาพเคลื่อนไหวขัดกันให้ยึดวิดีโอ Preview เป็นหลัก ห้ามใช้วิดีโอนี้สร้างภาพ start frame และห้ามเรียกว่า B-roll"
+        : "VIDEO INPUT ORDER: The user-selected product preview is Reference Video 1 and the primary input for product appearance and motion. Image 1 is the approved shot image and the second input, used only as a supporting visual for composition and context. Follow the preview video when motion differs. Do not use it to generate the start-frame image or treat it as B-roll."
+    );
+  }
   const shotOrderedManifestItems = buildShotOrderedReferenceItems({
     productItems: productVisible
       ? (() => {
@@ -8826,6 +8843,7 @@ async function generateCompleteStagedShotPrompt(input: {
       promptModel: input.model,
       requestIdempotencyKey: input.requestIdempotencyKey,
       ...(selectHybridInsert(input.metadata, input.shotId) ? { documentaryInsert: true } : {}),
+      productPreviewVideoSelected: typeof (stagedShot as any).productPreviewVideoId === "string",
       shot: stagedShot?.approvedShotAction
         ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
         : planShot,
@@ -8848,6 +8866,9 @@ async function generateCompleteStagedShotPrompt(input: {
   } catch (error) {
     const diagnostic = error instanceof Error ? error.message : String(error);
     if (/unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked/i.test(diagnostic)) {
+      throw error;
+    }
+    if (typeof (stagedShot as any).productPreviewVideoId === "string") {
       throw error;
     }
     if (selectHybridInsert(input.metadata, input.shotId)) throw error;
@@ -9515,6 +9536,9 @@ export async function generateStagedAutoReviewShotPrompt(input: {
             shotId: input.shotId,
             prompt: generated.prompt,
             imageArtifactHash: requireStagedImageArtifactHash(currentShot),
+            productPreviewVideoId: typeof (currentShot as any).productPreviewVideoId === "string"
+              ? (currentShot as any).productPreviewVideoId
+              : null,
           });
       const replacement = buildStagedCheckpoint({
         checkpointId: `${imagePrompt ? "image_prompt" : "video_prompt"}:${input.runId}:shot-${input.shotId}:r${revision}:generate-${operationId}`,
@@ -10776,6 +10800,9 @@ export async function retryStagedAutoReviewShot(input: {
                 shotId: input.shotId,
                 prompt: source,
                 imageArtifactHash: requireStagedImageArtifactHash(shot),
+                productPreviewVideoId: typeof (shot as any).productPreviewVideoId === "string"
+                  ? (shot as any).productPreviewVideoId
+                  : null,
               }),
         model: resolvedModel,
         provider: resolvedProvider,
@@ -11388,6 +11415,109 @@ export async function updateStagedAutoReviewShotProductReferences(input: {
       updatedAt: new Date(),
     })
     .where(eq(marketplaceAutoReviewRuns.id, run.id));
+
+  return { ok: true as const, shotId: input.shotId };
+}
+
+export async function updateStagedAutoReviewShotProductPreviewVideo(input: {
+  runId: string;
+  auth: StagedCheckpointAuth;
+  shotId: number;
+  productPreviewVideoId: string | null;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
+  }
+  const initialRun = await requireOwnedRun(db, input.runId, input.auth);
+  const { run, persisted } = await ensureStagedRunMetadata(db, initialRun);
+  if (!persisted) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_metadata_initializing" });
+  }
+
+  const baseRecord = record(run.metadataJson);
+  const staged = record(baseRecord.stagedSequentialStoryboard);
+  const shots = Array.isArray(staged.shots) ? (staged.shots as Array<any>) : [];
+  const shot = shots.find(candidate => Number(candidate?.shotId) === Number(input.shotId));
+  if (!shot) {
+    throw new TRPCError({ code: "NOT_FOUND", message: `Shot ${input.shotId} not found on run ${input.runId}` });
+  }
+  const nextVideoId = input.productPreviewVideoId?.trim() || null;
+  const currentVideoId = typeof shot.productPreviewVideoId === "string"
+    ? shot.productPreviewVideoId
+    : null;
+  if (nextVideoId === currentVideoId) return { ok: true as const, shotId: input.shotId };
+
+  const stagedPipeline = record(baseRecord.stagedPipeline);
+  const taskStatus = stagedTaskStatus(stagedPipeline, `video:${input.shotId}`);
+  if (["pending", "processing", "submitted"].includes(taskStatus ?? "") ||
+      record(stagedPipeline.autoContinuation).status === "running") {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_video_task_in_flight" });
+  }
+
+  if (nextVideoId) {
+    const plan = record(stagedPipeline.plan) as unknown as StagedStoryArcPlan;
+    const productName = stagedTextOrEmpty(plan.product?.productName);
+    const planShot = Array.isArray(plan.shots)
+      ? plan.shots.find(item => item.shotId === input.shotId)
+      : undefined;
+    if (!run.productId || !productName || !planShot || !isStagedProductVisibleInShot(planShot, productName, plan.contentMode)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "STAGED_PRODUCT_PREVIEW_VIDEO_NOT_AVAILABLE_FOR_SHOT" });
+    }
+    await resolveMarketplaceProductVideoForUse(nextVideoId, run.productId, input.auth);
+  }
+
+  const invalidatedCheckpoints = (Array.isArray(staged.reviewCheckpoints)
+    ? staged.reviewCheckpoints
+    : []).map((checkpoint: any) => {
+      const invalidatedShotVideo =
+        Number(checkpoint?.shotId) === input.shotId &&
+        ["video_prompt", "video_result"].includes(String(checkpoint?.kind));
+      const invalidatedFinal = checkpoint?.kind === "final_assembly";
+      if ((invalidatedShotVideo || invalidatedFinal) && checkpoint?.state !== "superseded") {
+        return {
+          ...checkpoint,
+          state: "superseded",
+          rejectionReasonCode: invalidatedFinal
+            ? "staged_shot_video_reference_changed"
+            : "staged_product_preview_video_changed",
+        };
+      }
+      return checkpoint;
+    });
+  const nextShots = shots.map(candidate => {
+    if (Number(candidate?.shotId) !== input.shotId) return candidate;
+    const next = { ...candidate, revision: Number(candidate.revision ?? 1) + 1 };
+    if (nextVideoId) next.productPreviewVideoId = nextVideoId;
+    else delete next.productPreviewVideoId;
+    next.videoPrompt = null;
+    next.videoPromptHash = null;
+    next.videoArtifactHash = null;
+    next.videoArtifactUrl = null;
+    if (candidate.videoPrompt || candidate.videoArtifactHash || candidate.videoArtifactUrl) {
+      next.state = "video_prompt_awaiting";
+    }
+    return next;
+  });
+
+  await db.update(marketplaceAutoReviewRuns).set({
+    metadataJson: {
+      ...baseRecord,
+      stagedPipeline: {
+        ...stagedPipeline,
+        tasks: removeStagedTasksInvalidatedByPrompt(stagedPipeline, [
+          { shotId: input.shotId, stage: "video" },
+        ]),
+        finalAssembly: null,
+      },
+      stagedSequentialStoryboard: {
+        ...staged,
+        shots: nextShots,
+        reviewCheckpoints: invalidatedCheckpoints,
+      },
+    },
+    updatedAt: new Date(),
+  }).where(eq(marketplaceAutoReviewRuns.id, run.id));
 
   return { ok: true as const, shotId: input.shotId };
 }

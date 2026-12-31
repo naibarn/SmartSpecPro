@@ -559,6 +559,7 @@ export function buildStagedVideoPromptContentHash(input: {
   shotId: number;
   prompt: string;
   imageArtifactHash: string;
+  productPreviewVideoId?: string | null;
 }) {
   return buildProductionStableHash({
     kind: "video_prompt",
@@ -566,6 +567,7 @@ export function buildStagedVideoPromptContentHash(input: {
     revision: input.revision,
     prompt: input.prompt,
     imageArtifactHash: input.imageArtifactHash,
+    ...(input.productPreviewVideoId ? { productPreviewVideoId: input.productPreviewVideoId } : {}),
   });
 }
 

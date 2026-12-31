@@ -81,6 +81,7 @@ export type MarketplaceSpeakerVisualReference = {
 
 export type GenerateMarketplaceAutoReviewVideoPromptInput = {
   documentaryInsert?: boolean;
+  productPreviewVideoSelected?: boolean;
   userId: number;
   tenantId: string;
   publicUrl?: string | null;
@@ -1326,6 +1327,7 @@ function buildAuthoritativeSpeakerSections(input: {
 
 export function composeMarketplaceAutoReviewVideoPrompt(input: {
   documentaryInsert?: boolean;
+  productPreviewVideoSelected?: boolean;
   cameraMotion?: string;
   durationSeconds: number;
   promptLanguage?: "th" | "en";
@@ -1344,13 +1346,21 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
   const productReferences = (input.productReferenceImageNumbers ?? [])
     .filter(imageNumber => Number.isInteger(imageNumber) && imageNumber > 1)
     .map(imageNumber => `Image ${imageNumber}`);
-  const productIdentityLock = productReferences.length === 0
+  const productIdentityLock = input.productPreviewVideoSelected
+    ? input.promptLanguage === "th"
+      ? "ล็อกอัตลักษณ์สินค้า: Reference Video 1 คือวิดีโอ Preview สินค้าต้นฉบับและเป็นแหล่งหลักสำหรับรูปลักษณ์กับการเคลื่อนไหวของสินค้า คงรูปทรง สี วัสดุ ฉลาก โลโก้ และชิ้นส่วนให้ตรงกับวิดีโอนี้; ใช้ Image 1 เป็นภาพประกอบรองเพื่อคงองค์ประกอบและบริบทของช็อต"
+      : "PRODUCT IDENTITY LOCK: Reference Video 1 is the selected original product preview and is the primary source for product appearance and motion. Preserve the product's silhouette, colors, materials, labels, logos, and components from that video; use Image 1 only as a secondary visual reference for the shot composition and context."
+    : productReferences.length === 0
     ? ""
     : input.promptLanguage === "th"
       ? `ล็อกอัตลักษณ์สินค้า: ${productReferences.join(", ")} คือภาพอ้างอิงสินค้าจริง วิดีโอต้องแสดงสินค้าชิ้นเดียวกันให้ตรงกับภาพอ้างอิงและภาพเริ่มต้น รักษารูปทรง โครงสร้าง สัดส่วน สี วัสดุ ฉลาก โลโก้ จำนวนและตำแหน่งชิ้นส่วนตามภาพ ห้ามเติม ตัด บิดเบี้ยว ยืดหด รวมชิ้นส่วน หรือออกแบบใหม่ ขนาดต้องสมจริงเมื่อเทียบกับคน มือ และสภาพแวดล้อม; อนุญาตให้ขนาดที่เห็นเปลี่ยนตามมุมกล้องอย่างเป็นธรรมชาติ แต่ห้ามเปลี่ยนสเกลฉับพลันหรือ morph ผิดปกติ`
       : `PRODUCT IDENTITY LOCK: ${productReferences.join(", ")} are the exact product references. The video must show the same product and match these references and the approved start frame. Preserve its silhouette, geometry, proportions, colors, materials, labels, logos, component count, and component placement. Do not add, remove, warp, stretch, shrink, merge, or redesign any part. Keep its physical scale plausible relative to people, hands, and surroundings; perspective may change apparent size naturally, but never use sudden scale shifts or abnormal morphing.`;
   const prompt = [
-    `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
+    input.productPreviewVideoSelected
+      ? input.promptLanguage === "th"
+        ? `สร้างวิดีโอแนวตั้ง 9:16 ความยาว ${input.durationSeconds} วินาที โดยใช้ Reference Video 1 เป็น input หลักสำหรับการเคลื่อนไหวและรูปลักษณ์สินค้า และใช้ Image 1 เป็น input ภาพลำดับที่สองเพื่อประกอบองค์ประกอบและบริบทของช็อตเท่านั้น ให้ยึดวิดีโอเป็นหลักเมื่อภาพเคลื่อนไหวต่างกัน; Image 1 ไม่ใช่เฟรมแรกแบบบังคับ รักษาตัวตนและรูปลักษณ์ที่เห็นของบุคคล และใช้ช็อตต่อเนื่องโดยไม่มีการตัดภาพ`
+        : `Create a ${input.durationSeconds}-second vertical 9:16 video with Reference Video 1 as input 1 and the primary source for product appearance and motion. Use Image 1 as input 2, a secondary supporting visual for shot composition and context only. Follow the video when motion differs; Image 1 is not a forced first frame. Preserve each person's identity and visible appearance. Use one continuous shot with no cuts.`
+      : `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
     input.documentaryInsert
       ? "Animate the approved illustrated cutaway with continuous motion and consistent outlines, lighting and palette. No subtitles or on-screen text. No new people, speech beyond the approved narration, labels, numbers, logos or simulated real test footage."
       : marketplaceVideoOpeningDirective(input.promptLanguage),
@@ -1994,6 +2004,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   const cameraMotion = generated.data.motion_profile?.camera_motion;
   const prompt = composeMarketplaceAutoReviewVideoPrompt({
     documentaryInsert: input.documentaryInsert,
+    productPreviewVideoSelected: Boolean(input.productPreviewVideoSelected),
     cameraMotion: cameraCue(skillPrompt) ? skillPrompt : cameraMotion,
     durationSeconds: safeShot.durationSeconds,
     promptLanguage: input.promptLanguage ?? "en",

@@ -150,6 +150,15 @@ export function StagedCheckpointReviewSurface(props: {
     if (message === "staged_media_task_in_flight") {
       return "ช็อตนี้กำลังสร้างอยู่แล้ว กรุณารอให้เสร็จก่อน (สถานะจะอัปเดตอัตโนมัติ)";
     }
+    if (message === "staged_video_task_in_flight") {
+      return "วิดีโอช็อตนี้กำลังสร้างอยู่ กรุณารอให้เสร็จก่อนจึงเปลี่ยน Video Preview ได้";
+    }
+    if (message === "STAGED_PRODUCT_PREVIEW_VIDEO_MODEL_UNSUPPORTED") {
+      return "โมเดลวิดีโอที่เลือกยังไม่รองรับการใช้ Video Preview ร่วมกับภาพประกอบ กรุณาเลือกโมเดลที่รองรับหรือปิด Video Preview";
+    }
+    if (message === "STAGED_PRODUCT_PREVIEW_VIDEO_NOT_AVAILABLE_FOR_SHOT") {
+      return "Video Preview นี้ใช้กับช็อตที่ไม่มีสินค้าไม่ได้ กรุณาโหลดข้อมูลใหม่แล้วเลือกอีกครั้ง";
+    }
     if (message === "staged_story_plan_not_approved") {
       return "กรุณายืนยันเนื้อเรื่องก่อนสั่งสร้าง Prompt และภาพทุกช็อต";
     }
@@ -496,6 +505,10 @@ export function StagedCheckpointReviewSurface(props: {
     trpc.marketplaceCapture.updateStagedAutoReviewShotProductReferences.useMutation(
       mutationOptions
     );
+  const updateShotProductPreviewVideoMutation =
+    trpc.marketplaceCapture.updateStagedAutoReviewShotProductPreviewVideo.useMutation(
+      mutationOptions
+    );
   // Deliberately NOT included in mutationOptions / pendingMutation below —
   // this mutation's pending state is tracked entirely inside the Panel's own
   // per-shot, per-stage `uploadingShotMedia` Set (keyed by `${stage}:${shotId}`)
@@ -545,6 +558,7 @@ export function StagedCheckpointReviewSurface(props: {
       ["language-plan", saveLanguagePlanMutation.isPending],
       ["update-manifest", updateManifestMutation.isPending],
       ["update-shot-product-references", updateShotProductReferencesMutation.isPending],
+      ["update-shot-product-preview-video", updateShotProductPreviewVideoMutation.isPending],
       ["save-render-settings", saveRenderSettingsMutation.isPending],
       ["submit-final-render", submitFinalRenderMutation.isPending],
       ["bulk-generate", bulkGenerateMutation.isPending],
@@ -576,6 +590,7 @@ export function StagedCheckpointReviewSurface(props: {
     submitFinalRenderMutation.isPending,
     updateManifestMutation.isPending,
     updateShotProductReferencesMutation.isPending,
+    updateShotProductPreviewVideoMutation.isPending,
   ]);
   if (!enabled) return null;
   const queryData = stateQuery.data as StagedCheckpointQueryData | null | undefined;
@@ -1132,6 +1147,12 @@ export function StagedCheckpointReviewSurface(props: {
   }) => {
     return updateShotProductReferencesMutation.mutateAsync({ runId, ...input }).then(() => undefined);
   };
+  const onUpdateShotProductPreviewVideo = (input: {
+    shotId: number;
+    productPreviewVideoId: string | null;
+  }) => {
+    return updateShotProductPreviewVideoMutation.mutateAsync({ runId, ...input }).then(() => undefined);
+  };
   return (
     <div className={props.className}>
       <StagedAutoReviewInitializationStatusBanner
@@ -1206,6 +1227,7 @@ export function StagedCheckpointReviewSurface(props: {
         onUpdateReferenceManifest={onUpdateReferenceManifest}
         onUpdateShotCast={onUpdateShotCast}
         onUpdateShotProductReferences={onUpdateShotProductReferences}
+        onUpdateShotProductPreviewVideo={onUpdateShotProductPreviewVideo}
         onSaveRenderSettings={onSaveRenderSettings}
         onSuggestAnimationInstruction={animationInstructionMutation && runId
           ? (shotId, styleId) => animationInstructionMutation.mutateAsync({ runId, shotId, styleId })

@@ -96,6 +96,7 @@ import {
 import { ensureMarketplaceAutoReviewMediaUrlDurable } from "./marketplaceAutoReviewMediaAssetService";
 import { getModelById, deriveModelResolutionOptions } from "./modelRegistry";
 import { buildMarketplaceProductVideoReferenceUrls } from "./marketplaceAutoReviewVideoReferences";
+import { resolveMarketplaceProductVideoForUse } from "./marketplaceProductVideoService";
 import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 import {
   deductCredits,
@@ -127,6 +128,34 @@ function record(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, any>)
     : {};
+}
+
+function productPreviewVideoCapability(modelId: string) {
+  const model = getModelById(modelId);
+  const modes = model?.videoCapabilityProfile?.modes ?? [];
+  if (modes.length > 0) {
+    const mode = modes.find(candidate =>
+      candidate.acceptsReferenceVideos &&
+      candidate.acceptsReferenceImages &&
+      candidate.allowsMixedReferences &&
+      (candidate.maxImages === null || candidate.maxImages >= 1) &&
+      (candidate.maxVideos === null || candidate.maxVideos >= 1)
+    );
+    return mode
+      ? { supported: true }
+      : { supported: false };
+  }
+  const config = record(model?.configJson);
+  const apiConfig = record(config.apiConfig);
+  const maxVideos = Number(config.maxReferenceVideos ?? 0);
+  const maxImages = Number(config.maxReferenceImages ?? model?.maxReferenceImages ?? 0);
+  const imageInputKey = String(config.reference_image_input_key ?? apiConfig.reference_image_input_key ?? "").trim();
+  const videoInputKey = String(config.reference_video_input_key ?? apiConfig.reference_video_input_key ?? "").trim();
+  return {
+    supported: Number.isFinite(maxVideos) && maxVideos >= 1 &&
+      Number.isFinite(maxImages) && maxImages >= 1 &&
+      Boolean(imageInputKey && videoInputKey && imageInputKey !== "first_frame_url"),
+  };
 }
 
 function text(value: unknown): string {
@@ -3050,15 +3079,38 @@ async function handleVideoProvider(params: {
   const primaryProductReferenceUrl = productVisible
     ? String(selectedProductItems[0]?.url ?? "").trim()
     : "";
-  const modelReferenceCap = Number(getModelById(model)?.maxReferenceImages ?? 1);
-  const referenceImageUrls = buildMarketplaceProductVideoReferenceUrls({
-    startFrameUrl: shotState.imageArtifactUrl,
-    productReferenceUrls: primaryProductReferenceUrl
-      ? [primaryProductReferenceUrl]
-      : [],
-    productVisible,
-    maxReferenceImages: modelReferenceCap,
-  });
+  const selectedProductPreviewVideoId =
+    typeof (shotState as any).productPreviewVideoId === "string"
+      ? (shotState as any).productPreviewVideoId.trim()
+      : "";
+  let productPreviewVideo: Awaited<ReturnType<typeof resolveMarketplaceProductVideoForUse>> | null = null;
+  if (selectedProductPreviewVideoId) {
+    if (!productVisible || !params.run.productId) {
+      throw new Error("STAGED_PRODUCT_PREVIEW_VIDEO_NOT_AVAILABLE_FOR_SHOT");
+    }
+    const capability = productPreviewVideoCapability(model);
+    if (!capability.supported) {
+      throw new Error("STAGED_PRODUCT_PREVIEW_VIDEO_MODEL_UNSUPPORTED");
+    }
+    productPreviewVideo = await resolveMarketplaceProductVideoForUse(
+      selectedProductPreviewVideoId,
+      params.run.productId,
+      params.auth,
+    );
+  }
+  const referenceImageUrls = productPreviewVideo
+    ? [String(shotState.imageArtifactUrl ?? "").trim()]
+    : buildMarketplaceProductVideoReferenceUrls({
+        startFrameUrl: shotState.imageArtifactUrl,
+        productReferenceUrls: primaryProductReferenceUrl
+          ? [primaryProductReferenceUrl]
+          : [],
+        productVisible,
+        maxReferenceImages: Number(getModelById(model)?.maxReferenceImages ?? 1),
+      });
+  if (!referenceImageUrls[0]) {
+    throw new Error("STAGED_VIDEO_START_FRAME_REFERENCE_REQUIRED");
+  }
   const guard = assertStagedProviderSpendAllowed(checkpoint, {
     ...expected,
     model,
@@ -3079,6 +3131,7 @@ async function handleVideoProvider(params: {
       shotId: params.shotId,
       prompt,
       imageArtifactHash: shotState.imageArtifactHash,
+      productPreviewVideoId: selectedProductPreviewVideoId || null,
     }) !== checkpoint.contentHash
   ) {
     throw new Error(`checkpoint_hash_mismatch:shot:${params.shotId}`);
@@ -3112,6 +3165,7 @@ async function handleVideoProvider(params: {
       aspectRatio: "9:16",
       ...(resolution ? { resolution } : {}),
       referenceImageUrls,
+      ...(productPreviewVideo ? { referenceVideoUrls: [productPreviewVideo.url] } : {}),
       publicUrl: params.runtime.publicUrl ?? undefined,
       extraParams: {
         __origin_surface: "marketplace_auto_review",

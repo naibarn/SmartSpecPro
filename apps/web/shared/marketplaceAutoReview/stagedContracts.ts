@@ -200,6 +200,9 @@ export const StagedShotStateV1Schema = z
     // run.
     castLooks: z.record(StagedCastLookV1Schema).optional(),
     supportingBeats: z.array(StagedSupportingBeatV1Schema).optional(),
+    // Optional product-owned video input for this shot's video generation.
+    // It does not participate in start-frame image generation or B-roll.
+    productPreviewVideoId: z.string().trim().min(1).max(64).nullable().optional(),
     imagePromptHash: z.string().min(1).nullable(),
     imageArtifactHash: z.string().min(1).nullable(),
     videoPromptHash: z.string().min(1).nullable(),

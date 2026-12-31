@@ -253,6 +253,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       listProductPreviewVideos: { useQuery: () => ({ data: [] }) },
       updateStagedAutoReviewShotProductReferences: { useMutation: () => genericMutation() },
+      updateStagedAutoReviewShotProductPreviewVideo: { useMutation: () => genericMutation() },
       editAutoReviewSequentialShotImage: { useMutation: () => genericMutation() },
       acceptAutoReviewSequentialShotImageEdit: { useMutation: () => genericMutation() },
       discardAutoReviewSequentialShotImageEdit: { useMutation: () => genericMutation() },

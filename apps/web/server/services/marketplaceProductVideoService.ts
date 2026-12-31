@@ -35,6 +35,28 @@ export async function listMarketplaceProductVideos(
   })));
 }
 
+export async function resolveMarketplaceProductVideoForUse(
+  videoId: string,
+  productId: string,
+  auth: { userId: number; tenantId?: string },
+) {
+  await assertMarketplaceProductVideoAccess(productId, auth);
+  const [row] = await getDb().select().from(marketplaceProductVideos).where(and(
+    eq(marketplaceProductVideos.id, videoId),
+    eq(marketplaceProductVideos.productId, productId),
+    eq(marketplaceProductVideos.userId, auth.userId),
+  )).limit(1);
+  if (!row || (row.tenantId && auth.tenantId && row.tenantId !== auth.tenantId)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Product preview video not found" });
+  }
+  return {
+    id: row.id,
+    fileName: row.fileName,
+    durationMs: row.durationMs,
+    url: await generateSignedUrl(row.storageKey, 900),
+  };
+}
+
 export async function createMarketplaceProductVideo(input: {
   id: string;
   productId: string;
