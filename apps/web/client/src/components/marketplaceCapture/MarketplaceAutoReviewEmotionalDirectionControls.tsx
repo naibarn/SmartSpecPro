@@ -91,6 +91,7 @@ const tipsSubtoneOptions = [
   { value: "before_after", label: "เปรียบเทียบก่อนและหลัง" },
   { value: "experiment", label: "ทดลองหรือสาธิต" },
   { value: "secret", label: "เคล็ดลับที่คนมักไม่รู้" },
+  { value: "curiosity_product_story", label: "เรื่องแปลกชวนรู้ → สินค้าที่เกี่ยวข้อง" },
 ];
 
 const tipsCtaOptions = [
@@ -276,6 +277,9 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   const isProductInspired = contentMode === "product_inspired";
   const isProductReview = contentMode === "product_review";
   const isTipsKnowledge = contentMode === "tips_knowledge_commerce";
+  const isCuriosityProductStory =
+    isTipsKnowledge &&
+    tipsKnowledgeConfig?.subTone === "curiosity_product_story";
   const isVisualEntertainment = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainer =
     contentMode === "documentary_visual_explainer";
@@ -415,6 +419,11 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
               ctaStrategy: value as MarketplaceAutoReviewTipsKnowledgeConfig["ctaStrategy"],
             })}
           />
+          {isCuriosityProductStory ? (
+            <Text type="supporting">
+              เปิดด้วยเหตุการณ์ชวนสงสัย แล้วให้ตัวละครถามและคุยกัน ก่อนเชื่อมสินค้าจากข้อมูลที่มี พร้อมชวนดูรายละเอียดหรือวิธีใช้
+            </Text>
+          ) : null}
         </VStack>
       ) : null}
       {isVisualEntertainment ? (
@@ -427,8 +436,8 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       {isDocumentaryVisualExplainer ? (
         <Text type="supporting">
           {isThaiLocale
-            ? "ค้นคว้าหัวข้อความรู้พร้อมแหล่งอ้างอิง แล้วเล่าด้วยภาพที่อธิบายเนื้อหาจริง พร้อม mascot ตัวเล็กเป็นผู้บรรยายในฉาก"
-            : "Research source-backed topics and explain them with content-matched visuals, alongside a small mascot presenter."}
+            ? "ค้นคว้าหัวข้อความรู้พร้อมแหล่งอ้างอิง แล้วเล่าด้วยกราฟิกหรือภาพอธิบายเป็นหลัก พร้อม mascot ตัวเล็กที่ไม่มีบทพูดคอยชี้ภาพ โดยแยกจากตัวละครที่พูด"
+            : "Research source-backed topics and explain them mainly through graphics or explanatory images, with a small silent mascot pointing to the visuals, separate from speaking characters."}
         </Text>
       ) : null}
       <Selector

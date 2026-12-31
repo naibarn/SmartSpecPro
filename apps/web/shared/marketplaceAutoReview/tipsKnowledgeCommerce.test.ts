@@ -49,4 +49,12 @@ describe("Tips & Knowledge Commerce settings", () => {
       ctaStrategy: "follow_for_more_tips",
     });
   });
+
+  it("accepts the curiosity-to-related-product sub-tone", () => {
+    expect(
+      normalizeMarketplaceAutoReviewTipsKnowledgeConfig({
+        subTone: "curiosity_product_story",
+      }).subTone
+    ).toBe("curiosity_product_story");
+  });
 });

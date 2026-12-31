@@ -96,6 +96,8 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
     storySummary?: string | null;
     creativeMetadata?: {
       knowledgeTopic?: string | null;
+      contentSubTone?: string | null;
+      productIntegrationStrategy?: string | null;
       presentationStyle?: string | null;
       creativeFormat?: string | null;
       visualEntertainmentFormat?: string | null;
@@ -124,6 +126,7 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
           : "ไม่ได้ระบุ";
   const storyPlan = props.storyPlan;
   const creativeMetadata = storyPlan?.creativeMetadata;
+  const productLinkage = cleanText(creativeMetadata?.productIntegrationStrategy);
   const storyTopic = uniqueText([
     cleanText(storyPlan?.title),
     cleanText(creativeMetadata?.knowledgeTopic)
@@ -188,6 +191,12 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
           <strong>รูปแบบการเล่าเรื่อง:</strong>{" "}
           {storyFormat || "ระบบกำลังเลือกแนวทางการเล่าเรื่อง"}
         </Text>
+        {creativeMetadata?.contentSubTone === "curiosity_product_story" &&
+        productLinkage ? (
+          <Text type="supporting" color="primary">
+            <strong>ความเชื่อมโยงกับสินค้า:</strong> {productLinkage}
+          </Text>
+        ) : null}
         <Text type="supporting" color="primary">
           <strong>จังหวะและกลไกการเล่าเรื่อง:</strong>{" "}
           {pacingAndMechanism ||

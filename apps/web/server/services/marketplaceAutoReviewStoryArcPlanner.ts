@@ -51,6 +51,7 @@ import {
   normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
   resolveMarketplaceAutoReviewContentMode,
   resolveEmotionalDirectionBestEffort,
+  MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   type MarketplaceAutoReviewContentMode,
@@ -271,6 +272,7 @@ function normalizeStagedCreativeMetadata(value: unknown):
     "hookType",
     "comedyStyle",
     "knowledgeTopic",
+    "contentSubTone",
     "productIntegrationStrategy",
     "productExposureLevel",
     "visualEntertainmentFormat",
@@ -1861,6 +1863,7 @@ export type StagedStoryArcPlan = {
     hookType?: string;
     comedyStyle?: string;
     knowledgeTopic?: string;
+    contentSubTone?: MarketplaceAutoReviewTipsSubtone;
     productIntegrationStrategy?: string;
     productExposureLevel?: string;
     visualEntertainmentFormat?: string;
@@ -1931,6 +1934,9 @@ export function buildStagedImagePrompt(input: {
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const isCuriosityProductStory =
+    isTipsKnowledgeContent &&
+    input.plan.creativeMetadata?.contentSubTone === "curiosity_product_story";
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
@@ -2069,15 +2075,10 @@ export function buildStagedImagePrompt(input: {
   // `castRoster` is ALREADY this shot's cast — the old second filter here is
   // gone with the per-shot selection above.
   const rosterInShot = castRoster;
-  const mascotPresenter = rosterInShot.find(entry => entry.role === "host");
   const documentaryMascotInstruction = isDocumentaryVisualExplainerContent
     ? thai
-      ? mascotPresenter
-        ? `Mascot ผู้บรรยาย: ใช้ ${mascotPresenter.tag} ${mascotPresenter.name} เป็นตัวละครที่เลือก รักษาอัตลักษณ์จากภาพอ้างอิง ให้ยืนและทำท่าบรรยายอยู่ริมภาพ มีขนาดเล็กประมาณ 8–12% ของพื้นที่ภาพ เป็นตัวรองและห้ามบังวัตถุ แผนผัง หรือขั้นตอนหลัก`
-        : "Mascot ผู้บรรยาย: ใช้ mascot ตัวเดิมตามคำบรรยายที่อนุมัติใน storyboard ให้ยืนบรรยายอยู่ริมภาพ ขนาดเล็กประมาณ 8–12% ของพื้นที่ภาพ เป็นตัวรองและห้ามบังวัตถุ แผนผัง หรือขั้นตอนหลัก"
-      : mascotPresenter
-        ? `Mascot presenter: use selected character ${mascotPresenter.tag} ${mascotPresenter.name}, preserving its exact reference identity. Keep it standing and gesturing as a narrator near the frame edge, small at about 8–12% of the image area, secondary, and never covering the main object, diagram, or process.`
-        : "Mascot presenter: use the same mascot identity and appearance approved in the storyboard. Keep it standing and narrating near the frame edge, small at about 8–12% of the image area, secondary, and never covering the main object, diagram, or process."
+      ? "Mascot เป็นผู้ช่วยภาพขนาดเล็กและไม่มีบทพูด แยกจาก cast และผู้พูดทุกคนโดยชัดเจน หากอ้างอิงอัตลักษณ์ตัวละครจากซีรีย์ ให้ทำเป็นตัวแทน mascot ขนาดจิ๋วแยกต่างหาก ห้ามเปลี่ยนชื่อ สลับบท หรือแทนตัวละครที่พูด ให้ mascot ชี้หรือทำท่าประกอบอยู่ริมภาพ ไม่บังเนื้อหาหลัก; กราฟิก แผนผัง หรือภาพอธิบายต้องกินพื้นที่อย่างน้อย 75% ของเฟรม และ mascot ไม่เกิน 10%"
+      : "The mascot is a small, silent visual helper, clearly separate from the cast and every speaker. If it references a series character identity, depict a separate tiny mascot representation; never rename, recast, or replace a speaking character. Keep the mascot near the edge, pointing or gesturing without covering the explanation. Diagrams, graphics, or explanatory imagery must occupy at least 75% of the frame; the mascot occupies at most 10%."
     : "";
   const environmentItems = activeItems.filter(item => item.role === "environment");
   const environmentTags = environmentItems.map((_, i) =>
@@ -2153,6 +2154,9 @@ export function buildStagedImagePrompt(input: {
             "ภาพหลักต้องอธิบายข้อเท็จจริงหรือกระบวนการในบทพูดโดยตรง ใช้วัตถุจริง แผนผัง ความสัมพันธ์เชิงพื้นที่ หรือขั้นตอนที่ถูกต้องตามแหล่งข้อมูล ห้ามแทนด้วยภาพสต็อกที่ไม่เกี่ยวข้อง ห้ามสร้างตัวเลขหรือข้อความที่ไม่มีในข้อมูล",
             documentaryMascotInstruction,
           ]
+        : []),
+      ...(isCuriosityProductStory
+        ? ["หากภาพแสดงเหตุการณ์ชวนสงสัยที่จัดฉากหรือสร้างด้วย AI ให้ถือเป็นภาพประกอบ/การจำลองเท่านั้น ห้ามทำให้ดูเหมือนหลักฐานยืนยันว่าเหตุการณ์จริงเกิดขึ้น หรือยืนยันว่าสินค้าทำให้เกิดผลลัพธ์นั้น คงสัดส่วนสินค้าตามจริงเมื่อเทียบกับคนและสิ่งแวดล้อม"]
         : []),
       ...(input.shot.cameraDirection
         ? [`มุมกล้อง/การเคลื่อนกล้อง: ${input.shot.cameraDirection}`]
@@ -2255,6 +2259,9 @@ export function buildStagedImagePrompt(input: {
           "The main visual must directly explain the sourced fact or process in the narration. Use accurate objects, diagrams, spatial relationships, or process stages from the approved story; avoid unrelated stock imagery and invented numbers or labels.",
           documentaryMascotInstruction,
         ]
+      : []),
+    ...(isCuriosityProductStory
+      ? ["If this image depicts a staged or AI-generated unusual event, treat it as an illustration or reenactment, never as evidence that the event occurred or that the product caused an outcome. Keep the product at realistic size relative to people and surroundings."]
       : []),
     ...(isProductShowcaseContent
       ? [
@@ -2405,6 +2412,9 @@ export function buildStagedVideoPrompt(input: {
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const isCuriosityProductStory =
+    isTipsKnowledgeContent &&
+    input.plan.creativeMetadata?.contentSubTone === "curiosity_product_story";
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
@@ -2443,15 +2453,10 @@ export function buildStagedVideoPrompt(input: {
     promptSceneDirectionBestEffort(input.plan, input.shot)
   );
   const cast = input.plan.cast ?? [];
-  const mascotPresenter = cast.find(member => member.role === "host");
   const documentaryMascotVideoInstruction = isDocumentaryVisualExplainerContent
     ? thai
-      ? mascotPresenter
-        ? `คง mascot ${mascotPresenter.name} จากภาพที่ยอมรับแล้วให้เป็นตัวเล็กยืนบรรยายริมภาพตลอดช็อต รักษาหน้าตาและสัดส่วนเดิม ห้ามขยายจนบังวัตถุหรือแผนภาพหลัก`
-        : "คง mascot ตัวเดิมจากภาพที่ยอมรับแล้วให้เป็นตัวเล็กยืนบรรยายริมภาพตลอดช็อต รักษาหน้าตาและสัดส่วนเดิม ห้ามขยายจนบังวัตถุหรือแผนภาพหลัก"
-      : mascotPresenter
-        ? `Keep mascot presenter ${mascotPresenter.name} from the accepted image small and standing near the frame edge throughout this shot. Preserve its exact appearance and scale; never let it cover the main object or diagram.`
-        : "Keep the same mascot from the accepted image small and standing near the frame edge throughout this shot. Preserve its appearance and scale; never let it cover the main object or diagram."
+      ? "คง mascot ผู้ช่วยภาพขนาดเล็กจากภาพที่ยอมรับแล้วไว้ริมเฟรมตลอดช็อต ให้ชี้หรือทำท่าประกอบกราฟิกโดยไม่มีบทพูด ห้ามใช้ role ผู้พูดหรือ cast เพื่อกำหนด mascot และห้ามเปลี่ยนตัวละครผู้พูด รักษาพื้นที่ภาพอธิบายอย่างน้อย 75% และ mascot ไม่เกิน 10% ของเฟรม"
+      : "Keep the small visual mascot from the accepted image near the frame edge throughout this shot. It only points or gestures toward the graphics and has no dialogue. Never infer mascot identity from speaker/cast roles or change a speaking character. Preserve at least 75% of the frame for explanatory graphics and keep the mascot at or below 10%."
     : "";
   const conversationMode = input.plan.conversationMode ??
     resolveStagedConversationMode(cast, contentMode);
@@ -2606,6 +2611,9 @@ export function buildStagedVideoPrompt(input: {
       ...(isDocumentaryVisualExplainerContent
         ? [documentaryMascotVideoInstruction, "รักษาภาพและการเคลื่อนไหวให้ตรงกับข้อเท็จจริงหรือขั้นตอนที่ช็อตนี้กำลังอธิบาย ห้ามเพิ่มตัวเลข ป้าย หรือข้อมูลใหม่"]
         : []),
+      ...(isCuriosityProductStory
+        ? ["หากเหตุการณ์เป็นการจัดฉากหรือสร้างด้วย AI ให้สื่อว่าเป็นภาพประกอบ/การจำลอง ไม่ใช่หลักฐานของเหตุการณ์จริงหรือผลลัพธ์สินค้า รักษาสัดส่วนสินค้าให้สมจริง และห้ามสื่อว่าสินค้าเป็นสาเหตุของเหตุการณ์หรือผลลัพธ์หากข้อมูลที่มีไม่รองรับ"]
+        : []),
       ...(isProductShowcaseContent
       ? [showcasePersonShot
         ? "PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product clearly visible as the hero throughout this shot. Include exactly one small adult person or selected character only as a secondary scale cue. No presenter, visible speaker, or lip-sync. Treat approved dialogue as voice-over narration."
@@ -2694,6 +2702,9 @@ export function buildStagedVideoPrompt(input: {
     `Approved story context: ${input.shot.storySummary}`,
     ...(isDocumentaryVisualExplainerContent
       ? [documentaryMascotVideoInstruction, "Keep motion and visuals faithful to the fact or process this shot explains. Do not add numbers, labels, or new information."]
+      : []),
+    ...(isCuriosityProductStory
+      ? ["If the event is staged or AI-generated, present it as an illustration or reenactment, not as proof that the event happened or that the product caused an outcome. Keep the product at a realistic scale and do not imply unsupported causality."]
       : []),
     ...(isProductShowcaseContent
       ? [showcasePersonShot
@@ -3097,6 +3108,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     // Legacy topicCount values do not override the explicit picker size.
     topicCount: requestedConceptCount,
   };
+  const isCuriosityProductStory =
+    isTipsKnowledgeContent &&
+    tipsKnowledgeConfig.subTone === "curiosity_product_story";
   const pageDna = clean(input.pageDna).slice(0, 2400);
   const targetAudience = clean(input.targetAudience).slice(0, 1200);
   const environmentReferences = (input.dramaUniverseContext?.environmentReferences ?? [])
@@ -3145,6 +3159,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "ให้ Documentary skill เลือกลำดับอธิบายจากหลักฐานและความยากง่ายของหัวข้อ ใช้ตัวอย่างหรือภาพเปรียบเทียบเมื่อช่วยให้เข้าใจ โดยไม่กำหนดลำดับช็อตตายตัว"
         : isProductInspiredContent
         ? "ให้ Story skill เลือกโครงเรื่องจากแนวคิดที่เชื่อมกับหมวดสินค้า วิถีชีวิต วัฒนธรรม ความรู้ หรือสถานการณ์สมมติที่น่าสนใจ โดยไม่จำเป็นต้องเป็นเรื่องรีวิว"
+        : isCuriosityProductStory
+          ? "ใช้ลำดับ ภาพหรือเหตุการณ์สะดุดตา → คำถาม → เกร็ดหรือบริบทสั้น ๆ → เชื่อมสินค้าจากข้อเท็จจริงที่มี → ชวนดูรายละเอียด วิธีใช้ หรือข้อมูลเพิ่มเติมที่เกี่ยวข้อง"
         : isTipsKnowledgeContent
           ? "ให้หัวข้อความรู้เป็นสาระหลัก แล้วเลือกวิธีเล่าที่เหมาะกับหัวข้อ ตัวละคร เหตุการณ์ และความยาว จะเริ่มหรือจบด้วยจังหวะแบบใดก็ได้; สาธิตหรือสรุป takeaway เมื่อช่วยให้เข้าใจ และเชื่อมสินค้าเฉพาะเมื่อเกี่ยวข้อง"
         : "ให้ Story skill เลือกโครงเรื่องจากข้อเท็จจริงของสินค้าและแนวคิดที่เลือก โดยให้เปิดด้วยปัญหาจริงที่ผู้ชมเข้าใจได้เมื่อเหมาะกับเนื้อหา"
@@ -3159,7 +3175,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "ใช้โทนนักเล่าเรื่องสารคดีที่ชวนติดตามแต่แม่นยำ แยกข้อเท็จจริงจากสมมติฐาน และยอมรับความไม่แน่นอนเมื่อแหล่งข้อมูลยังสรุปไม่ได้"
         : isProductInspiredContent
         ? "ให้ Story skill เลือกโทนที่เข้ากับเรื่องและผู้ชม เน้นความน่าสนใจหรือประโยชน์ของเนื้อหา ไม่เขียนเป็นคำแนะนำให้ซื้อสินค้า"
-        : isTipsKnowledgeContent
+        : isCuriosityProductStory
+          ? "เล่าอย่างชวนสงสัย เป็นธรรมชาติ และให้ตัวละครพูดคุยพร้อมมีปฏิกิริยาต่อเหตุการณ์ โดยไม่ทำให้เหตุการณ์ที่แต่งขึ้นดูเหมือนข้อเท็จจริงที่ตรวจสอบแล้ว"
+          : isTipsKnowledgeContent
           ? "ให้ Story skill เลือกโทนผู้ให้ความรู้ที่เป็นธรรมชาติและเข้ากับหัวข้อ โดยให้สาระนำการเล่าและไม่ขายสินค้าโดยตรง เว้นแต่ CTA ที่ผู้ใช้เลือกกำหนดไว้"
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องด้วย hook ที่ดึงความสนใจ สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
@@ -3170,6 +3188,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         `Selected storytelling structure: ${structureKey}. Structure instruction: ${structureDirection}`,
         "Apply the selected tone consistently to the hook, storyDraft, dialoguePreview, dialogueDraft, character reactions, visual actions, pacing, and ending. The selected structure controls the order and purpose of story beats in each concept and the final storyboard; do not omit, reorder, blend, or replace its beats with a generic story arc.",
         "All concept options must follow the same explicit tone and structure. Vary only the product angle, supported feature, setting, or story treatment inside those constraints. When one field is Auto, let the skill choose only that field from the product facts and selected concept; keep every other explicit selection fixed.",
+        ...(isCuriosityProductStory
+          ? ["For curiosity_product_story, keep its required five-beat order even when another storytelling structure is selected; adapt that structure inside those beats. On the confirmed storyboard, repeat the same short product-link sentence in creativeMetadata.productIntegrationStrategy."]
+          : []),
         "Keep the selected content mode's subject and boundaries. If a selected structure names product-review beats while the active mode is not product_review, adapt those beats to the active topic in the same order without changing the content mode or adding prohibited product claims or sales.",
         "After the user confirms a concept, continue that premise while keeping the same selected tone and structure. Do not treat selection of an idea as permission to change either one.",
       ].join("\n")
@@ -3177,12 +3198,14 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const contentModeDirection = isProductShowcaseContent
     ? `PRODUCT SHOWCASE MODE (highest priority): Create a premium visual presentation of the supplied product, place, or architecture; this is not a character-led review. The product itself is the protagonist and must dominate the opening frame and most shots. Begin with its beauty, scale, silhouette, setting, installation, materials, and distinctive visible details. Do not require people or a host in the scene. Across the full sequence, people may appear in at most one or two shots, only as small secondary context/scale elements; do not show them presenting or speaking to camera. Tell the story with cinematic product imagery and optional off-camera voice-over. Never invent product features, materials, scale, installation, performance, or claims. Preserve exact product identity and supplied references. ${productShowcaseVisualProfile} Apply this direction through concepts, script, storyboard, image prompts, and video prompts.`
     : isDocumentaryVisualExplainerContent
-    ? "DOCUMENTARY & VISUAL EXPLAINER MODE (highest priority): Create a source-grounded knowledge story, not a product review or advertisement. Use the selected documentary-visual-explainer skill and the selected research brief as the authority for the topic, format, domain, key facts, and cited sources. Preserve distinctions between verified facts, interpretation, uncertainty, and clearly labeled What If/Future Scenario speculation. Do not invent statistics, labels, causal explanations, health advice, or source claims. If the evidence is insufficient or sources disagree, say so plainly and avoid false certainty. Apply any selected tone and storytelling structure to the explanation and its beat order without altering verified facts or uncertainty. Let each image explain the exact fact or process in its shot; use diagrams, spatial relationships, examples, or stages only when accurate to the supplied research. Keep the recurring mascot consistent, small, standing near the frame edge, and secondary to the knowledge visual. The mascot may narrate or gesture but must not cover the subject. Product presence is optional and must never displace the educational topic or introduce a sales pitch, product recommendation, price, promotion, or purchase CTA. Apply this direction through idea selection, dialogue, storyboard, image prompts, and video prompts."
+    ? "DOCUMENTARY & VISUAL EXPLAINER MODE (highest priority): Create a source-grounded knowledge story, not a product review or advertisement. Use the selected documentary-visual-explainer skill and the selected research brief as the authority for the topic, format, domain, key facts, and cited sources. Preserve distinctions between verified facts, interpretation, uncertainty, and clearly labeled What If/Future Scenario speculation. Do not invent statistics, labels, causal explanations, health advice, or source claims. If the evidence is insufficient or sources disagree, say so plainly and avoid false certainty. Apply any selected tone and storytelling structure to the explanation and its beat order without altering verified facts or uncertainty. Let each image explain the exact fact or process in its shot; use diagrams, spatial relationships, examples, or stages only when accurate to the supplied research. Keep explanatory graphics or imagery dominant in every shot. The mascot is a separate, silent visual helper that only points or gestures near the frame edge; never derive it from speaking roles, replace a speaker, or add dialogue for it. If a series character is selected as mascot, show a separate tiny mascot-like visual representation while preserving all speaking characters as authored. Product presence is optional and must never displace the educational topic or introduce a sales pitch, product recommendation, price, promotion, or purchase CTA. Apply this direction through idea selection, dialogue, storyboard, image prompts, and video prompts."
     : isVisualEntertainmentContent
     ? "HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: This is an original, standalone character-led short film, not a product review or an adaptation of an existing series. This direction keeps the story standalone and not a product review. Apply the selected review tone to performance and the selected storytelling structure to the event beats, adapting product-specific beat language to the story topic without adding product claims or sales. OPEN WITH A CLEAR WOW: in the first image, a surprising, funny, beautiful, or intriguing event is already happening and can be understood without backstory or explanation; make the viewer immediately ask one simple question. Do not open with a slow establishing shot, a character explaining a problem, or dense narration. Keep the premise easy to retell in one sentence: one central unusual idea, one clear character goal, and one causal chain of actions and consequences. Use at most one major speculative rule and one main reveal; do not stack parallel worlds, doubles/twins, hidden identities, unexplained objects, financial trouble, and relationship conflicts in the same short unless the user explicitly asks for that complexity. Build curiosity through simple escalation and pay it off with a memorable visual, comic, warm, or emotionally satisfying ending. Default to playful, curious, charming, or uplifting; avoid sustained fear, grief, guilt, family hardship, financial stress, and therapy-like conflict unless the user specifically requests a serious tone. Selected Drama Universe characters are identity references only: preserve their selected names, reference-image appearance, age/safety facts, and explicitly selected wardrobe, but create a fresh premise. Do not import the series' plot, backstory, relationship map, past events, occupation-driven conflict, canon locations, or season arc. Treat any supplied series notes as unavailable for story decisions. The product is optional and must never turn this into a review, sales pitch, or purchase CTA. Creative format examples are inspiration, not a template. Dialogue, narrator-led, hybrid, and visual-only storytelling are all valid. Use only supplied or otherwise rights-cleared music. Do not imply unsupported product benefits; preserve exact product identity and disclosure metadata if the product appears."
     : isProductInspiredContent
     ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): First identify the broad product category from the clearest product type explicitly present in productName, productDescription, or productSpecs; do not let an adjacent attribute such as a scent replace the category. The broad product category must remain the central topic in every idea, title, angle, story summary, and the story's dialogue or narration. A related attribute such as scent is only a subtopic when tied back to that category; never make the attribute alone the subject. Use the category as a seed for an engaging standalone topic about its everyday use, audience, choices, culture, history, curiosity, or a fictional scenario, not the exact product or a sales review. For body wash, discuss bathing or body-wash choices, such as body-only versus body-and-hair product formats as a general category topic, or how people compare fragrance in body wash; do not drift into generic flower-scent memories or claim this specific product has an unprovided feature. Other examples: how people choose lipstick for occasions, coffee habits across cultures, or a short comedy about a cat meeting a robot vacuum. Do not turn the idea into a review, recommendation, product-fit analysis, product-benefit proof, sales pitch, or purchase CTA. The exact product, brand, or SKU may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the dialogue, visuals, or whole video. The broad category itself is not optional as the story's topic. Never force the exact product into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
-    : isTipsKnowledgeContent
+    : isCuriosityProductStory
+      ? "CURIOSITY-TO-RELATED-PRODUCT STORY MODE: Open with a visually unusual, surprising, or rarely noticed moment that leads to a viewer question, need, or problem. Before drafting dialogue, put one short product-link sentence in each concept's angle: explain how the event, question, need, or problem naturally relates to the selected product using only product facts or source context already available to this run. If the link is not natural, choose a different event or concept. Follow this order: striking image/event → a character's question → one brief supported fact or context → the related product appears in the scene or is mentioned for a clear reason → an invitation to view product details, usage directions, or related information. Let characters notice, discuss, and react to what they see; do not have them recite a feature list. Never insert the product as an unexplained prop. Use only product data and source information already supplied by the system. Do not invent product features, outcomes, firsthand experience, or causal links. A fictional or staged event must not be presented as a verified real event; when a realistic AI image could be mistaken for documentary evidence, make clear it is an illustration or reenactment and never use it as evidence of a product result. Keep product appearance and scale realistic relative to people and surroundings. End with a non-misleading invitation to view relevant details, how to use the product, or related information. Honor the selected CTA strategy (" + tipsKnowledgeConfig.ctaStrategy + ") while retaining this information-focused ending. Apply these directions through concepts, dialogue, storyboard, image prompts, and video prompts."
+      : isTipsKnowledgeContent
       ? `TIPS & KNOWLEDGE COMMERCE MODE: Create useful tips, practical knowledge, demonstrations, or problem-solving content related to the selected product category. The topic must provide value even if the viewer does not buy. Use the selected sub-tone (${tipsKnowledgeConfig.subTone}) as a creative direction. Select a subject from supplied product category, supported attributes, likely use cases, and the available audience/page context; do not claim the product supports a benefit unless its supplied facts do. Weave the selected product in naturally as an example or tool when relevant, preserve product identity and existing affiliate mapping, and let the knowledge remain central. When structure is Auto, use flexible scene count/order. When selected, preserve its beat order by adapting the beats to the useful knowledge topic; keep the product role optional and the topic central. CTA strategy: ${tipsKnowledgeConfig.ctaStrategy}. For no_sales_cta, do not add a purchase CTA; soft_product_recommendation allows a natural low-pressure mention; follow_for_more_tips invites following for more useful content; auto chooses the best fit. If no specific topic is evident, use a simple practical tip clearly related to the product category and continue the existing storyboard flow. Do not invent product tests, features, results, or unsafe usage instructions.`
       : "";
   const isEducationalProductReview =
@@ -3395,7 +3418,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : "";
   const directVisualStoryInstruction =
     input.skipConceptSelection && isDocumentaryVisualExplainerContent
-      ? "\n\nDIRECT SELECTED DOCUMENTARY MODE: The user selected a researched explainer idea. Use the supplied research brief, key facts, and consulted sources as the factual boundary; do not generate alternate ideas or replace the topic. Turn the source-grounded material into a complete, easy-to-follow explanation and storyboard. Every shot must teach or clarify a specific part of the selected topic. Keep the selected or proposed mascot identity consistent as a small presenter. Do not add unsourced facts, statistics, health claims, or sales language."
+      ? "\n\nDIRECT SELECTED DOCUMENTARY MODE: The user selected a researched explainer idea. Use the supplied research brief, key facts, and consulted sources as the factual boundary; do not generate alternate ideas or replace the topic. Turn the source-grounded material into a complete, easy-to-follow explanation and storyboard. Every shot must teach or clarify a specific part of the selected topic. Keep the mascot a separate silent visual guide, distinct from every speaker; preserve the cast and dialogue identities exactly. Make the explanatory visual the dominant image. Do not add unsourced facts, statistics, health claims, or sales language."
       : input.skipConceptSelection && isVisualEntertainmentContent
       ? "\n\nDIRECT SELECTED STORY MODE: The user already selected and confirmed one Visual Entertainment story idea in setup. Treat additionalIdeaGuidance as the chosen premise and creative direction. Do not generate or request three alternate concepts, do not replace the premise with a product review, and write the full story arc and storyboard directly. Preserve the selected cast and let their actions drive the events. When an adult selected character is available and the user has not requested silent/visual-only output, include natural spoken dialogue in the storyboard so the story can be followed by listening as well as watching."
       : "";
@@ -3499,7 +3522,7 @@ ${productReviewStoryDirection}${entertainmentCommerceDirection}${dramaUniverseDi
 ${creativeContentDirectionBlock}
 ${productDemoDirection}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
-${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
+${isCuriosityProductStory ? "CURIOSITY PRODUCT STORY: Keep the five required beats in order, include the supplied product where the event gives it a clear role or mention it naturally, and finish with an information-focused CTA." : isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
   ${isDocumentaryVisualExplainerContent ? `DOCUMENTARY FACTUALITY: Use only claims supported by the selected research brief and its sources. Present one coherent fact or process per shot, explain unfamiliar terms, label speculation, and never add a diagnosis or personalized health/safety recommendation.${documentaryResearchContext ? ` Every factual shot MUST include sourceRefs containing one or more exact sourceId values from the brief (${documentaryResearchContext.sources.map(source => source.sourceId).join(", ")}); choose only sources that support that shot's learningPoint.` : ""}` : ""}
 When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, narrativeDynamics, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy, narrative-dynamics and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story and preserve selected narrativeDynamics for downstream prompts when useful. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
 The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isDocumentaryVisualExplainerContent ? "Make the selected knowledge understandable and visually concrete; the mascot is a recurring secondary presenter, and product presence is optional." : isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${storyWardrobeDirection}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}${productDemoDirection}`;
@@ -3512,7 +3535,9 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     input.conceptsOnly
       ? "Lead each storyDraft with the concrete opening image and action. Vary the hook mechanism across options: try a moving reflection, relatable friction and a striking detail reveal where appropriate. For more ideas try reversal, unexpected POV, frozen motion or a visual rhyme. Skip any device that conflicts with the mode. Prefer openings that lose their meaning if swapped into an unrelated story."
       : "Preserve the selected opening if supplied. Describe the starting composition, movement and first consequence in the first shot's visualSummary. Resolve the visual question through the same story. Do not print timing labels or directions in dialogue.",
-    isDocumentaryVisualExplainerContent || isTipsKnowledgeContent || isProductInspiredContent
+    isCuriosityProductStory
+      ? "Open on one unusual, specific moment that raises a simple question. It may be a clearly staged fiction, but do not frame a realistic AI image as proof that an event occurred or that a product caused an outcome. Use only supplied or already available source context for factual explanation."
+      : isDocumentaryVisualExplainerContent || isTipsKnowledgeContent || isProductInspiredContent
       ? "Ground the opening in a real topic-specific observation, common mistake or surprising comparison supported by the available evidence. No invented demonstrations or forced product placement."
       : isProductShowcaseContent
         ? "Use the actual product as the visual anchor. Try a macro-to-wide reveal, moving reflection or unexpected perspective. Preserve reference geometry, scale, markings and material. Never simulate performance."
@@ -3524,13 +3549,18 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       ? ["PRODUCT REVIEW VALUE AND CONFIDENT VOICE OVERRIDE: This is a product review even when the selected tone is sophisticated or the format is drama tie-in. The story is the hook; it must not replace the product value. Across the full storyboard, state or demonstrate at least two distinct supported product features and explain their practical relevance. In a four-shot video, introduce the product by shot 2 and give at least two shots a clear product-value purpose. Keep the product visible or directly relevant in most shots. Speak confidently about supplied facts and label details. Never put internal evidence limits, compliance caution, doubt, or phrases such as 'cannot tell', 'cannot verify', 'cannot conclude', 'ไม่ขอเดา', or 'บอกไม่ได้' into dialogue. Silently omit unsupported results and continue with positive, supported features; do not invent efficacy or firsthand experience."]
       : []),
     ...(contentModeDirection ? [contentModeDirection] : []),
+    ...(isCuriosityProductStory
+      ? ["Write the product-link sentence before the script in each concept's angle. On the confirmed storyboard, repeat it in creativeMetadata.productIntegrationStrategy."]
+      : []),
     ...(isEducationalProductReview
       ? [productReviewStoryDirection.trim()]
       : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
-    input.hookIntensity === "natural" || input.hookIntensity === "attention"
-      ? "FIRST THREE SECONDS: Start in a recognizable everyday moment, build a simple visual question on mute, and reveal a clue within three seconds. No fantasy, added shots or invented claims. Preserve the selected opening."
-      : openingHookDirection,
+    isCuriosityProductStory
+      ? "For this sub-tone, keep the unusual event grounded or clearly dramatized; follow the selected curiosity-to-product story sequence and do not use it as proof of product performance."
+      : input.hookIntensity === "natural" || input.hookIntensity === "attention"
+        ? "FIRST THREE SECONDS: Start in a recognizable everyday moment, build a simple visual question on mute, and reveal a clue within three seconds. No fantasy, added shots or invented claims. Preserve the selected opening."
+        : openingHookDirection,
     ...(input.conceptsOnly && (usedReviewConcepts.length || priorConceptSuggestions.length)
       ? ["Compare the premise, action and payoff to prior ideas the user has already been shown and confirmed choices. Use history as a variety cue only, never a rejection list."]
       : []),
@@ -3755,6 +3785,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       hookType: z.string().trim().min(1).max(120).optional(),
       comedyStyle: z.string().trim().min(1).max(120).optional(),
       knowledgeTopic: z.string().trim().min(1).max(240).optional(),
+      contentSubTone: z.enum(MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES).optional(),
       productIntegrationStrategy: z.string().trim().min(1).max(200).optional(),
       productExposureLevel: z.string().trim().min(1).max(160).optional(),
       visualEntertainmentFormat: z.string().trim().min(1).max(120).optional(),
@@ -3875,12 +3906,20 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         metadata: documentaryResearchContext
           ? {
               ...(normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata) ?? {}),
+              ...(isTipsKnowledgeContent
+                ? { contentSubTone: tipsKnowledgeConfig.subTone }
+                : {}),
               ...(documentaryResearchContext.topic
                 ? { knowledgeTopic: documentaryResearchContext.topic }
                 : {}),
               documentaryResearch: documentaryResearchContext,
             }
-          : normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata),
+          : isTipsKnowledgeContent
+            ? {
+                ...(normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata) ?? {}),
+                contentSubTone: tipsKnowledgeConfig.subTone,
+              }
+            : normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata),
         cast: input.cast,
         pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,
         experimentId: input.experimentId ?? undefined,
@@ -3938,6 +3977,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           creditsUsed: llmRes.creditsUsed,
         },
         languagePlan: input.languagePlan,
+        ...(isTipsKnowledgeContent && creativeMetadata ? { creativeMetadata } : {}),
         ...(creativeDirection ? { creativeDirection } : {}),
         ...(isProductInspiredContent && resolvedEmotionalDirection
           ? { emotionalDirection: resolvedEmotionalDirection }
@@ -4032,7 +4072,21 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
                 : {}),
               documentaryResearch: documentaryResearchContext,
             }
-          : selectedCreativeMetadata,
+          : isTipsKnowledgeContent
+            ? {
+                ...(selectedCreativeMetadata ?? {}),
+                contentSubTone: tipsKnowledgeConfig.subTone,
+                ...(isCuriosityProductStory &&
+                !clean(selectedCreativeMetadata?.productIntegrationStrategy) &&
+                clean(input.selectedConcept?.angle)
+                  ? {
+                      productIntegrationStrategy: clean(
+                        input.selectedConcept?.angle
+                      ).slice(0, 200),
+                    }
+                  : {}),
+              }
+            : selectedCreativeMetadata,
         cast: input.cast,
         durationSeconds: shotDurationSeconds * generatedShots.length,
         pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,

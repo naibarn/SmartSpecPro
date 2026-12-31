@@ -142,6 +142,7 @@ export const MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES = [
   "before_after",
   "experiment",
   "secret",
+  "curiosity_product_story",
 ] as const;
 
 export type MarketplaceAutoReviewTipsSubtone =

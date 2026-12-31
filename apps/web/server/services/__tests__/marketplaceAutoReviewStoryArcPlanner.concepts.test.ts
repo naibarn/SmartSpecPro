@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callLLMStructured } from "../callLLMStructured";
 import {
+  buildStagedImagePrompt,
   buildStagedPlanView,
+  buildStagedVideoPrompt,
   callStagedStoryPlannerWithCapacityRetry,
   generateStagedStoryArcPlanWithLLM,
 } from "../marketplaceAutoReviewStoryArcPlanner";
@@ -434,6 +436,117 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
         ctaStrategy: "follow_for_more_tips",
       },
     });
+  });
+
+  it("plans the curiosity-to-product story in order and carries its AI-illustration boundary into media prompts", async () => {
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-curiosity-product-story",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-curiosity-product-story",
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        description: "A reusable bottle for commuting.",
+        specs: { volume: "500 ml" },
+        imageUrls: ["https://example.test/travel-bottle.png"],
+      },
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledgeConfig: {
+        subTone: "curiosity_product_story",
+        topicCount: 3,
+        ctaStrategy: "no_sales_cta",
+      },
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+    };
+    expect(call.systemPrompt).toContain("CURIOSITY-TO-RELATED-PRODUCT STORY MODE");
+    expect(call.systemPrompt).toContain("Before drafting dialogue, put one short product-link sentence");
+    expect(call.systemPrompt).toContain("If the link is not natural, choose a different event or concept");
+    expect(call.systemPrompt).toContain(
+      "striking image/event → a character's question → one brief supported fact or context"
+    );
+    expect(call.systemPrompt).toContain("do not have them recite a feature list");
+    expect(call.systemPrompt).toContain("never use it as evidence of a product result");
+    expect(call.systemPrompt).toContain("information-focused CTA");
+    expect(plan.creativeMetadata?.contentSubTone).toBe("curiosity_product_story");
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      tipsKnowledge: {
+        subTone: "curiosity_product_story",
+        ctaStrategy: "no_sales_cta",
+      },
+    });
+
+    const promptPlan = {
+      ...plan,
+      shots: [
+        {
+          shotId: 1,
+          title: "A surprising reflection",
+          storySummary: "A character asks about an unusual reflection.",
+          visualSummary: "The character notices a reflection and asks about it.",
+          dialogue: "What made that reflection?",
+          durationSeconds: 10,
+          productInShot: true,
+        },
+      ],
+    };
+    const imagePrompt = buildStagedImagePrompt({
+      plan: promptPlan,
+      shot: promptPlan.shots[0]!,
+      customManifest: [
+        {
+          url: "https://example.test/travel-bottle.png",
+          role: "product",
+          active: true,
+        },
+      ],
+    });
+    const videoPrompt = buildStagedVideoPrompt({
+      plan: promptPlan,
+      shot: promptPlan.shots[0]!,
+      productReferenceCount: 1,
+    });
+    expect(imagePrompt).toContain("illustration or reenactment");
+    expect(imagePrompt).toContain("realistic size relative to people and surroundings");
+    expect(videoPrompt).toContain("not as proof that the event happened");
+    expect(videoPrompt).toContain("do not imply unsupported causality");
+
+    const productLinkSentence =
+      "The bottle's listed 500 ml capacity is relevant to the character's question about what fits in a day bag.";
+    const storyboardPlan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-curiosity-product-story-selected",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-curiosity-product-story-selected",
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        description: "A reusable bottle for commuting.",
+        specs: { volume: "500 ml" },
+        imageUrls: ["https://example.test/travel-bottle.png"],
+      },
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledgeConfig: {
+        subTone: "curiosity_product_story",
+        topicCount: 3,
+        ctaStrategy: "no_sales_cta",
+      },
+      selectedConcept: { ...concepts[0]!, angle: productLinkSentence },
+      shotCount: 4,
+    });
+    expect(storyboardPlan.creativeMetadata?.contentSubTone).toBe(
+      "curiosity_product_story"
+    );
+    expect(storyboardPlan.creativeMetadata?.productIntegrationStrategy).toBe(
+      productLinkSentence
+    );
   });
 
   it("reads the previous nested content-mode field for already-created runs", async () => {

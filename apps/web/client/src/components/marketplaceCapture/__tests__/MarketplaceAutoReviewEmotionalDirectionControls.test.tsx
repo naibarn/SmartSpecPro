@@ -121,6 +121,11 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(mode.querySelector('option[value="product_inspired"]')).toBeTruthy();
     expect(mode.querySelector('option[value="tips_knowledge_commerce"]')).toBeTruthy();
     expect(screen.getByLabelText("แนวทางเนื้อหา (Content Sub-tone)")).toBeTruthy();
+    expect(
+      screen
+        .getByLabelText("แนวทางเนื้อหา (Content Sub-tone)")
+        .querySelector('option[value="curiosity_product_story"]')?.textContent,
+    ).toContain("เรื่องแปลกชวนรู้ → สินค้าที่เกี่ยวข้อง");
     expect(screen.queryByLabelText("จำนวนหัวข้อให้เลือก")).toBeNull();
     expect(screen.getByLabelText("แนวทางคำชวนทำต่อ (CTA)")).toBeTruthy();
 
