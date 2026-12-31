@@ -1266,9 +1266,9 @@ export function MarketplaceAutoReviewJobNavigator({
             const storyAnimationShotCount =
               Number(run.metadataJson?.storyAnimationShotCount) || 0;
             const contentMode = runContentModePresentation(run);
-            const showStoryCardPreview = ![
-              "product_review",
-              "product_showcase",
+            const showStoryCardPreview = [
+              "visual_entertainment",
+              "documentary_visual_explainer",
             ].includes(contentMode.mode);
             const productThumbnailUrl = text(run.productThumbnailUrl);
             const firstShotStartFrameUrl = text(run.firstShotStartFrameUrl);
