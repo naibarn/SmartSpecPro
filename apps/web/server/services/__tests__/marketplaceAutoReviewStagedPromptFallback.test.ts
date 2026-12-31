@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isRetryableError } from "../jobControlPlane";
 import {
   buildStagedImagePrompt,
+  buildStagedVideoPrompt,
   type StagedStoryArcPlan,
   type StagedStoryArcShot,
 } from "../marketplaceAutoReviewStoryArcPlanner";
@@ -73,6 +74,43 @@ describe("staged image prompt fallback recovery", () => {
     expect(fallback).toContain("@Image2");
     expect(fallback).toMatch(/adult supervision/i);
     expect(fallback).toMatch(/Do not add text, captions, subtitles/i);
+  });
+
+  it("keeps the selected mascot visually separate from the speaking cast in documentary prompts", () => {
+    const documentaryPlan = {
+      ...plan,
+      contentMode: "documentary_visual_explainer",
+      creativeMetadata: {
+        documentaryMascotName: "Pinky",
+        documentaryMascotDescription: "small cream-colored rabbit guide",
+      },
+    } as unknown as StagedStoryArcPlan;
+    const documentaryShot = {
+      ...shot,
+      durationSeconds: 10,
+      dialogue: "Adult lead: This is the approved dialogue.",
+      castInShot: ["cast-1", "cast-2"],
+    } as StagedStoryArcShot;
+    const imagePrompt = buildStagedImagePrompt({
+      plan: documentaryPlan,
+      shot: documentaryShot,
+      customManifest,
+    });
+    const videoPrompt = buildStagedVideoPrompt({
+      plan: documentaryPlan,
+      shot: documentaryShot,
+      productReferenceCount: 1,
+    });
+
+    expect(imagePrompt).toContain("Pinky");
+    expect(imagePrompt).toContain("small, silent visual helper");
+    expect(imagePrompt).toContain("Adult lead");
+    expect(imagePrompt).toContain("Adult guest");
+    expect(imagePrompt).toContain("at least 75%");
+    expect(videoPrompt).toContain("Pinky");
+    expect(videoPrompt).toContain("no dialogue");
+    expect(videoPrompt).toContain("This is the approved dialogue.");
+    expect(videoPrompt).toContain("Do not change any speaker's identity or role.");
   });
 
   it("classifies known image prompt output failures as retryable worker errors", () => {

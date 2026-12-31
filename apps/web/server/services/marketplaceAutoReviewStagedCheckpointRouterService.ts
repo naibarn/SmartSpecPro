@@ -8361,6 +8361,13 @@ function buildStagedCreativePromptInstruction(
   if (plan.contentMode === "documentary_visual_explainer") {
     const topic = stagedTextOrEmpty(metadata.knowledgeTopic);
     const topicDetail = topic ? ` หัวข้อความรู้ที่ยืนยันแล้ว: ${topic}.` : "";
+    const mascotName = stagedTextOrEmpty(metadata.documentaryMascotName);
+    const mascotDescription = stagedTextOrEmpty(metadata.documentaryMascotDescription);
+    const mascotIdentityDetail = mascotName
+      ? thai
+        ? ` อัตลักษณ์ mascot ตัวเดิมทุกช็อตคือ ${mascotName}${mascotDescription ? ` (${mascotDescription})` : ""} ใช้กับ mascot ขนาดเล็กเท่านั้น`
+        : ` Preserve the same mascot identity in every shot: ${mascotName}${mascotDescription ? ` (${mascotDescription})` : ""}. Apply it only to the small mascot.`
+      : "";
     const research = record(metadata.documentaryResearch);
     const sourceIds = Array.isArray(shot?.sourceRefs)
       ? shot.sourceRefs.filter((sourceId): sourceId is string => typeof sourceId === "string")
@@ -8380,7 +8387,7 @@ function buildStagedCreativePromptInstruction(
       const index = plan.shots.findIndex(item => item.shotId === shot?.shotId);
       return [
         "content_mode: documentary_visual_explainer. Full-frame animated cutaway for this shot only.",
-        "Explain only the process supported by the approved narration. Preserve uncertainty. No invented claims, statistics, labels, text, logos, presenters, mascots, lip sync or extra voices.",
+        "Explain only the process supported by the approved narration. Preserve uncertainty. No invented claims, statistics, labels, text, logos, lip sync or extra voices. Keep any mascot already present in the approved shot as a small, silent visual helper; do not add or remove speakers.",
         "Show an unmistakable illustration, never a real test. Use consistent fine outlines, the reference palette, soft light and a continuous motion path. Match cut from the previous object and return to the real scene at the end.",
         "Use the approved line once as off-camera narration. Keep the approved duration.",
         "Previous visual: " + (plan.shots[index - 1]?.visualSummary ?? "").slice(0, 140),
@@ -8389,8 +8396,8 @@ function buildStagedCreativePromptInstruction(
       ].filter(Boolean).join("\n");
     }
     return thai
-      ? `content_mode: documentary_visual_explainer. โหมดสารคดีและภาพอธิบายความรู้: ใช้ข้อเท็จจริงและแนวทางที่อนุมัติใน storyboard เป็นหลัก ภาพแต่ละช็อตต้องอธิบายประเด็นของช็อตนั้นอย่างตรงเนื้อหา รักษาความไม่แน่นอนและแยกสมมติฐานออกจากข้อเท็จจริง คง mascot ตัวเดิมให้เล็ก ยืนบรรยายริมภาพ และห้ามบังวัตถุหรือแผนภาพหลัก ห้ามเพิ่มข้อมูล ตัวเลข หรือคำกล่าวอ้างที่ไม่มีหลักฐาน${topicDetail}${sourceInstruction}`
-      : `content_mode: documentary_visual_explainer. Documentary & Visual Explainer direction: Follow the approved storyboard facts and explanation. Each shot's image must directly clarify its specific knowledge point. Preserve uncertainty and label speculation separately from verified facts. Keep the same mascot small, standing near the frame edge, and never covering the main object or diagram. Do not add unsupported facts, statistics, or claims.${topicDetail}${sourceInstruction}`;
+      ? `content_mode: documentary_visual_explainer. โหมดสารคดีและภาพอธิบายความรู้: ใช้ข้อเท็จจริงและแนวทางที่อนุมัติใน storyboard เป็นหลัก ภาพแต่ละช็อตต้องอธิบายประเด็นของช็อตนั้นอย่างตรงเนื้อหา และกราฟิก/ภาพอธิบายต้องกินพื้นที่อย่างน้อย 75% Mascot ตัวเดิมทุกช็อตเป็นผู้ช่วยภาพขนาดเล็ก ไม่มีบทพูด และแยกจากตัวละครและผู้พูด ห้ามเปลี่ยนบทพูด สลับ cast หรือใช้ mascot แทนผู้พูด หากใช้ตัวละครจากซีรีย์เป็นอัตลักษณ์ mascot ให้แสดงเป็นตัว mascot ขนาดเล็กที่แยกจากตัวละครหลักและอยู่ริมภาพ ห้ามบังแผนภาพ รักษาความไม่แน่นอนและแยกสมมติฐานออกจากข้อเท็จจริง ห้ามเพิ่มข้อมูล ตัวเลข หรือคำกล่าวอ้างที่ไม่มีหลักฐาน${topicDetail}${mascotIdentityDetail}${sourceInstruction}`
+      : `content_mode: documentary_visual_explainer. Documentary & Visual Explainer direction: Follow the approved storyboard facts and explanation. Each shot's image must directly clarify its specific knowledge point, with graphics/explanatory imagery occupying at least 75% of the frame. Preserve the same small mascot identity across every shot; it is silent and separate from the cast and speakers. Never change dialogue, recast anyone, or use the mascot in place of a speaker. If a series character identity is selected as mascot, depict a separate tiny mascot representation near the edge. Never cover the diagram. Preserve uncertainty and label speculation separately from verified facts. Do not add unsupported facts, statistics, or claims.${topicDetail}${mascotIdentityDetail}${sourceInstruction}`;
   }
   const details = [
     metadata.visualEntertainmentFormat

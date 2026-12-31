@@ -916,9 +916,9 @@ const DOCUMENTARY_VISUAL_EXPLAINER_COPY = {
     researchScopeLabel: "บริบทการค้นคว้า (ไม่บังคับ)",
     researchScopeDescription: "ระบุกลุ่มผู้ชม พื้นที่ หรือช่วงเวลาที่ต้องการ เช่น เด็กวัยประถมในไทย หรือข้อมูลปัจจุบัน",
     researchScopePlaceholder: "เช่น ผู้ชมทั่วไป · ประเทศไทย · ข้อมูลช่วงปี 2020–ปัจจุบัน",
-    mascotLabel: "ตัวละคร Mascot ผู้บรรยาย",
+    mascotLabel: "Mascot ผู้ช่วยภาพ (ไม่มีบทพูด)",
     mascotAuto: "ให้ AI สร้าง Mascot ให้เหมาะกับเรื่อง",
-    mascotHelp: "เลือกตัวละครจากส่วน Character / Presenter ด้านบน หรือให้ AI สร้างตัวเล็กสำหรับยืนบรรยาย",
+    mascotHelp: "เลือกอัตลักษณ์จากตัวละครด้านบนหรือให้ AI สร้าง mascot ตัวเล็กไว้ชี้ภาพ/กราฟิก โดยไม่แทนตัวละครที่พูด",
     sourceLabel: "แหล่งข้อมูล",
     generateLabel: "ค้นคว้าและสร้างไอเดีย 3 แบบ",
     selectedLabel: "ยืนยันไอเดียนี้และสร้าง Storyboard",
@@ -933,9 +933,9 @@ const DOCUMENTARY_VISUAL_EXPLAINER_COPY = {
     researchScopeLabel: "Research context (optional)",
     researchScopeDescription: "Set an audience, region, or timeframe, such as primary-school children in Thailand or current information.",
     researchScopePlaceholder: "For example: general audience · Thailand · 2020 to present",
-    mascotLabel: "Mascot presenter",
+    mascotLabel: "Visual mascot (silent)",
     mascotAuto: "Let AI create a mascot for this topic",
-    mascotHelp: "Choose a character from Character / Presenter above, or let AI create a small standing narrator.",
+    mascotHelp: "Choose an identity from the characters above or let AI create a small mascot that points to graphics without replacing any speaker.",
     sourceLabel: "Sources",
     generateLabel: "Research and generate 3 ideas",
     selectedLabel: "Continue with this idea and create storyboard",
@@ -1133,12 +1133,12 @@ function buildDocumentaryIdeaGuidance(
     `Mascot identity and appearance: ${selectedMascotName}; ${selectedMascotDescription}`,
     `Mascot presenter role: ${idea.mascotRole.slice(0, 160)}`,
     mascotName === "auto"
-      ? "Mascot rule: use the mascot identity and appearance above consistently in every shot; keep it small, standing near the edge of the frame, and gesturing while narrating."
-      : `Mascot rule: use the selected character “${mascotName}” as the recurring small presenter; preserve the exact character identity and place them standing near the edge of each image.`,
+      ? "Mascot rule: use the same mascot identity in every shot. It is a silent visual guide, separate from all speaking/story characters. Keep it small near the frame edge and let it point or gesture toward the explanation; never make it a speaker or replace a cast member."
+      : `Mascot rule: use “${mascotName}” as the same silent visual mascot guide in every shot. If this identity comes from a series character, make a separate tiny mascot-like visual representation; do not replace, rename, recast, or alter any speaking/story character. Keep it near the frame edge and let it point or gesture toward the explanation.`,
     `Viewer hook: ${idea.viewerHook.slice(0, 160)}`,
     isThaiLocale
-      ? "ภาพหลักของทุกช็อตต้องแสดงวัตถุ แผนผัง กระบวนการ สถานที่ หรือหลักฐานที่กำลังอธิบายจริง mascot มีขนาดเล็ก เป็นผู้บรรยายรอง และห้ามบังเนื้อหาหลัก"
-      : "Every main shot must show the real object, diagram, process, place, or evidence being explained. Keep the mascot small and secondary; never let it cover the educational visual.",
+      ? "ภาพหลักของทุกช็อตต้องเป็นกราฟิก แผนผัง กระบวนการ หรือภาพที่อธิบายเรื่อง โดยกินพื้นที่อย่างน้อย 75% ของเฟรม mascot เป็นผู้ช่วยภาพที่ไม่มีบทพูด อยู่ริมเฟรมและมีขนาดไม่เกิน 10% ห้ามแทนหรือเปลี่ยนตัวละครที่พูด"
+      : "Diagrams, graphics, processes, or explanatory images must dominate at least 75% of each frame. The silent visual mascot stays near the edge and occupies no more than 10%; it never replaces or changes a speaking character.",
   ]
     .filter(Boolean)
     .join("\n")
@@ -3503,20 +3503,11 @@ export default function MarketplaceCaptureProductDetail() {
             .map((item, index) => {
               const characterName =
                 item.characterName || item.label || `Character ${index + 1}`;
-              const isDocumentaryMode =
-                autoReviewContentMode === "documentary_visual_explainer";
-              const isSelectedMascot =
-                isDocumentaryMode && characterName === documentaryMascotName;
-              const characterRole = isDocumentaryMode
-                ? isSelectedMascot
-                  ? "host"
-                  : item.characterRole === "host" && documentaryMascotName === "auto"
-                    ? "support"
-                    : item.characterRole
-                : item.characterRole;
               return {
                 characterName,
-                ...(characterRole ? { characterRole } : {}),
+                ...(item.characterRole
+                  ? { characterRole: item.characterRole }
+                  : {}),
                 ...(item.vdCharacterId
                   ? { vdCharacterId: item.vdCharacterId }
                   : {}),
@@ -3544,11 +3535,9 @@ export default function MarketplaceCaptureProductDetail() {
             }),
     [
       autoReviewCharacterCast,
-      autoReviewContentMode,
       autoReviewModeUsesCast,
       autoReviewStoryWardrobeContinuity,
       autoReviewStoryWardrobeStyle,
-      documentaryMascotName,
     ]
   );
   const autoReviewHasTieInLeadCast = (["host", "guest"] as const).every(role =>
@@ -6269,9 +6258,10 @@ export default function MarketplaceCaptureProductDetail() {
     ]).join(" ");
     const documentaryMascotSummary = compactStringList([
       documentaryMascotName === "auto"
-        ? "Create one recurring, friendly mascot presenter suited to the researched topic. Keep the mascot visually consistent, small, and standing near the edge of the frame."
-        : `Use ${documentaryMascotName} as the recurring mascot presenter. Preserve the selected character identity; keep them small, standing near the edge of the frame, and gesturing as they explain.`,
-      primaryCharacterDetails ? `Mascot appearance: ${primaryCharacterDetails}.` : null,
+        ? "Create one small visual mascot guide suited to the researched topic and keep the same mascot identity and appearance in every shot. The mascot is separate from every speaking/story character, has no dialogue, and only points or gestures toward the explanation."
+        : `Use ${documentaryMascotName} only as the small visual mascot guide and preserve this same mascot identity in every shot. If this identity comes from a series character, depict a separate tiny mascot-like visual representation of that identity; do not replace, rename, recast, or alter any speaking/story character. The mascot has no dialogue and only points or gestures toward the explanation.`,
+      primaryCharacterDetails ? `Mascot visual identity details: ${primaryCharacterDetails}.` : null,
+      "Make diagrams, graphics, or explanatory images the dominant composition (at least 75% of the frame); keep the mascot near an edge and at most 10% of the frame.",
       propDetails ? `Topic-related scene details: ${propDetails}.` : null,
     ]).join(" ");
 
@@ -7232,7 +7222,7 @@ export default function MarketplaceCaptureProductDetail() {
           : autoReviewContentMode === "documentary_visual_explainer"
             ? documentarySelectedStoryIdea ||
               documentaryVisualExplainerSelectedIdeaId
-              ? "ระบบจะยึดข้อมูลและแหล่งอ้างอิงของไอเดียที่เลือก แล้วสร้าง Storyboard ซึ่งภาพหลักอธิบายเนื้อหา พร้อม mascot ตัวเล็กยืนบรรยาย"
+              ? "ระบบจะยึดข้อมูลและแหล่งอ้างอิงของไอเดียที่เลือก แล้วสร้าง Storyboard โดยใช้ภาพอธิบายเป็นหลักและมี mascot ตัวเล็กไม่มีบทพูดคอยชี้ภาพ"
               : "ระบบจะค้นคว้าหัวข้อจาก Knowledge Format ที่เลือกและแสดงแหล่งอ้างอิงก่อนเริ่มสร้าง Storyboard"
           : autoReviewContentMode === "visual_entertainment"
             ? selectedVisualEntertainmentIdea
@@ -7957,14 +7947,14 @@ export default function MarketplaceCaptureProductDetail() {
         <div>
           <p className="text-sm font-semibold text-slate-900">
             {autoReviewContentMode === "documentary_visual_explainer"
-              ? "Mascot ผู้บรรยาย"
+              ? "Mascot ผู้ช่วยภาพ (ไม่มีบทพูด)"
               : autoReviewContentMode === "visual_entertainment"
               ? "ตัวละครและนักแสดง"
               : "Character / Presenter"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
             {autoReviewContentMode === "documentary_visual_explainer"
-              ? "ให้ AI สร้าง mascot หรือเลือกตัวละครอ้างอิงเพื่อยืนบรรยายความรู้"
+              ? "ให้ AI สร้าง mascot หรือใช้อัตลักษณ์ตัวละครเป็น mascot ตัวเล็กที่ชี้ภาพ โดยไม่เปลี่ยน cast/บทพูด"
               : autoReviewContentMode === "visual_entertainment"
               ? "ใช้ตัวละครจาก Drama Universe อัปโหลดภาพ หรือให้ AI คิดตัวละครที่เหมาะกับเรื่อง"
               : "เลือกแบบตัวละครด้วยช้อย เพื่อลดการพิมพ์และคุมภาพให้ตรง intent"}
@@ -8527,8 +8517,8 @@ export default function MarketplaceCaptureProductDetail() {
           <p className="mt-1 text-xs leading-5 text-slate-500">
             {autoReviewContentMode === "documentary_visual_explainer"
               ? isThaiLocale
-                ? "เลือกหัวข้อ ความรู้ และวิธีแสดงภาพ พร้อมคง mascot ตัวเล็กเป็นผู้บรรยาย"
-                : "Choose the knowledge topic and visual explanation; keep the mascot as a small presenter."
+                ? "เลือกหัวข้อความรู้และภาพอธิบาย โดย mascot เป็นตัวเล็กที่ไม่มีบทพูดและไม่แทนผู้พูด"
+                : "Choose the knowledge topic and explanatory visuals; keep the mascot small, silent, and separate from speakers."
               : autoReviewContentMode === "visual_entertainment"
               ? visualEntertainmentCopy.panelDescription
               : "เลือกรูปแบบการเล่าแยกจาก tone การพูด แล้วกำหนดโครงเรื่องให้ตรงเจตนา"}
@@ -8926,8 +8916,8 @@ export default function MarketplaceCaptureProductDetail() {
               ) : null}
               <Text type="supporting">
                 {isThaiLocale
-                  ? "ระบบค้นข้อมูลจากเว็บและแสดงแหล่งอ้างอิงก่อนใช้ไอเดียสร้างภาพ ภาพแต่ละช็อตจะอธิบายหัวข้อ ส่วน mascot ยืนบรรยายขนาดเล็กโดยไม่บังเนื้อหา"
-                  : "The AI researches the web and shows sources before you use an idea. Each shot explains the topic while the small standing mascot narrates without covering it."}
+                  ? "ระบบค้นข้อมูลจากเว็บและแสดงแหล่งอ้างอิงก่อนใช้ไอเดียสร้างภาพ ภาพหรือกราฟิกเป็นเนื้อหาหลัก ส่วน mascot ตัวเล็กไม่มีบทพูดและคอยชี้ภาพโดยไม่บังเนื้อหา"
+                  : "The AI researches the web and shows sources before you use an idea. Explanatory images and graphics remain primary; the small silent mascot points to them without covering the content."}
               </Text>
             </VStack>
           </Card>
