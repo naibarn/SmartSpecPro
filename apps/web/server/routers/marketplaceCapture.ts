@@ -3436,7 +3436,7 @@ export const marketplaceCaptureRouter = router({
           .object({
             conceptId: z.string().trim().min(1).max(120),
             title: z.string().trim().min(1).max(160),
-            angle: z.string().trim().min(1).max(400),
+            angle: z.string().trim().min(1).max(4000),
             storySummary: z.string().trim().min(1).max(4000),
             dialoguePreview: z.string().trim().min(40).max(6000),
             openingHook: openingHookSchema.optional(),

@@ -3832,7 +3832,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
   const conceptOptionSchema = z.object({
     conceptId: z.string().min(1),
     title: z.string().min(1),
-    angle: z.string().min(1),
+    angle: z.string().trim().min(1).max(4000),
     storySummary: z.string().min(1),
     dialoguePreview: z.string().trim().min(40).max(6000),
     // These fields improve concept review when the model returns them. Keep
