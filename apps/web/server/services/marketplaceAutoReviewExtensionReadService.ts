@@ -325,6 +325,12 @@ export interface AutoReviewShot {
   videoPrompt: string | null;
   imageArtifactUrl: string | null;
   videoArtifactUrl: string | null;
+  productPreviewVideo: {
+    id: string;
+    fileName: string;
+    durationMs: number;
+    url: string;
+  } | null;
   state: string;
   castInShot?: string[] | null;
   characterReferenceIndices?: number[];
@@ -392,6 +398,7 @@ export async function getMarketplaceAutoReviewProjectForExtension(
       (video): video is typeof video & { url: string } => typeof video.url === "string" && video.url.length > 0,
     )
     : [];
+  const productVideoById = new Map(productVideos.map((video) => [video.id, video]));
 
   const checkpointState = await getStagedAutoReviewCheckpointState(runId, {
     userId: auth.userId,
@@ -425,6 +432,8 @@ export async function getMarketplaceAutoReviewProjectForExtension(
     ?? null;
 
   const shots: AutoReviewShot[] = checkpointState.shots.map((shot): AutoReviewShot => {
+    const productPreviewVideoId = toStringOrNull((shot as any).productPreviewVideoId)?.trim() ?? "";
+    const productPreviewVideo = productPreviewVideoId ? productVideoById.get(productPreviewVideoId) : undefined;
     const castInShot = Array.isArray(shot.castInShot)
       ? shot.castInShot.filter((castId): castId is string => typeof castId === "string")
       : null;
@@ -442,6 +451,12 @@ export async function getMarketplaceAutoReviewProjectForExtension(
       videoPrompt: toStringOrNull(shot.videoPrompt),
       imageArtifactUrl: toStringOrNull(shot.imageArtifactUrl),
       videoArtifactUrl: toStringOrNull(shot.videoArtifactUrl),
+      productPreviewVideo: productPreviewVideo?.url ? {
+        id: productPreviewVideo.id,
+        fileName: productPreviewVideo.fileName,
+        durationMs: productPreviewVideo.durationMs,
+        url: productPreviewVideo.url,
+      } : null,
       state: String(shot.state),
       castInShot,
       characterReferenceIndices,

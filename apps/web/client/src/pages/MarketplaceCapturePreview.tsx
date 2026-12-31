@@ -97,6 +97,7 @@ export default function MarketplaceCapturePreview() {
   const [highlightedEvidence, setHighlightedEvidence] = useState<string | null>(null);
   const initializedCaptureId = useRef<string | null>(null);
   const knownImageAssetIds = useRef(new Set<string>());
+  const manuallySelectedCoverAssetId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (!capture) return;
@@ -114,7 +115,6 @@ export default function MarketplaceCapturePreview() {
     const extractedMain = Array.isArray(extraction?.images?.main) ? extraction.images.main.filter(Boolean) : [];
     const extractedDescription = Array.isArray(extraction?.images?.description) ? extraction.images.description.filter(Boolean) : [];
     const extractedReview = Array.isArray(extraction?.images?.review) ? extraction.images.review.filter(Boolean) : [];
-    const main = [...mainAssetImageIds, ...extractedMain].slice(0, 20);
     const rawPayload = (capture.rawPayloadJson ?? {}) as Record<string, unknown>;
     const heroImageUrl = firstString(rawPayload.heroImageUrl, extraction?.images?.heroImageUrl, extraction?.heroImageUrl);
     const requestedHeroes = [
@@ -130,6 +130,7 @@ export default function MarketplaceCapturePreview() {
         asset.metadataJson?.originalImageUrl === requestedHero
       )?.id)
       .find(Boolean);
+    const isHeroReference = (value: string) => value === heroAssetId || value === heroImageUrl;
     const assetIds = imageAssets.map((asset) => String(asset.id));
     if (initializedCaptureId.current !== captureId) {
       const next = productFormFromExtraction({
@@ -141,12 +142,13 @@ export default function MarketplaceCapturePreview() {
       });
       setForm(next);
       setImages({
-        main,
-        description: [...descriptionAssetImageIds, ...extractedDescription].slice(0, 20),
-        review: [...reviewAssetImageIds, ...extractedReview].slice(0, 30),
+        main: Array.from(new Set([...(heroAssetId ? [heroAssetId] : []), ...mainAssetImageIds, ...extractedMain])).slice(0, 20),
+        description: Array.from(new Set([...descriptionAssetImageIds, ...extractedDescription])).filter((id) => !isHeroReference(id)).slice(0, 20),
+        review: Array.from(new Set([...reviewAssetImageIds, ...extractedReview])).filter((id) => !isHeroReference(id)).slice(0, 30),
         relatedExcluded: Array.isArray(extraction?.images?.excludedRelated) ? extraction.images.excludedRelated.filter(Boolean) : [],
         coverAssetId: heroAssetId || mainAssetImageIds[0] || imageAssets[0]?.id || null,
       });
+      manuallySelectedCoverAssetId.current = undefined;
       initializedCaptureId.current = captureId;
       knownImageAssetIds.current = new Set(assetIds);
       return;
@@ -169,18 +171,21 @@ export default function MarketplaceCapturePreview() {
     setImages((current) => ({
       ...current,
       main: Array.from(new Set([
+        ...(heroAssetId ? [heroAssetId] : []),
         ...current.main.map((value) => mainReplacement.get(value) ?? value),
         ...newlyAvailableMain,
       ])).slice(0, 20),
       description: Array.from(new Set([
         ...current.description.map((value) => descriptionReplacement.get(value) ?? value),
         ...newlyAvailableDescription,
-      ])).slice(0, 20),
+      ])).filter((id) => !isHeroReference(id)).slice(0, 20),
       review: Array.from(new Set([
         ...current.review.map((value) => reviewReplacement.get(value) ?? value),
         ...newlyAvailableReview,
-      ])).slice(0, 30),
-      coverAssetId: current.coverAssetId || heroAssetId || newlyAvailableMain[0] || newlyAvailable[0]?.id || null,
+      ])).filter((id) => !isHeroReference(id)).slice(0, 30),
+      coverAssetId: manuallySelectedCoverAssetId.current === undefined
+        ? heroAssetId || current.coverAssetId || newlyAvailableMain[0] || newlyAvailable[0]?.id || null
+        : manuallySelectedCoverAssetId.current,
     }));
   }, [assets, capture, captureId, extraction]);
 
@@ -395,7 +400,17 @@ export default function MarketplaceCapturePreview() {
               evidence={extraction.evidence ?? {}}
               onEvidenceSelect={setHighlightedEvidence}
             />
-            <ProductImagePicker assets={assets.filter(isProductImageAsset)} extraction={extraction} value={images} onChange={setImages} />
+            <ProductImagePicker
+              assets={assets.filter(isProductImageAsset)}
+              extraction={extraction}
+              value={images}
+              onChange={(next) => {
+                if (next.coverAssetId !== images.coverAssetId) {
+                  manuallySelectedCoverAssetId.current = next.coverAssetId ?? null;
+                }
+                setImages(next);
+              }}
+            />
           </div>
         </div>
         <MarketplaceInsightsSection

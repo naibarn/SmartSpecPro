@@ -407,6 +407,12 @@ interface AutoReviewShot {
   videoPrompt: string | null;
   imageArtifactUrl: string | null;
   videoArtifactUrl: string | null;
+  productPreviewVideo?: {
+    id: string;
+    fileName: string;
+    durationMs: number;
+    url: string;
+  } | null;
   state: string;
   castInShot?: string[] | null;
   characterReferenceIndices?: number[];
@@ -1593,19 +1599,24 @@ function qualityGroups(input: {
 }
 
 function withReviewedImages(product: ProductCapturePayload, selectedImages: Record<string, boolean>, heroImageUrl: string): ImageCandidate[] {
-  return product.imageCandidates.map((img, position) => ({
-    ...img,
-    position,
-    selected: Boolean(selectedImages[img.url]),
-    metadata: {
-      ...img.metadata,
-      evidenceId: img.metadata?.evidenceId || `image:${position + 1}`,
-      selectedByUser: Boolean(selectedImages[img.url]),
-      role: img.url === heroImageUrl ? "hero" : img.kind,
-      quality: isLowQualityImage(img) ? "low_resolution" : "usable",
-      qualityLabel: imageQualityLabel(img),
-    },
-  }));
+  return product.imageCandidates.map((img, position) => {
+    const isHero = img.url === heroImageUrl;
+    const selected = Boolean(selectedImages[img.url]) || isHero;
+    return {
+      ...img,
+      kind: isHero ? "main" : img.kind,
+      position,
+      selected,
+      metadata: {
+        ...img.metadata,
+        evidenceId: img.metadata?.evidenceId || `image:${position + 1}`,
+        selectedByUser: selected,
+        role: isHero ? "hero" : img.kind,
+        quality: isLowQualityImage(img) ? "low_resolution" : "usable",
+        qualityLabel: imageQualityLabel(img),
+      },
+    };
+  });
 }
 
 function buildReviewedProductPayload(input: {
@@ -8089,22 +8100,33 @@ export default function App() {
                       </section>
                       {(() => {
                         const shotCharacters = autoReviewShotReferences(selectedAutoReviewProject, shot, "character");
-                        return shotCharacters.length > 0 || shot.imageArtifactUrl ? (
+                        return shotCharacters.length > 0 || shot.imageArtifactUrl || shot.productPreviewVideo ? (
                           <div className="production-review-references">
-                            <strong>Shot images · drag to another website</strong>
+                            <strong>Shot media · drag to another website</strong>
+                            {shot.productPreviewVideo ? (
+                              <div className="muted">ลาก Video Preview ก่อน แล้วตามด้วย Start Frame · หากเว็บไม่รับวิดีโอที่ลาก ให้ดาวน์โหลดแล้วอัปโหลดจากเครื่อง</div>
+                            ) : null}
                             <div className="production-shot-assets compact-shot-grid">
+                              {shot.productPreviewVideo ? productionMediaCard({
+                                label: `Video Preview · ${shot.productPreviewVideo.fileName} · ${(shot.productPreviewVideo.durationMs / 1000).toFixed(1)} sec`,
+                                url: shot.productPreviewVideo.url,
+                                urls: [shot.productPreviewVideo.url],
+                                title: `auto-review-shot-${shot.shotId}-product-video-preview-${shot.productPreviewVideo.id}`,
+                                kind: "video",
+                                downloadLabel: "Download video",
+                              }) : null}
+                              {shot.imageArtifactUrl ? productionMediaCard({
+                                label: "Start Frame",
+                                url: shot.imageArtifactUrl,
+                                urls: [shot.imageArtifactUrl],
+                                title: `auto-review-shot-${shot.shotId}-start-frame`,
+                              }) : null}
                               {shotCharacters.map((image, index) => productionMediaCard({
                                 label: `Character${image.characterName || image.label ? ` · ${image.characterName || image.label}` : ""}`,
                                 url: image.url,
                                 urls: [image.url],
                                 title: `auto-review-shot-${shot.shotId}-character-reference-${index + 1}`,
                               }))}
-                              {productionMediaCard({
-                                label: "Generated image",
-                                url: shot.imageArtifactUrl,
-                                urls: [shot.imageArtifactUrl],
-                                title: `auto-review-shot-${shot.shotId}-image`,
-                              })}
                             </div>
                           </div>
                         ) : null;
