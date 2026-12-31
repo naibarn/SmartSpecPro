@@ -19,7 +19,7 @@
   "properties": {
     "reference_images": {
       "title": "Reference images",
-      "description": "One or more reference images. Use them primarily for broad facial structure and overall hair length/style direction, subject to the selected lock options.",
+      "description": "One or more reference images. Treat the facial structure as a strong lock: closely preserve face shape and proportions, eye placement, nose, mouth, jaw, chin, and distinctive facial markers. Use other visual traits according to the selected lock options.",
       "type": "array",
       "minItems": 1,
       "maxItems": 6,

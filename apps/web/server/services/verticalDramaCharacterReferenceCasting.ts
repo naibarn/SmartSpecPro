@@ -14,6 +14,8 @@ export const CHARACTER_CANDIDATE_PROMPT_MAX_REFERENCES = 6;
 export const CHARACTER_CANDIDATE_PROMPT_MAX_OUTPUT_CHARS = 12_000;
 export const CHARACTER_CANDIDATE_SINGLE_IMAGE_RENDER_DIRECTIVE =
   "For this individual image-generation task, create exactly one single image only: no collage, grid, contact sheet, split screen, multi-panel composition, labels, numbers, or text in the image. Show one new fictional casting person, not the person in any reference image.";
+export const CHARACTER_CANDIDATE_REFERENCE_GUIDED_RENDER_DIRECTIVE =
+  "For this individual image-generation task, create exactly one single image only: no collage, grid, contact sheet, split screen, multi-panel composition, labels, numbers, or text in the image. Show one new fictional casting candidate without making an exact identity copy of any person in a reference. Because reference images are attached, closely preserve their facial structure: match face shape and proportions, eye placement and shape, nose bridge and width, mouth proportions, jaw, chin, and distinctive facial markers. This facial-structure lock overrides any earlier prompt wording that asks for a different face or changed facial geometry. Vary only secondary details that do not change the reference face structure.";
 
 export const CHARACTER_CANDIDATE_CAMERA_FRAMINGS = [
   "full_body",
@@ -117,14 +119,15 @@ export function buildCharacterCandidatePromptUserPrompt(
         ...Array.from({ length: input.imageCount }, (_, index) =>
           `CANDIDATE ${index + 1}:\n<one plain-text prompt>\nEND CANDIDATE ${index + 1}`,
         ),
-        "Do not reuse or lightly paraphrase a prompt. Vary facial identity axes (face geometry, eyes, nose, mouth, hair, and one distinctive marker) while preserving the requested age, ethnicity/region, reference locks, clothing lock, pose mode, and camera framing.",
+        "Do not reuse or lightly paraphrase a prompt. Keep the reference face shape and proportions consistent in every candidate, including eye placement and shape, nose, mouth, jaw, chin, and distinctive facial markers. Vary only secondary details that do not change that facial structure, such as expression, gaze, permitted hair styling, wardrobe, pose, lighting, or setting, while preserving age, ethnicity/region, reference locks, clothing lock, pose mode, and camera framing.",
       ].join("\n")
     : "Return one plain-text prompt for an independent single-image output; never return JSON, markdown, headings, or commentary.";
   const presentationLock = genderPresentationLock(input.genderPresentation);
   return [
     "Create the character casting prompt from this schema-compatible input.",
-    "The result must be a new fictional person, not the person in any reference image.",
-    "Use the references only within the selected locks and as a visual guideline.",
+    "The result must be a new fictional person, not an exact identity copy of the person in any reference image.",
+    "When reference images are attached, treat their facial structure as a strong lock rather than loose inspiration. Closely match face shape and proportions, eye placement and shape, nose bridge and width, mouth proportions, jaw, chin, and distinctive facial markers. Do not redesign these features to make candidates more diverse.",
+    "Use the references for other traits only within the selected clothing, pose, and framing locks.",
     ...(presentationLock ? [presentationLock] : []),
     `Keep every requested candidate within the same apparent age band: ${input.ageMin}-${input.ageMax} years. Do not age later candidates up or down. If the band includes anyone under 18, keep the result age-appropriate and non-sexualized.`,
     batchContract,
@@ -253,6 +256,7 @@ export function parseCharacterCandidatePromptOutput(
 export function buildCharacterCandidateSingleImageRenderPrompt(
   prompt: string,
   genderPresentation?: string,
+  options: { preserveReferenceFace?: boolean } = {},
 ): string {
   const trimmed = prompt.trim();
   if (!trimmed) throw new Error("Character candidate render prompt is empty");
@@ -261,7 +265,9 @@ export function buildCharacterCandidateSingleImageRenderPrompt(
     : undefined;
   return [
     trimmed,
-    CHARACTER_CANDIDATE_SINGLE_IMAGE_RENDER_DIRECTIVE,
+    options.preserveReferenceFace
+      ? CHARACTER_CANDIDATE_REFERENCE_GUIDED_RENDER_DIRECTIVE
+      : CHARACTER_CANDIDATE_SINGLE_IMAGE_RENDER_DIRECTIVE,
     presentationLock,
   ].filter(Boolean).join("\n\n");
 }
@@ -330,7 +336,7 @@ export async function generateCharacterReferenceCastingPrompt(
           duplicatePairs.length > 0
             ? `Duplicate pairs to replace: ${duplicatePairs.map(([left, right]) => `${left + 1} vs ${right + 1}`).join(", ")}`
             : "The previous response did not contain the required number of candidate blocks.",
-          `Return the full requested candidate set again. Preserve the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, reference-image locks, clothing lock, pose mode, camera framing, and all user instructions. Change only identity-bearing facial and hair details needed to make every candidate distinct.`,
+          `Return the full requested candidate set again. Preserve the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, reference-image locks, clothing lock, pose mode, camera framing, and all user instructions. Keep the reference facial geometry and distinctive facial markers consistent. Make candidates distinct only through secondary details that do not change face shape or proportions, such as expression, gaze, permitted hair styling, wardrobe, pose, lighting, or setting.`,
         ].join("\n")
       : undefined;
     const result = await executeSkillLlmWithFallback({
@@ -394,7 +400,7 @@ export async function generateCharacterReferenceCastingPrompt(
             repairContext: [
               `Generate the missing candidate ${candidateIndex + 1} as one standalone prompt.`,
               `Existing candidate prompts:\n${prompts.map((prompt, index) => `CANDIDATE ${index + 1}: ${prompt}`).join("\n")}`,
-              `Make the face and hair identity materially different from every existing candidate while preserving the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, references, clothing lock, pose mode, camera framing, and user instructions.`,
+              `Keep the reference facial geometry and distinctive facial markers consistent with all existing candidates. Make this candidate distinct through secondary details that do not change face shape or proportions, such as expression, gaze, permitted hair styling, wardrobe, pose, lighting, or setting. Preserve the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, references, clothing lock, pose mode, camera framing, and user instructions.`,
             ].join("\n"),
           },
         ) as unknown as Array<{ role: string; content: string | unknown[] }>,

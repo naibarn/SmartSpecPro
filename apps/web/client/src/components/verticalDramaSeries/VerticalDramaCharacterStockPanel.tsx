@@ -10005,8 +10005,8 @@ export function VerticalDramaCharacterStockPanel({
                             <p className="mt-1 text-[11px] text-muted-foreground">
                               {t(
                                 lang,
-                                "แนบภาพจากเครื่องหรือเลือกจาก Library/Media History ได้สูงสุด 6 ภาพ ระบบจะใช้ภาพเป็นต้นแบบใน flow เดียวกัน",
-                                "Upload from your device or choose up to 6 images from Library/Media History. The same flow uses them as visual references."
+                                "แนบภาพจากเครื่องหรือเลือกจาก Library/Media History ได้สูงสุด 6 ภาพ เมื่อแนบภาพ ระบบจะเน้นรักษาโครงหน้าและสัดส่วนใบหน้าให้ใกล้เคียงภาพอ้างอิง หากไม่แนบภาพจะใช้การสร้างตามข้อมูลตัวละครตามปกติ",
+                                "Upload from your device or choose up to 6 images from Library/Media History. With references, prompts prioritize matching facial structure and proportions. Without references, the normal character prompt flow applies."
                               )}
                             </p>
                             <div className="mt-2">

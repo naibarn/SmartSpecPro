@@ -5380,6 +5380,7 @@ export const verticalDramaCharactersRouter = router({
               portraitPrompt: buildCharacterCandidateSingleImageRenderPrompt(
                 candidatePrompts[index]!,
                 genderPresentation,
+                { preserveReferenceFace: true },
               ),
               visualIdentitySummary:
                 "New fictional casting candidate guided by the selected references.",
@@ -5435,6 +5436,7 @@ export const verticalDramaCharactersRouter = router({
               portraitPrompt: buildCharacterCandidateSingleImageRenderPrompt(
                 candidatePrompts[index]!,
                 genderPresentation,
+                { preserveReferenceFace: true },
               ),
               visualIdentitySummary:
                 "New fictional casting candidate guided by the selected references.",

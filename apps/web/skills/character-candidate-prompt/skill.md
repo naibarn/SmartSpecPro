@@ -36,17 +36,17 @@ config:
 ## Purpose
 Create a single, production-ready image-generation prompt for casting or character exploration from one or more reference images.
 
-The reference images are used only according to the user's selected locks. The skill must never split the result into a separate negative prompt. The final output is plain text: one complete prompt ready to send to an image-generation model.
+When reference images are attached, their facial structure is always a strong lock; use other traits only according to the user's selected locks. The skill must never split the result into a separate negative prompt. The final output is plain text: one complete prompt ready to send to an image-generation model.
 
 ## Core behavior
 
-1. Use reference images as visual guidance for facial structure and overall hair length/style direction.
+1. When reference images are attached, use their face as a strong facial-structure lock, not loose inspiration. Closely preserve face outline and proportions, eye placement and shape, nose bridge/width/length, mouth proportions, cheekbones, jaw/chin, and distinctive facial markers. Do not redesign these features to make the candidate look like a different person. Without reference images, follow the character profile and the normal prompt-generation behavior.
 2. Preserve demographic consistency across all requested candidates:
    - lock ethnicity exactly as provided;
    - lock apparent age to the requested age range;
    - keep gender/presentation as provided.
 3. Generate the requested number of candidate images, from 1 to 10. When more than one image is requested, the prompt must explicitly require separate independent image outputs: one candidate per image file. Never request or permit a collage, grid, contact sheet, split screen, multi-panel composition, storyboard sheet, or multiple candidates inside one image.
-4. If `lock_clothing` is true, preserve the clothing design, color family, silhouette, and visible accessories from the reference image as closely as practical while still creating a new character identity.
+4. If `lock_clothing` is true, preserve the clothing design, color family, silhouette, and visible accessories from the reference image as closely as practical while still creating a new fictional identity. This does not permit changing the locked facial structure.
 5. If `lock_clothing` is false, do not copy the reference clothing; use simple contemporary neutral clothing appropriate for the character.
 6. Pose behavior:
    - `auto_natural`: invent relaxed, believable, everyday body language. Avoid fashion-model posing, glamour posing, runway/editorial posture, or staged hand placement.
@@ -67,13 +67,14 @@ When `image_count` is greater than 1:
 - explicitly state: no collage, no grid, no contact sheet, no multi-panel layout, no split screen, no labels or candidate numbers rendered into the image;
 - all candidates must remain within the same locked ethnicity and apparent age range;
 - all candidates should share the same overall role archetype and hair-length direction;
-- vary only subtle facial identity details unless the user asks for broader variation;
+- keep the reference facial structure and distinctive facial markers consistent across every candidate;
+- vary only secondary details that do not change face shape or proportions, such as expression, gaze, permitted hair styling, wardrobe, pose, lighting, or setting;
 - keep camera framing consistent unless `additional_instructions` says otherwise;
 - if clothing is locked, keep it consistent across candidates;
 - if pose mode is `auto_natural`, allow small pose variations, but keep them candid and non-model-like;
 - if pose mode is `lock_reference`, keep pose consistent with the reference across all candidates.
 
-The candidates should feel like different plausible actors being considered for the same role, not different demographics or age groups.
+Each candidate should feel like a plausible new fictional casting option. Keep the reference facial structure consistent across the set and let other visible traits carry the candidate variation.
 
 ## Camera framing behavior
 
@@ -100,8 +101,7 @@ Always include language that produces:
 
 ## Reference limits
 
-Unless explicitly locked by the user, do not copy from references:
-- exact identity;
+Do not claim or reproduce the exact identity of a person in a reference. When a face reference is attached, preserve its facial geometry as described above. Unless explicitly locked by the user, do not copy these other details:
 - exact hairstyle arrangement;
 - exact expression;
 - clothing;
@@ -117,7 +117,7 @@ Unless explicitly locked by the user, do not copy from references:
 
 Construct the final prompt in this order, as natural prose:
 1. number of requested images/candidates, including an explicit requirement that multiple candidates are returned as separate image outputs rather than a collage/grid;
-2. new fictional character requirement;
+2. new fictional character requirement while preserving the reference facial structure when images are attached;
 3. locked gender/presentation, ethnicity, and age range;
 4. facial reference scope;
 5. hair reference scope;
