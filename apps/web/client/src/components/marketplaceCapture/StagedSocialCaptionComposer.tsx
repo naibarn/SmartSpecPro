@@ -159,14 +159,8 @@ function AffiliateLinkRow(props: { url: string; index: number }) {
   );
 }
 
-function GeneratedImagePrompt(props: {
-  prompt: string;
-  negativePrompt?: string;
-}) {
+function GeneratedImagePrompt(props: { prompt: string }) {
   const clipboard = useClipboard({ announce: "คัดลอก Prompt ภาพแล้ว" });
-  const promptForCopy = props.negativePrompt
-    ? `${props.prompt}\n\nNegative prompt:\n${props.negativePrompt}`
-    : props.prompt;
 
   return (
     <VStack gap={1}>
@@ -175,7 +169,7 @@ function GeneratedImagePrompt(props: {
         <Button
           label={clipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Prompt"}
           variant="secondary"
-          onClick={() => void clipboard.copy(promptForCopy)}
+          onClick={() => void clipboard.copy(props.prompt)}
         />
       </HStack>
       <TextArea
@@ -186,15 +180,6 @@ function GeneratedImagePrompt(props: {
         rows={5}
         width="100%"
       />
-      {props.negativePrompt ? (
-        <TextArea
-          label="Negative prompt"
-          isReadOnly
-          value={props.negativePrompt}
-          rows={3}
-          width="100%"
-        />
-      ) : null}
     </VStack>
   );
 }
@@ -1239,8 +1224,6 @@ export function StagedSocialCaptionComposer(props: {
                 {activePostImageVariants.map(variant => {
                   const image = postImages.variants[variant.key];
                   const imagePrompt = image?.imagePrompt?.trim() ?? "";
-                  const negativePrompt =
-                    image?.negativePrompt?.trim() ?? "";
                   const adCopy = adCopyForVariant(variant.key, image);
                   const repairInstruction =
                     repairInstructions[variant.key]?.trim() ?? "";
@@ -1331,10 +1314,7 @@ export function StagedSocialCaptionComposer(props: {
                               onClick={() => void downloadSocialImage(image.imageUrl!, variant.key)}
                             />
                             {imagePrompt ? (
-                              <GeneratedImagePrompt
-                                prompt={imagePrompt}
-                                negativePrompt={negativePrompt}
-                              />
+                              <GeneratedImagePrompt prompt={imagePrompt} />
                             ) : null}
                           </>
                         ) : (
