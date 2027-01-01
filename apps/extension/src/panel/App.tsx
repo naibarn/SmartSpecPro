@@ -3631,15 +3631,20 @@ export default function App() {
   }, [liveProduct?.sourceUrl, liveProduct?.externalShopId, liveProduct?.externalProductId, liveProduct?.affiliateCommission]);
 
   useEffect(() => {
-    const handler = (message: any) => {
+    const handler = (message: any, sender: any) => {
       if (message?.type !== "MARKETPLACE_PAGE_SNAPSHOT" || !message.page) return;
-      applyLiveSnapshot({
-        page: message.page,
-        candidates: Array.isArray(message.candidates) ? message.candidates : [],
-        product: message.product ?? null,
-        observedAt: message.observedAt || new Date().toISOString(),
-        reason: message.reason || "update",
-      });
+      const sourceTabId = Number(sender?.tab?.id);
+      if (!Number.isInteger(sourceTabId)) return;
+      void getActiveTab().then((activeTab) => {
+        if (activeTab.id !== sourceTabId) return;
+        applyLiveSnapshot({
+          page: message.page,
+          candidates: Array.isArray(message.candidates) ? message.candidates : [],
+          product: message.product ?? null,
+          observedAt: message.observedAt || new Date().toISOString(),
+          reason: message.reason || "update",
+        });
+      }).catch(() => undefined);
     };
     chrome.runtime.onMessage.addListener(handler);
     return () => chrome.runtime.onMessage.removeListener(handler);
