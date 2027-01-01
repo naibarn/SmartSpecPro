@@ -170,6 +170,7 @@ import {
   modelProvider,
   requireStagedLanguagePlanFromMetadata,
   resolveStagedDramaUniverseContext,
+  resolveStagedPreviousShotWardrobeReferenceShotId,
   resolveShotCastSelectionFromMetadata,
 } from "./marketplaceAutoReviewStagedPipelineService";
 import { buildShotOrderedReferenceItems } from "../../shared/marketplaceAutoReview/shotCast";
@@ -8073,29 +8074,17 @@ export function buildStagedSingleShotRefreshInput(input: {
   const selectedWardrobeCastIds = shotCastSelection.castInShot.filter(castId =>
     wardrobeCastIds.has(castId)
   );
-  const priorWardrobeFrame =
-    plan.contentMode !== "product_showcase" &&
-    input.stage === "image" && selectedWardrobeCastIds.length > 0
-      ? [...plan.shots]
-          .filter(candidate => candidate.shotId < input.shotId)
-          .sort((left, right) => right.shotId - left.shotId)
-          .find(candidate => {
-            const candidateCastIds = Array.isArray(candidate.castInShot)
-              ? candidate.castInShot
-              : (plan.cast ?? []).map(member => member.castId);
-            if (
-              !candidateCastIds.some(castId =>
-                selectedWardrobeCastIds.includes(castId)
-              )
-            ) {
-              return false;
-            }
-            const saved = staged.shots.find(
-              item => item.shotId === candidate.shotId
-            );
-            return Boolean(safeArtifactUrl(saved?.imageArtifactUrl));
-          })
-      : undefined;
+  const priorWardrobeFrameShotId =
+    input.stage === "image"
+      ? resolveStagedPreviousShotWardrobeReferenceShotId({
+          metadata: input.metadata as any,
+          plan,
+          shotId: input.shotId,
+        })
+      : null;
+  const priorWardrobeFrame = priorWardrobeFrameShotId === null
+    ? undefined
+    : plan.shots.find(shot => shot.shotId === priorWardrobeFrameShotId);
   const priorWardrobeFrameUrl = priorWardrobeFrame
     ? safeArtifactUrl(
         staged.shots.find(item => item.shotId === priorWardrobeFrame.shotId)

@@ -162,6 +162,19 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function stagedReferenceArtifactUrl(value: unknown): string | null {
+  const url = text(value);
+  if (/^https?:\/\//i.test(url)) return url;
+  if (
+    /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
+      url
+    )
+  ) {
+    return url;
+  }
+  return null;
+}
+
 function positiveDurationSeconds(...values: unknown[]): number | undefined {
   for (const value of values) {
     const duration = Number(value);
@@ -659,6 +672,65 @@ export function resolveShotCastSelectionFromMetadata(params: {
   }
 
   return { castInShot, castLooks };
+}
+
+function promptRequiresPreviousShotWardrobeReference(prompt: string): boolean {
+  if (!prompt.trim()) return false;
+  const englishPriorWardrobe =
+    /(?:previous|prior|preceding|last)[ -]shot[\s\S]{0,120}\b(?:outfit|clothes|clothing|wardrobe|attire)\b|\b(?:outfit|clothes|clothing|wardrobe|attire)\b[\s\S]{0,120}(?:previous|prior|preceding|last)[ -]shot/i;
+  const englishSameWardrobe =
+    /(?:same|match|keep|maintain|continue)[\s\S]{0,100}\b(?:outfit|clothes|clothing|wardrobe|attire)\b/i;
+  const thaiPriorWardrobe =
+    /(?:ชุด|เสื้อผ้า|เครื่องแต่งกาย)[\s\S]{0,100}(?:เดิม|เดียวกัน|เดียวกับ|เหมือน)[\s\S]{0,60}(?:ช็อต|ฉาก|ภาพ)|(?:ช็อต|ฉาก|ภาพ)[\s\S]{0,40}(?:ก่อน|ก่อนหน้า)[\s\S]{0,100}(?:ชุด|เสื้อผ้า|เครื่องแต่งกาย)|(?:คง|ใช้)[\s\S]{0,50}(?:ชุด|เสื้อผ้า|เครื่องแต่งกาย)[\s\S]{0,60}(?:เดิม|จากก่อน)/i;
+  return (
+    englishPriorWardrobe.test(prompt) ||
+    englishSameWardrobe.test(prompt) ||
+    thaiPriorWardrobe.test(prompt)
+  );
+}
+
+/** Resolve the earlier shot whose image is needed to preserve wardrobe. */
+export function resolveStagedPreviousShotWardrobeReferenceShotId(params: {
+  metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shotId: number;
+}): number | null {
+  const shotState = params.metadata.stagedSequentialStoryboard.shots.find(
+    shot => shot.shotId === params.shotId
+  );
+  const prompt = text(record(shotState).imagePrompt);
+  const currentCast = resolveShotCastSelectionFromMetadata({
+    metadata: params.metadata,
+    plan: params.plan,
+    shotId: params.shotId,
+  }).castInShot;
+  const wardrobeCastIds = params.plan.contentMode === "product_showcase"
+    ? []
+    : (params.plan.cast ?? [])
+        .filter(
+          member =>
+            member.storyWardrobeContinuity === true &&
+            currentCast.includes(member.castId)
+        )
+        .map(member => member.castId);
+  const continuityCastIds = wardrobeCastIds.length > 0
+    ? wardrobeCastIds
+    : promptRequiresPreviousShotWardrobeReference(prompt)
+      ? currentCast
+      : [];
+  if (continuityCastIds.length === 0) return null;
+
+  return [...params.plan.shots]
+    .filter(shot => shot.shotId < params.shotId)
+    .sort((left, right) => right.shotId - left.shotId)
+    .find(previous => {
+      const previousCast = resolveShotCastSelectionFromMetadata({
+        metadata: params.metadata,
+        plan: params.plan,
+        shotId: previous.shotId,
+      }).castInShot;
+      return previousCast.some(castId => continuityCastIds.includes(castId));
+    })?.shotId ?? null;
 }
 
 export function buildLegacyConcept(plan: StagedStoryArcPlan) {
@@ -2135,14 +2207,17 @@ export async function initializeStagedMarketplaceAutoReviewRun(params: {
   return next;
 }
 
-export function unresolvedWardrobeReferencePrerequisiteShotId(_params: {
+export function unresolvedWardrobeReferencePrerequisiteShotId(params: {
   metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
   plan: StagedStoryArcPlan;
   shotId: number;
 }): number | null {
-  // Wardrobe frame reuse is best-effort. It must never block the existing
-  // automatic image flow or require a user approval between shots.
-  return null;
+  const previousShotId = resolveStagedPreviousShotWardrobeReferenceShotId(params);
+  if (previousShotId === null) return null;
+  const previousImageUrl = params.metadata.stagedSequentialStoryboard.shots.find(
+    shot => shot.shotId === previousShotId
+  )?.imageArtifactUrl;
+  return stagedReferenceArtifactUrl(previousImageUrl) ? null : previousShotId;
 }
 
 async function compileImagePromptCheckpoints(params: {
@@ -2174,13 +2249,6 @@ async function compileImagePromptCheckpoints(params: {
     ) {
       continue;
     }
-    // Use the same non-blocking wardrobe policy as the continuation scheduler.
-    if (unresolvedWardrobeReferencePrerequisiteShotId({
-      metadata: next,
-      plan: params.plan,
-      shotId: shot.shotId,
-    }) !== null) continue;
-
     // This pass has one authoritative path: call the installed storyboard
     // skill once for each missing shot and surface any error to the worker.
     const { buildStagedSingleShotRefreshInput } =
@@ -2489,6 +2557,24 @@ async function handleImageProvider(params: {
   if (productVisible && stagedProductReferenceSet(metadata.customReferenceManifest).urls.length === 0) {
     throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
   }
+  const previousWardrobeShotId =
+    resolveStagedPreviousShotWardrobeReferenceShotId({
+      metadata,
+      plan: params.plan,
+      shotId: params.shotId,
+    });
+  const previousWardrobeReferenceUrl = previousWardrobeShotId === null
+    ? null
+    : stagedReferenceArtifactUrl(
+        metadata.stagedSequentialStoryboard.shots.find(
+          item => item.shotId === previousWardrobeShotId
+        )?.imageArtifactUrl
+      );
+  if (previousWardrobeShotId !== null && !previousWardrobeReferenceUrl) {
+    throw new Error(
+      `STAGED_PREVIOUS_SHOT_WARDROBE_REFERENCE_REQUIRED:${previousWardrobeShotId}`
+    );
+  }
   const operationId = `staged-image-${params.run.id}-${params.shotId}-${nanoid(8)}`;
   const consumed = await consumeCheckpoint({
     db: params.db,
@@ -2569,9 +2655,9 @@ async function handleImageProvider(params: {
     characterItems = shotCharacterItems;
     // Products first (@Image1, ...), then this shot's characters (@Image2, ...)
     referenceImageUrls = orderedItems.map((item: any) => item.url.trim());
-    // Keep preceding shot frames out of image generation references. They
-    // can dominate a new shot's composition and reproduce the prior frame;
-    // wardrobe continuity is expressed in the compiled prompt instead.
+  }
+  if (previousWardrobeReferenceUrl) {
+    referenceImageUrls.push(previousWardrobeReferenceUrl);
   }
 
   // Keep managed storage references intact here. mediaGenerationService
@@ -3673,6 +3759,17 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       !shotState?.imageArtifactHash &&
       !imageCheckpointConsumed
     ) {
+      // A continuity-dependent shot waits until its previous wardrobe source
+      // image is available, then submits that frame with the image request.
+      if (
+        unresolvedWardrobeReferencePrerequisiteShotId({
+          metadata,
+          plan,
+          shotId: shot.shotId,
+        }) !== null
+      ) {
+        continue;
+      }
       try {
         metadata = (await handleImageProvider({
           ...params,
