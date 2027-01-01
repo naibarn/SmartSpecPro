@@ -3660,11 +3660,7 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
     return (
       !checkpointFor(metadata, "image_prompt", shot.shotId) ||
       !String(shotState?.imagePrompt ?? "").trim()
-    ) && unresolvedWardrobeReferencePrerequisiteShotId({
-      metadata,
-      plan,
-      shotId: shot.shotId,
-    }) === null;
+    );
   });
   if (
     !params.reconcileOnly &&
