@@ -11590,6 +11590,21 @@ export function applyStagedReferenceManifestUpdate(
   };
 }
 
+export function assertStagedActiveProductReference(
+  metadata: Record<string, any>,
+  manifest: Array<{ role: string; active: boolean }>
+) {
+  const productless =
+    metadata.productContextMode === "none" ||
+    isMarketplaceAutoReviewNoProductId(metadata.productId);
+  if (
+    !productless &&
+    !manifest.some(item => item.role !== "character" && item.active)
+  ) {
+    throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
+  }
+}
+
 export async function updateStagedAutoReviewReferenceManifest(input: {
   runId: string;
   auth: StagedCheckpointAuth;
@@ -11677,9 +11692,7 @@ export async function updateStagedAutoReviewReferenceManifest(input: {
   if (updatedManifest.some(item => !item.url || !item.role)) {
     throw new Error("STAGED_REFERENCE_MANIFEST_ENTRY_INVALID");
   }
-  if (!updatedManifest.some(item => item.role !== "character" && item.active)) {
-    throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
-  }
+  assertStagedActiveProductReference(metadata, updatedManifest);
   if (
     new Set(updatedManifest.map(item => item.index)).size !==
     updatedManifest.length
