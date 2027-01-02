@@ -581,11 +581,11 @@ function jobFilterButtonClass(selected: boolean, isLight: boolean): string {
   if (selected) {
     return isLight
       ? "border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-300"
-      : "border-sky-400 bg-sky-500/15 text-sky-100 ring-1 ring-sky-400/40";
+      : "border-sky-300 bg-sky-900/70 text-sky-100 ring-1 ring-sky-300/60";
   }
   return isLight
     ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10";
+    : "border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700";
 }
 
 function hasCompleteShotImages(run: MarketplaceAutoReviewJobSummary): boolean {
@@ -1348,7 +1348,7 @@ export function MarketplaceAutoReviewJobNavigator({
                       selected
                         ? isLight
                           ? "border-violet-300 bg-violet-50"
-                          : "border-violet-300 bg-violet-500/20"
+                          : "border-violet-300 bg-violet-950/90 text-slate-100 shadow-md shadow-violet-950/30"
                         : isLight
                           ? "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                           : "border-white/10 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.08]"
@@ -1425,7 +1425,7 @@ export function MarketplaceAutoReviewJobNavigator({
                               ) : null}
                             </span>
                             <span
-                              className={`mt-1 block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}
+                              className={`mt-1 block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-300"}`}
                             >
                               {shortRunId(runId)}
                             </span>
@@ -1644,10 +1644,10 @@ export function MarketplaceAutoReviewJobNavigator({
                         ✨ Animation {storyAnimationShotCount} ช็อต
                       </span>
                     ) : null}
-                    <span className="mt-1 block truncate text-[10px] text-slate-500">
+                    <span className={`mt-1 block truncate text-[10px] ${isLight ? "text-slate-500" : "text-slate-300"}`}>
                       สร้าง {formatDate(run.createdAt)}
                     </span>
-                    <span className="block truncate text-[10px] text-slate-500">
+                    <span className={`block truncate text-[10px] ${isLight ? "text-slate-500" : "text-slate-300"}`}>
                       อัปเดต {formatDate(run.updatedAt ?? run.createdAt)}
                     </span>
                   </a>
@@ -1816,9 +1816,9 @@ export function MarketplaceAutoReviewJobNavigator({
           className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 ${
             setupMode
               ? isLight
-                ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                : "bg-white/20 text-white hover:bg-white/25"
-              : "!bg-violet-700 !text-white hover:!bg-violet-800"
+                ? "bg-slate-100 text-slate-900 hover:bg-slate-200"
+                : "bg-slate-700 text-slate-50 hover:bg-slate-600"
+              : "!bg-sky-700 !text-white shadow-sm hover:!bg-sky-800"
           }`}
           onClick={onCreateNew}
         >

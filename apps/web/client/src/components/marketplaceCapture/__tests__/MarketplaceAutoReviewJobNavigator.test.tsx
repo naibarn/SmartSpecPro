@@ -261,6 +261,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
 
     render(
       <MarketplaceAutoReviewJobNavigator
+        allProducts
         runs={runs}
         selectedRunId="mar-new"
         productId="product_1"
@@ -274,9 +275,20 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     expect(screen.getByText("ล่าสุด")).toBeTruthy();
     expect(screen.getByText("รอตรวจ/ยืนยัน")).toBeTruthy();
     expect(screen.getByText("Legacy")).toBeTruthy();
+    const selectedRunCard = screen.getByRole("link", { current: "page" });
+    expect(selectedRunCard).toHaveAttribute(
+      "href",
+      "/marketplace/auto-review/mar-new"
+    );
+    expect(selectedRunCard).toHaveClass("bg-violet-950/90", "text-slate-100");
     expect(
-      screen.getByRole("link", { current: "page" })
-    ).toHaveAttribute("href", "/marketplace/auto-review/mar-new");
+      screen.getByRole("button", { name: "ทุกสถานะ (2)" })
+    ).toHaveClass("border-sky-300", "bg-sky-900/70", "text-sky-100");
+    expect(
+      screen.getByRole("button", {
+        name: /ตั้งค่างานวิดีโอใหม่|Set up a new video job/,
+      })
+    ).toHaveClass("!bg-sky-700", "!text-white");
     expect(
       screen.getByRole("link", { name: /mar-old/ })
     ).toHaveAttribute(
