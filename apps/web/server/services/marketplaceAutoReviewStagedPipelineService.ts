@@ -523,7 +523,11 @@ export function deriveStagedCastFromManifest(
     if (typeof item.url !== "string" || !item.url.trim()) {
       throw new Error(`STAGED_REFERENCE_URL_REQUIRED:${index + 1}`);
     }
-    if (!["product", "character", "environment"].includes(String(item.role))) {
+    if (
+      !["product", "product_angle", "character", "environment"].includes(
+        String(item.role)
+      )
+    ) {
       throw new Error(`STAGED_REFERENCE_ROLE_INVALID:${index + 1}`);
     }
     if (typeof item.active !== "boolean") {
