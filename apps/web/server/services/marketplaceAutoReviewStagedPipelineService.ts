@@ -3502,12 +3502,58 @@ function allShotCheckpointsHave(
   );
 }
 
-function allShotsHaveImageArtifacts(
-  metadata: StagedSequentialStoryboardMetadataV1
+function stagedImageArtifactCoverage(
+  metadata: StagedSequentialStoryboardMetadataV1,
+  expectedShotIds: number[]
 ) {
-  return metadata.stagedSequentialStoryboard.shots.every(
-    shot => Boolean(shot.imageArtifactHash?.trim() && shot.imageArtifactUrl?.trim())
+  const shots = metadata.stagedSequentialStoryboard.shots;
+  const uniqueExpectedShotIds = new Set(expectedShotIds);
+  const completeShotIds = expectedShotIds.filter(shotId => {
+    const matchingShots = shots.filter(shot => shot.shotId === shotId);
+    return (
+      matchingShots.length === 1 &&
+      Boolean(
+        matchingShots[0].imageArtifactHash?.trim() &&
+          matchingShots[0].imageArtifactUrl?.trim()
+      )
+    );
+  });
+  const missingShotIds = expectedShotIds.filter(
+    shotId => !completeShotIds.includes(shotId)
   );
+  const unexpectedShotIds = [
+    ...new Set(
+      shots
+        .map(shot => shot.shotId)
+        .filter(shotId => !uniqueExpectedShotIds.has(shotId))
+    ),
+  ];
+  return {
+    expectedShotCount: expectedShotIds.length,
+    completedShotCount: completeShotIds.length,
+    missingShotIds,
+    unexpectedShotIds,
+    complete:
+      expectedShotIds.length > 0 &&
+      uniqueExpectedShotIds.size === expectedShotIds.length &&
+      shots.length === expectedShotIds.length &&
+      unexpectedShotIds.length === 0 &&
+      completeShotIds.length === expectedShotIds.length,
+  };
+}
+
+function allShotsHaveImageArtifacts(
+  metadata: StagedSequentialStoryboardMetadataV1,
+  expectedShotIds: number[]
+) {
+  return stagedImageArtifactCoverage(metadata, expectedShotIds).complete;
+}
+
+export function stagedImageArtifactCoverageForTest(
+  metadata: StagedSequentialStoryboardMetadataV1,
+  expectedShotIds: number[]
+) {
+  return stagedImageArtifactCoverage(metadata, expectedShotIds);
 }
 
 async function createFinalAssemblyCheckpoint(params: {
@@ -3995,7 +4041,66 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
   }
 
   if (params.run.outputMode === "storyboard_images") {
-    if (!allShotsHaveImageArtifacts(metadata)) {
+    const imageCoverage = stagedImageArtifactCoverage(
+      metadata,
+      plan.shots.map(shot => shot.shotId)
+    );
+    if (!imageCoverage.complete) {
+      const correctionRequired = record(
+        record(metadata.stagedPipeline).correctionRequired
+      );
+      const imageRetryInFlight = plan.shots.some(shot =>
+        ["pending", "processing", "submitted"].includes(
+          String(taskRecord(metadata, shot.shotId, "image")?.status ?? "")
+        )
+      );
+      const missingShotsNeedPromptApproval = imageCoverage.missingShotIds.some(
+        shotId => {
+          const checkpoint = checkpointFor(metadata, "image_prompt", shotId);
+          return (
+            checkpoint?.state !== "approved" ||
+            !hasExplicitStagedMediaDispatchIntent(checkpoint)
+          );
+        }
+      );
+      const userActionRequired = !imageRetryInFlight && (
+        correctionRequired.stageKey === "image_generation" ||
+        missingShotsNeedPromptApproval
+      );
+      const userActionMessage =
+        correctionRequired.stageKey === "image_generation"
+          ? "โปรดแก้ไขช็อตที่สร้างภาพไม่สำเร็จแล้วลองใหม่"
+          : "โปรดตรวจและยืนยัน Prompt ภาพ หรือเริ่มสร้างภาพของช็อตที่ยังขาด";
+      const detail = [
+        `ภาพ start frame ยังไม่ครบทุกช็อต (${imageCoverage.completedShotCount}/${imageCoverage.expectedShotCount})`,
+        imageCoverage.missingShotIds.length
+          ? `ช็อตที่ยังไม่มีภาพ: ${imageCoverage.missingShotIds.join(", ")}`
+          : "",
+        imageCoverage.unexpectedShotIds.length
+          ? `พบช็อตที่ไม่อยู่ในแผน: ${imageCoverage.unexpectedShotIds.join(", ")}`
+          : "",
+        userActionRequired ? userActionMessage : "",
+      ].filter(Boolean).join(" · ");
+      await upsertStage({
+        db: params.db,
+        runId: params.run.id,
+        stageKey: "image_generation",
+        status: userActionRequired ? "blocked_needs_user" : "running",
+        output: {
+          statusDetail: {
+            state: "waiting_for_all_shot_images",
+            severity: userActionRequired ? "warning" : "info",
+            reasonCodes: ["staged_image_artifacts_incomplete"],
+            safeMessage: detail,
+            expectedShotCount: imageCoverage.expectedShotCount,
+            completedShotCount: imageCoverage.completedShotCount,
+            missingShotIds: imageCoverage.missingShotIds,
+            unexpectedShotIds: imageCoverage.unexpectedShotIds,
+            userActionRequired,
+            retryable: true,
+          },
+        },
+      });
       return { run: params.run, finalAssemblyApproved: false };
     }
     if (!checkpointFor(metadata, "final_assembly")) {
@@ -4051,14 +4156,22 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
         checkpoint: finalImageAssemblyCheckpoint,
         operationId: `staged-final-image-assembly-${params.run.id}-${nanoid(8)}`,
       })) as typeof metadata;
-      const imageUrls = imageAssembly.shots
-        .map(
-          (assemblyShot: any) =>
-            metadata.stagedSequentialStoryboard.shots.find(
-              shot => shot.shotId === assemblyShot.shotId
-            )?.imageArtifactUrl
-        )
-        .filter(Boolean);
+      const imageUrls = imageAssembly.shots.map((assemblyShot: any) => {
+        const url = text(
+          metadata.stagedSequentialStoryboard.shots.find(
+            shot => shot.shotId === assemblyShot.shotId
+          )?.imageArtifactUrl
+        );
+        if (!url) {
+          throw new Error(
+            `staged_image_artifact_missing_at_assembly:shot:${assemblyShot.shotId}`
+          );
+        }
+        return url;
+      });
+      if (imageUrls.length !== plan.shots.length) {
+        throw new Error("staged_image_assembly_shot_count_mismatch");
+      }
       const completed = await persistRun({
         db: params.db,
         run: params.run,
@@ -4081,6 +4194,10 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
 
   if (
     !allShotsHave({ metadata, state: "video_completed" }) ||
+    !allShotsHaveImageArtifacts(
+      metadata,
+      plan.shots.map(shot => shot.shotId)
+    ) ||
     !allShotCheckpointsHave(metadata, "video_result", "approved")
   )
     return { run: params.run, finalAssemblyApproved: false };

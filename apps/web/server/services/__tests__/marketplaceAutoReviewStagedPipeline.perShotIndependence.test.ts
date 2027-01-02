@@ -15,7 +15,10 @@ vi.mock("../creditService", () => ({
   refundCredits: vi.fn().mockResolvedValue({ transactionId: 999 }),
 }));
 
-import { advanceStagedMarketplaceAutoReviewRun } from "../marketplaceAutoReviewStagedPipelineService";
+import {
+  advanceStagedMarketplaceAutoReviewRun,
+  stagedImageArtifactCoverageForTest,
+} from "../marketplaceAutoReviewStagedPipelineService";
 import { mediaGenerationService } from "../mediaGenerationService";
 import { refundCredits } from "../creditService";
 import {
@@ -685,5 +688,77 @@ describe("advanceStagedMarketplaceAutoReviewRun per-shot independence (bug fix)"
       expect.objectContaining({ stage: "image_generation" })
     );
     expect(mediaGenerationService.generateImageAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("staged image artifact coverage", () => {
+  it("requires one complete start frame for every planned shot", () => {
+    const metadata = {
+      stagedSequentialStoryboard: {
+        shots: [
+          {
+            shotId: 1,
+            imageArtifactHash: "frame-1",
+            imageArtifactUrl: "https://example.test/frame-1.png",
+          },
+          {
+            shotId: 2,
+            imageArtifactHash: null,
+            imageArtifactUrl: null,
+          },
+        ],
+      },
+    } as any;
+
+    expect(stagedImageArtifactCoverageForTest(metadata, [1, 2])).toEqual({
+      expectedShotCount: 2,
+      completedShotCount: 1,
+      missingShotIds: [2],
+      unexpectedShotIds: [],
+      complete: false,
+    });
+  });
+
+  it("passes only when every planned shot has a nonempty image URL and hash", () => {
+    const metadata = {
+      stagedSequentialStoryboard: {
+        shots: [
+          {
+            shotId: 1,
+            imageArtifactHash: "frame-1",
+            imageArtifactUrl: "https://example.test/frame-1.png",
+          },
+          {
+            shotId: 2,
+            imageArtifactHash: "frame-2",
+            imageArtifactUrl: "https://example.test/frame-2.png",
+          },
+        ],
+      },
+    } as any;
+
+    expect(stagedImageArtifactCoverageForTest(metadata, [1, 2])).toEqual({
+      expectedShotCount: 2,
+      completedShotCount: 2,
+      missingShotIds: [],
+      unexpectedShotIds: [],
+      complete: true,
+    });
+    expect(stagedImageArtifactCoverageForTest(metadata, [1]).complete).toBe(
+      false
+    );
+  });
+
+  it("does not treat an empty or duplicate shot plan as complete", () => {
+    const metadata = {
+      stagedSequentialStoryboard: { shots: [] },
+    } as any;
+
+    expect(stagedImageArtifactCoverageForTest(metadata, []).complete).toBe(
+      false
+    );
+    expect(stagedImageArtifactCoverageForTest(metadata, [1, 1]).complete).toBe(
+      false
+    );
   });
 });
