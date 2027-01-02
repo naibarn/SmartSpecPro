@@ -25140,7 +25140,6 @@ async function buildSeededStagedCharacterCastManifest(params: {
   db: Db;
   auth: AuthContext;
   productImageUrls: string[];
-  productAngleImages?: SequentialAngleAnchorEntry[];
   allowNoProduct?: boolean;
   characterCast: MarketplaceCharacterCastEntryInput[];
   /** The "อัปโหลด reference" mode's own uploaded identity image, if any. */
@@ -25151,24 +25150,14 @@ async function buildSeededStagedCharacterCastManifest(params: {
     db,
     auth,
     productImageUrls,
-    productAngleImages = [],
     characterCast,
     uploadedCharacterAnchorUrl,
     publicUrl,
   } = params;
-  const attachableProductAngles = productAngleImages.filter(
-    entry => !entry.evidenceOnly && cleanText(entry.url)
-  );
-  if (
-    !characterCast.length &&
-    !uploadedCharacterAnchorUrl &&
-    !attachableProductAngles.length
-  ) {
-    return null;
-  }
+  if (!characterCast.length && !uploadedCharacterAnchorUrl) return null;
   const tenantId = autoTenantId(auth);
 
-  const productEntries: Array<Record<string, unknown>> = productImageUrls
+  const productEntries = productImageUrls
     .slice(0, 5)
     .map((url, i) => ({
       index: i + 1,
@@ -25182,57 +25171,6 @@ async function buildSeededStagedCharacterCastManifest(params: {
     .filter(entry => entry.url);
   if (productEntries.length === 0 && params.allowNoProduct !== true) {
     throw new Error("MARKETPLACE_PRODUCT_REFERENCE_REQUIRED");
-  }
-
-  let hasSelectedSupportingAngle = false;
-  for (const angle of attachableProductAngles) {
-    let url = "";
-    try {
-      url = resolveReferenceUrl(angle.url, publicUrl);
-    } catch {
-      continue;
-    }
-    if (!url) continue;
-    const existingIndex = productEntries.findIndex(
-      entry => cleanText(entry.url) === url
-    );
-    // The selected primary already anchors the product. Treating it as an
-    // angle would only duplicate the same image in the provider payload.
-    if (existingIndex === 0) continue;
-    if (existingIndex >= 0) {
-      productEntries[existingIndex] = {
-        ...productEntries[existingIndex],
-        role: "product_angle",
-        label: angle.angleLabel
-          ? `มุมมองสินค้า (${angle.angleLabel})`
-          : "ภาพเสริมสินค้า",
-        angleLabel: angle.angleLabel,
-        source: angle.source,
-        ref: angle.ref,
-        hash: angle.hash,
-        storageKey: angle.storageKey,
-        evidenceOnly: false,
-        active: true,
-      };
-      hasSelectedSupportingAngle = true;
-      continue;
-    }
-    productEntries.push({
-      index: productEntries.length + 1,
-      url,
-      role: "product_angle",
-      label: angle.angleLabel
-        ? `มุมมองสินค้า (${angle.angleLabel})`
-        : "ภาพเสริมสินค้า",
-      angleLabel: angle.angleLabel,
-      source: angle.source,
-      ref: angle.ref,
-      hash: angle.hash,
-      storageKey: angle.storageKey,
-      evidenceOnly: false,
-      active: true,
-    });
-    hasSelectedSupportingAngle = true;
   }
 
   // Roster roles are decided ONCE, up front, by the shared assigner — never
@@ -25338,7 +25276,7 @@ async function buildSeededStagedCharacterCastManifest(params: {
     });
   }
 
-  if (!characterEntries.length && !hasSelectedSupportingAngle) return null;
+  if (!characterEntries.length) return null;
   return [...productEntries, ...characterEntries];
 }
 
@@ -25346,10 +25284,7 @@ export async function buildSeededStagedCharacterCastManifestForTest(params: {
   db: Db;
   auth: AuthContext;
   productImageUrls: string[];
-  productAngleImages?: SequentialAngleAnchorEntry[];
-  allowNoProduct?: boolean;
   characterCast: MarketplaceCharacterCastEntryInput[];
-  uploadedCharacterAnchorUrl?: string;
   publicUrl?: string | null;
 }): Promise<Array<Record<string, unknown>> | null> {
   return buildSeededStagedCharacterCastManifest(params);
@@ -25697,24 +25632,14 @@ export async function startMarketplaceAutoReviewRun(
     typeof rawCharacterAnchorUrl === "string" && rawCharacterAnchorUrl.trim()
       ? rawCharacterAnchorUrl.trim()
       : undefined;
-  const selectedProductAngleImages = productless
-    ? []
-    : normalizeSequentialProductAngleImages(
-        input.referenceAnchors?.productAngleImages
-      );
-  const hasSelectedProductAngleReference = selectedProductAngleImages.some(
-    entry => !entry.evidenceOnly
-  );
   const seededCharacterCastManifest =
     isStagedArchitecture &&
     ((Array.isArray(input.characterCast) && input.characterCast.length > 0) ||
-      uploadedCharacterAnchorUrl ||
-      hasSelectedProductAngleReference)
+      uploadedCharacterAnchorUrl)
       ? await buildSeededStagedCharacterCastManifest({
           db,
           auth,
           productImageUrls: stagedProductImageUrls,
-          productAngleImages: selectedProductAngleImages,
           allowNoProduct: productless,
           characterCast: input.characterCast ?? [],
           uploadedCharacterAnchorUrl,

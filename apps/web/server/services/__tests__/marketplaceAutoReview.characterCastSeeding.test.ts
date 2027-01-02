@@ -22,10 +22,7 @@ import {
   buildStagedProductReferenceImageUrlsForTest,
   buildSeededStagedCharacterCastManifestForTest,
 } from "../marketplaceAutoReviewService";
-import {
-  deriveStagedCastFromManifestForTest,
-  selectStagedShotProductItemsForTest,
-} from "../marketplaceAutoReviewStagedPipelineService";
+import { deriveStagedCastFromManifestForTest } from "../marketplaceAutoReviewStagedPipelineService";
 
 function selectChain(rows: unknown[]) {
   return {
@@ -82,77 +79,6 @@ describe("buildSeededStagedCharacterCastManifest (W2 seeding)", () => {
       "มุมมองสินค้าที่ 2",
     ]);
     expect(() => deriveStagedCastFromManifestForTest(result!)).not.toThrow();
-  });
-
-  it("seeds user-selected supporting product angles as active staged references even without a character cast", async () => {
-    const result = await buildSeededStagedCharacterCastManifestForTest({
-      db: fakeDb([]),
-      auth: AUTH,
-      productImageUrls: PRODUCT_IMAGE_URLS,
-      characterCast: [],
-      productAngleImages: [
-        {
-          url: PRODUCT_IMAGE_URLS[1],
-          ref: "product-image:angle-2",
-          source: "marketplace_product_image",
-          angleLabel: "back",
-          evidenceOnly: false,
-        },
-        {
-          url: "https://cdn.example.com/product-uploaded-detail.png",
-          ref: "product-image:detail",
-          source: "upload",
-          angleLabel: "detail",
-          evidenceOnly: false,
-        },
-        {
-          url: "https://cdn.example.com/package-evidence.png",
-          ref: "product-image:package",
-          source: "marketplace_product_image",
-          angleLabel: "package",
-          evidenceOnly: true,
-        },
-      ],
-    });
-
-    expect(result).not.toBeNull();
-    expect(result!.filter(item => item.active === true)).toMatchObject([
-      { role: "product", url: PRODUCT_IMAGE_URLS[0] },
-      {
-        role: "product_angle",
-        url: PRODUCT_IMAGE_URLS[1],
-        angleLabel: "back",
-      },
-      {
-        role: "product_angle",
-        url: "https://cdn.example.com/product-uploaded-detail.png",
-        angleLabel: "detail",
-      },
-    ]);
-    expect(
-      result!.some(
-        item => item.url === "https://cdn.example.com/package-evidence.png"
-      )
-    ).toBe(false);
-  });
-
-  it("keeps the primary and active supporting angles when a shot lists only the primary", () => {
-    const primaryUrl = "https://cdn.example.com/product-hero.png";
-    const angleUrl = "https://cdn.example.com/product-side.png";
-    const selected = selectStagedShotProductItemsForTest(
-      [
-        { role: "primary_product", url: primaryUrl, active: true },
-        { role: "product_angle", url: angleUrl, active: true },
-        {
-          role: "product_angle",
-          url: "https://cdn.example.com/unselected-angle.png",
-          active: false,
-        },
-      ],
-      [primaryUrl]
-    );
-
-    expect(selected.map(item => item.url)).toEqual([primaryUrl, angleUrl]);
   });
 
   it("preserves the selected wardrobe style from creation input into the staged cast", async () => {
@@ -258,7 +184,7 @@ describe("buildSeededStagedCharacterCastManifest (W2 seeding)", () => {
     expect(characters[0].url).toBe(shared);
   });
 
-  it("seeds a solo cast (1 entry) with the active product anchor first", async () => {
+  it("seeds a solo cast (1 entry) with product entries first, primary_product active", async () => {
     const result = await buildSeededStagedCharacterCastManifestForTest({
       db: fakeDb([]),
       auth: AUTH,
@@ -278,12 +204,12 @@ describe("buildSeededStagedCharacterCastManifest (W2 seeding)", () => {
     // 2 product entries + 1 character entry.
     expect(manifest).toHaveLength(3);
     expect(manifest[0]).toMatchObject({
-      role: "product",
+      role: "primary_product",
       active: true,
       index: 1,
     });
     expect(manifest[1]).toMatchObject({
-      role: "product",
+      role: "product_angle",
       active: false,
       index: 2,
     });
@@ -406,7 +332,7 @@ describe("W2 wiring — characterCast forwarding grep-guards", () => {
     expect(body).toMatch(
       /isStagedArchitecture\s*&&\s*\n\s*\(\(Array\.isArray\(input\.characterCast\)/
     );
-    expect(body).toContain("uploadedCharacterAnchorUrl ||");
+    expect(body).toContain("uploadedCharacterAnchorUrl)");
     expect(body).toContain("uploadedCharacterAnchorUrl,");
     expect(body).toContain(
       "? { customReferenceManifest: seededCharacterCastManifest }"

@@ -1066,9 +1066,7 @@ function buildStagedImageSafetyDirective(
   const productReferences = referenceManifest.filter(
     entry =>
       !entry.evidenceOnly &&
-      (entry.role === "primary_product" ||
-        entry.role === "product" ||
-        entry.role === "product_angle")
+      (entry.role === "primary_product" || entry.role === "product")
   );
   if (productReferences.length > 0) {
     const primaryProduct =
