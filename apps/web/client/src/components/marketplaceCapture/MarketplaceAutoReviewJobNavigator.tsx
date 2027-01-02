@@ -1455,10 +1455,31 @@ export function MarketplaceAutoReviewJobNavigator({
                       </HStack>
                       {characterSeriesNames.length > 0 ? (
                         <VStack as="span" gap={0.5} align="start" width="100%">
-                          <Text type="supporting" size="2xs" color="accent">
+                          <Text
+                            type="supporting"
+                            size="2xs"
+                            color="inherit"
+                            style={{
+                              color: isLight
+                                ? "var(--color-text-secondary)"
+                                : "var(--color-on-dark)",
+                              opacity: isLight ? 1 : 0.72,
+                            }}
+                          >
                             ซีรีส์ที่เลือก
                           </Text>
-                          <Text type="label" size="sm" maxLines={2} wordBreak="break-word">
+                          <Text
+                            type="label"
+                            size="sm"
+                            color="inherit"
+                            maxLines={2}
+                            wordBreak="break-word"
+                            style={{
+                              color: isLight
+                                ? "var(--color-on-light)"
+                                : "var(--color-on-dark)",
+                            }}
+                          >
                             {characterSeriesNames.join(" · ")}
                           </Text>
                         </VStack>
