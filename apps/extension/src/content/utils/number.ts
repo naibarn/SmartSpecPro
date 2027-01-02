@@ -92,7 +92,7 @@ export function parseShopeeProductUrl(inputUrl: string): ShopeeProductIds {
     };
   }
 
-  const seoMatch = pathname.match(/(?:^|[-/])i\.(\d+)\.(\d+)\/?$/);
+  const seoMatch = pathname.match(/(?:^|[-/])i[.:](\d+)\.(\d+)\/?$/i);
   if (seoMatch) {
     const shopId = seoMatch[1];
     const itemId = seoMatch[2];

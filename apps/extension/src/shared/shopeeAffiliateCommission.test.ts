@@ -11,6 +11,11 @@ test("parses the product URL shown in the Shopee screenshot and supported meta l
   assert.equal(directProduct.shopId, "29668843");
   assert.equal(directProduct.itemId, "1759171698");
 
+  const colonSeoProduct = parseShopeeProductUrl("https://shopee.co.th/MAYBELLINE-FIT-ME-CONCEALER-i:29668843.1678917115?extraParams=%7B%7D");
+  assert.equal(colonSeoProduct.shopId, "29668843");
+  assert.equal(colonSeoProduct.itemId, "1678917115");
+  assert.equal(colonSeoProduct.canonicalUrl, "https://shopee.co.th/product/29668843/1678917115");
+
   const screenshotUrl = "https://shopee.co.th/เกลดเซ็นท์เต็ด-เจลหอมปรับอากาศ-180กรัม-แพ็คคู่-Glade-Scented-Gel-2x180g-Twinpack-i.95051440.9521478594?extraParams=%7B%7D";
   const screenshotProduct = parseShopeeProductUrl(screenshotUrl);
   assert.equal(screenshotProduct.shopId, identity.shopId);
