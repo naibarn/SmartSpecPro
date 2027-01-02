@@ -297,7 +297,9 @@ function runCreationDetails(
   add(
     "โครงเรื่อง",
     typeof anchors.storytellingStructure === "string"
-      ? anchors.storytellingStructure.replaceAll("_", " ")
+      ? anchors.storytellingStructure === "product_field_demo_proof_fit_cta"
+        ? "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA"
+        : anchors.storytellingStructure.replaceAll("_", " ")
       : undefined
   );
   const characterModeLabels: Record<string, string> = {

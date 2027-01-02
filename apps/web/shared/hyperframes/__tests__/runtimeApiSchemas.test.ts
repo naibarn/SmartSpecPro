@@ -198,6 +198,22 @@ describe("HyperFrames runtime API schemas", () => {
     );
   });
 
+  it("accepts field-demo review tone and its real-world proof structure", () => {
+    const input = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "product_1",
+      referenceAnchors: {
+        productImageUrl: "https://cdn.example.test/product.png",
+        reviewTone: "product_field_demo_review",
+        storytellingStructure: "product_field_demo_proof_fit_cta",
+      },
+    });
+
+    expect(input.referenceAnchors?.reviewTone).toBe("product_field_demo_review");
+    expect(input.referenceAnchors?.storytellingStructure).toBe(
+      "product_field_demo_proof_fit_cta",
+    );
+  });
+
   it("keeps optional emotional metadata from becoming a start-request validation gate", () => {
     const metadata = { contentMode: "product_inspired", primaryEmotion: "curiosity", intensity: 60 };
     const valid = StartAutoStoryboardReviewInputSchema.parse({

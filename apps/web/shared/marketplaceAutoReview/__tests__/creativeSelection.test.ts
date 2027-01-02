@@ -40,6 +40,28 @@ describe("Auto Review creative selection", () => {
     ).toBeNull();
   });
 
+  it("pairs field-demo review with an evidence-first real-world demonstration structure", () => {
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_review",
+        reviewTone: "product_field_demo_review",
+      })
+    ).toBe("product_field_demo_proof_fit_cta");
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_review",
+        reviewTone: "product_field_demo_review",
+        storytellingStructure: "aida",
+      })
+    ).toBe("aida");
+    expect(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode: "product_inspired",
+        reviewTone: "product_field_demo_review",
+      })
+    ).toBeNull();
+  });
+
   it("keeps an explicit structure and does not force sales structure for product-inspired content", () => {
     expect(
       resolveMarketplaceAutoReviewStorytellingStructure({

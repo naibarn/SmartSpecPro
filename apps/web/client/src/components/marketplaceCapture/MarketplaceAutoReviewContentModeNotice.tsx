@@ -70,6 +70,8 @@ const STORY_STRUCTURE_LABELS: Record<string, string> = {
     "ปัญหา → อุปสรรค → วิธีแก้ → การเปลี่ยนแปลง",
   product_sales_direct_feature_demo_proof_fit_cta:
     "จุดเด่นสินค้า → สาธิต → พิสูจน์ → ความเหมาะสม → CTA",
+  product_field_demo_proof_fit_cta:
+    "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
 };
 
 const VISUAL_CREATIVE_FORMAT_LABELS: Record<string, string> = {

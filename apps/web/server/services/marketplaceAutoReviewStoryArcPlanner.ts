@@ -54,6 +54,8 @@ import {
   MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewTipsKnowledgeConfig,
@@ -3285,8 +3287,15 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     (clean(input.reviewTone) === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ||
       clean(input.storytellingStructure) ===
         MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE);
+  const isFieldDemoProductReview =
+    contentMode === "product_review" &&
+    (clean(input.reviewTone) === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE ||
+      clean(input.storytellingStructure) ===
+        MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE);
   const productReviewStoryDirection = isProductShowcaseContent || isProductInspiredContent || isTipsKnowledgeContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
     ? ""
+    : isFieldDemoProductReview
+      ? "\n\nFIELD DEMONSTRATION & REAL-FOOTAGE REVIEW (selected user direction): This is a hard story requirement for concept selection, the complete dialogue draft, and storyboard authoring. Use supplied product footage as the primary evidence when it is present: analyze visible moments, group them as result/opening, use situation, product/parts, setup/use, and real-context test, then arrange those moments into one coherent sequence. Follow the selected structure: visible result or before/after → real use setting/problem → product and visible components → supported close-up setup/use → real-context demonstration/test → evidence-based fit and known consideration → low-pressure product-view CTA. Open with a result only when supplied footage or product facts actually support it; otherwise use the clearest observable product detail or use context. Keep the exact product consistent with supplied references. If no source footage is supplied, use product reference images as the visual truth and do not present generated scenes as actual test footage. Narration, captions, labels, and graphics may explain what is visible but cannot change or overstate what it proves. If source footage has no speech, write concise narration only from visible actions and verified product facts. Never invent assembly steps, test conditions, range/coverage, performance results, or personal experience; when test evidence is absent, show a supported product detail or non-claiming use demonstration instead."
     : isEducationalProductReview
       ? "\n\nEDUCATIONAL PRODUCT REVIEW (selected user direction): This is a hard story requirement that applies to concept selection, the selected concept's complete dialogue draft, and storyboard authoring. Keep the actual product and its supported features central. Cover a credible product-related viewer need, the exact verified product feature, how that feature works and may help, the available evidence, and who may find it relevant; place these beats in the exact selected storytelling structure. When the structure is Auto or the product-education structure, use Problem → Verified feature → How it helps → Evidence → Fit in that order. If another structure is selected, keep its order and fit these product-education facts into its beats. Treat product name, description, specifications, label details, and supplied references as the only product-fact sources. Seller, shop, warehouse, shipping-origin, delivery, pre-order, stock, and fulfillment details are not product features or proof and must not become the premise unless the product itself is a logistics service and the user selected it. Never invent a feature, problem solved, test, result, or firsthand experience. If the facts do not support a problem-solution connection, choose another supported product detail or explain the limit without claiming a benefit. Do not replace the product explanation with generic category education or a sales pitch."
     : clean(input.reviewTone) === "product_sales_direct" ||

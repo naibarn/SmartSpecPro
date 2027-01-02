@@ -180,6 +180,8 @@ import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE,
   buildEmotionalDirectionStoryHintBestEffort,
   normalizeMarketplaceAutoReviewContentMode,
   resolveMarketplaceAutoReviewContentMode,
@@ -5570,6 +5572,11 @@ const MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES: Record<
     directive:
       "Educational product review: explain a real viewer problem or need, identify a specific feature confirmed by the supplied product facts, and show or explain how that feature addresses the need. Teach the feature clearly and practically, then state who it may suit. Do not invent product attributes, tests, outcomes, or personal experience; if the supplied facts do not support a problem-solution claim, choose another verified feature and describe its practical use without claiming it solves that problem.",
   },
+  [MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE]: {
+    label: "สาธิตหน้างาน / รีวิวทดสอบจริง",
+    directive:
+      "Field demonstration and real-world product review: let supplied product footage and visual evidence lead the story. Open on a compelling visible result or before/after only when the supplied footage actually proves it; otherwise open on an observable product detail or real-use context. Show the use situation and need, the actual product and visible parts, supported setup or use in close-up, and a practical test in its real context. State only results visible in supplied footage or explicitly supported by product facts. AI may add concise narration, captions, labels, and explanatory graphics to clarify the footage; never present generated imagery or graphics as a measured real test. If footage has no speech, create voiceover from visible actions and verified product facts. Summarize who the demonstrated use may suit and a material known consideration, then close with a low-pressure invitation to view the product. Never invent assembly steps, test conditions, coverage/range, performance results, or personal experience.",
+  },
   product_sales_direct: {
     label: "รีวิวสินค้าแบบนำเสนอขาย",
     directive:
@@ -5600,6 +5607,12 @@ const MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES: Record<
     label: "Problem → Verified feature → How it helps → Evidence → Fit",
     directive:
       "Use this educational product-review arc: name one specific, credible viewer problem or need; connect it to a product feature explicitly supported by supplied product facts; explain how that feature may help; show a safe, observable demonstration or point to the supplied product detail as evidence; and explain who the feature may suit. If product facts do not support the proposed solution, omit that problem-solution claim and use a supported product feature and practical use instead. Never invent features, specifications, tests, results, or personal experience.",
+  },
+  [MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE]: {
+    label:
+      "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
+    directive:
+      "Use this evidence-led field-demo sequence: (1) open with the strongest visible result or before/after only if supplied footage proves it; (2) establish the real use setting and problem; (3) show the product and only the parts visible in the footage or references; (4) demonstrate supported setup or use in close-up; (5) show the product being tested in its real context and describe only the result the footage or supplied facts support; (6) summarize who it may suit and a known material consideration; (7) close with one low-pressure product-view CTA. When real footage is available, analyze and group its moments by these roles, then order the footage into one coherent story. Keep supplied product footage primary; AI narration, captions, labels, and graphics explain what is visible without changing what it proves. If a result is not shown or supported, use a close-up or usage detail in that beat and do not claim an outcome. If there is no spoken audio, generate narration from visible actions and verified facts.",
   },
   before_after_bridge: {
     label: "Before → After → Bridge",

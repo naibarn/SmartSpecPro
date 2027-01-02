@@ -1635,6 +1635,7 @@ export const marketplaceCaptureRouter = router({
                 "straight_serious",
                 "product_education",
                 "product_sales_direct",
+                "product_field_demo_review",
               ])
               .optional()
               .nullable(),
@@ -1655,6 +1656,7 @@ export const marketplaceCaptureRouter = router({
                 "relatable_story",
                 "problem_struggle_solution_transformation",
                 "product_sales_direct_feature_demo_proof_fit_cta",
+                "product_field_demo_proof_fit_cta",
               ])
               .optional()
               .nullable(),

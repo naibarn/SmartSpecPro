@@ -77,6 +77,8 @@ import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE,
   DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG,
   isMarketplaceAutoReviewEmotionAllowedForMode,
   resolveMarketplaceAutoReviewStorytellingStructure,
@@ -398,7 +400,8 @@ type AutoReviewReviewTone =
   | "expert_confident"
   | "straight_serious"
   | "product_education"
-  | "product_sales_direct";
+  | "product_sales_direct"
+  | "product_field_demo_review";
 type AutoReviewFormat = "" | "drama_tie_in";
 type AutoReviewStorytellingStructure =
   | ""
@@ -411,7 +414,8 @@ type AutoReviewStorytellingStructure =
   | "relatable_story"
   | "problem_struggle_solution_transformation"
   | "product_problem_feature_solution_proof_fit"
-  | "product_sales_direct_feature_demo_proof_fit_cta";
+  | "product_sales_direct_feature_demo_proof_fit_cta"
+  | "product_field_demo_proof_fit_cta";
 type AutoReviewCharacterChoice = {
   id: string;
   label: string;
@@ -636,6 +640,7 @@ const AUTO_REVIEW_REVIEW_TONES: Array<
   { id: "straight_serious", label: "ตรงไปตรงมา จริงจัง" },
   { id: "product_education", label: "รีวิวให้ความรู้เรื่องสินค้า" },
   { id: "product_sales_direct", label: "รีวิวสินค้าแบบนำเสนอขาย" },
+  { id: "product_field_demo_review", label: "สาธิตหน้างาน / รีวิวทดสอบจริง" },
 ];
 const AUTO_REVIEW_FORMATS: Array<
   AutoReviewCharacterChoice & { id: AutoReviewFormat }
@@ -666,6 +671,10 @@ const AUTO_REVIEW_STORYTELLING_STRUCTURES: Array<
   {
     id: "product_sales_direct_feature_demo_proof_fit_cta",
     label: "Product Feature → Demo → Proof → Fit → CTA",
+  },
+  {
+    id: "product_field_demo_proof_fit_cta",
+    label: "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
   },
   { id: "before_after_bridge", label: "Before → After → Bridge" },
   { id: "pas", label: "PAS" },
@@ -9092,14 +9101,21 @@ export default function MarketplaceCaptureProductDetail() {
             if (
               value !== "product_review" &&
               (autoReviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ||
+                autoReviewTone === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE ||
                 autoReviewStorytellingStructure ===
-                  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE)
+                  MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE ||
+                autoReviewStorytellingStructure ===
+                  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE)
             ) {
-              if (autoReviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE) {
+              if (
+                autoReviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ||
+                autoReviewTone === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE
+              ) {
                 setAutoReviewTone("");
               }
               setAutoReviewStorytellingStructure(current =>
-                current === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE
+                current === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE ||
+                current === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE
                   ? ""
                   : current
               );
@@ -9115,6 +9131,12 @@ export default function MarketplaceCaptureProductDetail() {
               autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
               autoReviewStorytellingStructure ===
                 MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE;
+            const selectingFieldDemo =
+              value === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE;
+            const replacingFieldDemo =
+              autoReviewTone === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE &&
+              autoReviewStorytellingStructure ===
+                MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE;
             if (isVisualEntertainment) {
               setAutoReviewEmotionalDirection(current => ({
                 ...(current ?? {}),
@@ -9138,14 +9160,14 @@ export default function MarketplaceCaptureProductDetail() {
                 primaryEmotion: value as MarketplaceAutoReviewEmotionalDirectionConfig["primaryEmotion"],
               }));
             }
-            if (selectingDirectSales) {
+            if (selectingDirectSales || selectingFieldDemo) {
               setAutoReviewStorytellingStructure(
                 resolveMarketplaceAutoReviewStorytellingStructure({
                   contentMode: autoReviewContentMode,
                   reviewTone: value,
                 }) as AutoReviewStorytellingStructure
               );
-            } else if (replacingDirectSales) {
+            } else if (replacingDirectSales || replacingFieldDemo) {
               setAutoReviewStorytellingStructure("");
             }
           }}
@@ -9160,7 +9182,8 @@ export default function MarketplaceCaptureProductDetail() {
                 : AUTO_REVIEW_STORYTELLING_STRUCTURES.filter(
                     option =>
                       option.id !==
-                      MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE
+                      MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE &&
+                      option.id !== MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE
                   ),
               autoReviewStorytellingStructure,
               value =>

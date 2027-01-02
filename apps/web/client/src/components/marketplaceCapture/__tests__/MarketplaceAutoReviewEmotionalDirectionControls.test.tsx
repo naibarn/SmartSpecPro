@@ -170,6 +170,37 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     ).toBeNull();
   });
 
+  it("offers field-demo review only for product reviews and explains footage evidence limits", () => {
+    const { rerender } = render(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="product_field_demo_review"
+        contentMode="product_review"
+        onPrimaryChange={vi.fn()}
+        onConfigChange={vi.fn()}
+      />,
+    );
+
+    const tone = screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)");
+    expect(tone.querySelector('option[value="product_field_demo_review"]')?.textContent).toContain(
+      "สาธิตหน้างาน / รีวิวทดสอบจริง",
+    );
+    expect(screen.getByText(/ห้ามแต่งผลทดสอบ/)).toBeTruthy();
+
+    rerender(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="auto"
+        contentMode="product_inspired"
+        onPrimaryChange={vi.fn()}
+        onConfigChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen
+        .getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)")
+        .querySelector('option[value="product_field_demo_review"]'),
+    ).toBeNull();
+  });
+
   it("saves a per-scene override without changing the clip-level controls", () => {
     const onSave = vi.fn();
     render(

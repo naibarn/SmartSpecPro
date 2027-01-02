@@ -306,6 +306,41 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
+  it("groups supplied field footage into evidence-backed demo beats", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "run-field-demo-review",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-field-demo-review",
+      product: {
+        productId: "product-lamp",
+        productName: "Outdoor lamp",
+        description: "A lamp for outdoor areas.",
+        specs: { power: "12 W" },
+        imageUrls: [],
+      },
+      reviewTone: "product_field_demo_review",
+      storytellingStructure: "product_field_demo_proof_fit_cta",
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(call.systemPrompt).toContain(
+      "FIELD DEMONSTRATION & REAL-FOOTAGE REVIEW (selected user direction)",
+    );
+    expect(call.systemPrompt).toContain("analyze visible moments");
+    expect(call.systemPrompt).toContain("Never invent assembly steps");
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      productName: "Outdoor lamp",
+      reviewTone: "product_field_demo_review",
+      storytellingStructure: "product_field_demo_proof_fit_cta",
+    });
+  });
+
   it("locks a selected tone and structure through concept generation and storyboard authoring", async () => {
     const base = {
       runId: "run-selected-tone-structure",

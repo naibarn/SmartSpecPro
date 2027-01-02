@@ -8,6 +8,7 @@ import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE,
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE,
   MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS,
   getMarketplaceAutoReviewEmotionLabelForMode,
   type MarketplaceAutoReviewContentMode,
@@ -26,6 +27,7 @@ const LEGACY_EMOTIONS = new Set([
   "straight_serious",
   MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE,
 ]);
 
 const emotionOptions = [
@@ -308,6 +310,12 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
               return false;
             }
             if (
+              option.value === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE &&
+              !isProductReview
+            ) {
+              return false;
+            }
+            if (
               option.value ===
                 MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE &&
               !isProductReview
@@ -332,6 +340,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       options: section.options.filter(
         option =>
           option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
+          option.value !== MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE &&
           (isProductReview ||
             option.value !==
               MARKETPLACE_AUTO_REVIEW_FRIEND_PRODUCT_RECOMMENDATION_TONE) &&
@@ -480,6 +489,11 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       primaryValue === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE ? (
         <Text type="supporting">
           เริ่มจากปัญหาที่พบได้จริง แล้วอธิบายว่าคุณสมบัติที่ระบุในข้อมูลสินค้าช่วยอย่างไร พร้อมสาธิตหรือชี้หลักฐานเมื่อทำได้ หากข้อมูลไม่รองรับว่าช่วยแก้ปัญหานั้น ให้เลือกคุณสมบัติจริงข้ออื่นแทน ห้ามแต่งคุณสมบัติ ผลลัพธ์ หรือประสบการณ์ใช้สินค้า
+        </Text>
+      ) : null}
+      {isProductReview && primaryValue === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE ? (
+        <Text type="supporting">
+          ถ้ามีฟุตเทจจริง ให้ใช้เป็นหลัก เปิดด้วยผลที่เห็นได้จริง แล้วเรียงสถานการณ์ สินค้า วิธีใช้ และการทดสอบให้เป็นเรื่องเดียวกัน หากมีเพียงภาพสินค้า ให้อิงภาพนั้นและอย่าแสดงฉากจำลองเป็นผลทดสอบจริง ถ้าไม่มีหลักฐานผลทดสอบ ให้บรรยายเฉพาะสิ่งที่เห็นหรือข้อมูลสินค้าที่ระบุไว้ ห้ามแต่งผลทดสอบหรือคุณสมบัติ
         </Text>
       ) : null}
       <Collapsible

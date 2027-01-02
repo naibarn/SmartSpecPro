@@ -27,3 +27,19 @@ describe("direct product sales review direction", () => {
     expect(directive).not.toContain("Product feature → Demonstration → Proof → Fit → CTA");
   });
 });
+
+describe("field demonstration product review direction", () => {
+  it("leads with real footage and grounds test narration in visible evidence", () => {
+    const directive = creativeDirectionDirectiveForTest({
+      reviewTone: "product_field_demo_review",
+      contentMode: "product_review",
+    });
+
+    expect(directive).toContain("Review tone: สาธิตหน้างาน / รีวิวทดสอบจริง");
+    expect(directive).toContain(
+      "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
+    );
+    expect(directive).toContain("supplied footage");
+    expect(directive).toContain("Never invent");
+  });
+});

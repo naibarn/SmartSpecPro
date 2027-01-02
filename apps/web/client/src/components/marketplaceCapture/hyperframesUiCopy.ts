@@ -394,6 +394,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           straight_serious: "ตรงไปตรงมา จริงจัง",
           product_education: "รีวิวให้ความรู้เรื่องสินค้า",
           product_sales_direct: "รีวิวสินค้าแบบนำเสนอขาย",
+          product_field_demo_review: "สาธิตหน้างาน / รีวิวทดสอบจริง",
         } as Record<
           | "warm_honest"
           | "funny_light"
@@ -403,7 +404,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "expert_confident"
           | "straight_serious"
           | "product_education"
-          | "product_sales_direct",
+          | "product_sales_direct"
+          | "product_field_demo_review",
           string
         >,
         planReviewStorytellingStructureRowLabel: "โครงเรื่อง",
@@ -428,6 +430,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
             "Problem → Struggle → Solution → Transformation",
           product_sales_direct_feature_demo_proof_fit_cta:
             "Product Feature → Demo → Proof → Fit → CTA",
+          product_field_demo_proof_fit_cta:
+            "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
         } as Record<
           | "hook_problem_emotion_insight_solution_result_cta"
           | "hook_problem_insight_proof_cta"
@@ -438,7 +442,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "aida"
           | "relatable_story"
           | "problem_struggle_solution_transformation"
-          | "product_sales_direct_feature_demo_proof_fit_cta",
+          | "product_sales_direct_feature_demo_proof_fit_cta"
+          | "product_field_demo_proof_fit_cta",
           string
         >,
         planReviewNoPlanTextFallback: "ยังไม่มีเนื้อหาข้อความให้ตรวจในตอนนี้",
@@ -807,6 +812,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           straight_serious: "Straightforward & serious",
           product_education: "Educational product review",
           product_sales_direct: "Direct product sales review",
+          product_field_demo_review: "Field demo / real-world test review",
         } as Record<
           | "warm_honest"
           | "funny_light"
@@ -816,7 +822,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "expert_confident"
           | "straight_serious"
           | "product_education"
-          | "product_sales_direct",
+          | "product_sales_direct"
+          | "product_field_demo_review",
           string
         >,
         planReviewStorytellingStructureRowLabel: "Storytelling structure",
@@ -841,6 +848,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
             "Problem → Struggle → Solution → Transformation",
           product_sales_direct_feature_demo_proof_fit_cta:
             "Product Feature → Demo → Proof → Fit → CTA",
+          product_field_demo_proof_fit_cta:
+            "Visible result → Situation → Product and parts → Use → Real-world test → Fit → CTA",
         } as Record<
           | "hook_problem_emotion_insight_solution_result_cta"
           | "hook_problem_insight_proof_cta"
@@ -851,7 +860,8 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           | "aida"
           | "relatable_story"
           | "problem_struggle_solution_transformation"
-          | "product_sales_direct_feature_demo_proof_fit_cta",
+          | "product_sales_direct_feature_demo_proof_fit_cta"
+          | "product_field_demo_proof_fit_cta",
           string
         >,
         planReviewNoPlanTextFallback: "No reviewable text is available yet.",

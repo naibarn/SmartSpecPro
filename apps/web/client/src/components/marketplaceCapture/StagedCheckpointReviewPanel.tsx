@@ -562,6 +562,7 @@ const TONE_LABELS: Record<string, string> = {
   straight_serious: "ตรงไปตรงมา จริงจัง",
   product_education: "รีวิวให้ความรู้เรื่องสินค้า",
   product_sales_direct: "รีวิวสินค้าแบบนำเสนอขาย",
+  product_field_demo_review: "สาธิตหน้างาน / รีวิวทดสอบจริง",
 };
 
 // Example instructions offered as clickable chips in the "AI ปรับแต่งด้วย
@@ -603,6 +604,8 @@ const STRUCTURE_LABELS: Record<string, string> = {
     "Problem → Struggle → Solution → Transformation",
   product_sales_direct_feature_demo_proof_fit_cta:
     "Product Feature → Demo → Proof → Fit → CTA",
+  product_field_demo_proof_fit_cta:
+    "ผลที่เห็น → สถานการณ์ → สินค้าและชิ้นส่วน → วิธีใช้ → ทดสอบหน้างาน → ความเหมาะสม → CTA",
 };
 
 export type StagedCheckpointEdit = {

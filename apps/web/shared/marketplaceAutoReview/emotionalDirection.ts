@@ -11,6 +11,7 @@ export const MARKETPLACE_AUTO_REVIEW_EMOTIONS = [
   { id: "straight_serious", label: "ตรงไปตรงมา จริงจัง", group: "สุขุมและพรีเมียม", description: "สื่อสารตรงประเด็น ไม่เติมอารมณ์เกินจำเป็น" },
   { id: "product_education", label: "รีวิวให้ความรู้เรื่องสินค้า", group: "ให้ความรู้และแก้ปัญหา", description: "อธิบายปัญหาที่เกี่ยวข้อง คุณสมบัติจริง และวิธีที่คุณสมบัตินั้นช่วยได้จากข้อมูลสินค้าที่มี" },
   { id: "product_sales_direct", label: "รีวิวสินค้าแบบนำเสนอขาย", group: "นำเสนอสินค้า", description: "พูดคุณสมบัติสินค้าและสาธิตการใช้งานโดยตรง พร้อมเหตุผลประกอบและคำชวนซื้อที่ไม่กล่าวเกินข้อมูล" },
+  { id: "product_field_demo_review", label: "สาธิตหน้างาน / รีวิวทดสอบจริง", group: "พิสูจน์และวิเคราะห์", description: "เรียงฟุตเทจสินค้าและการสาธิตตามหลักฐานที่เห็น พร้อมบรรยายเฉพาะผลที่มีภาพหรือข้อมูลรองรับ" },
   { id: "curiosity", label: "สงสัยใคร่รู้", group: "ชวนสนใจ", description: "เปิดคำถามเกี่ยวกับสินค้าแล้วค่อยให้คำตอบ" },
   { id: "unexpected_discovery", label: "ประหลาดใจเกินคาด", group: "ชวนสนใจ", description: "เผยรายละเอียดน่าสนใจโดยไม่แสดงเกินจริง" },
   { id: "discovery", label: "ค้นพบของดี", group: "ชวนสนใจ", description: "ชวนสังเกตจุดเด่นที่อาจถูกมองข้าม" },
@@ -177,6 +178,10 @@ export const MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE =
   "product_education";
 export const MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE =
   "product_problem_feature_solution_proof_fit";
+export const MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE =
+  "product_field_demo_review";
+export const MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE =
+  "product_field_demo_proof_fit_cta";
 
 export function resolveMarketplaceAutoReviewStorytellingStructure(input: {
   contentMode?: unknown;
@@ -188,6 +193,9 @@ export function resolveMarketplaceAutoReviewStorytellingStructure(input: {
   if (input.contentMode !== "product_review") return null;
   if (input.reviewTone === MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_TONE) {
     return MARKETPLACE_AUTO_REVIEW_PRODUCT_EDUCATION_STRUCTURE;
+  }
+  if (input.reviewTone === MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_TONE) {
+    return MARKETPLACE_AUTO_REVIEW_FIELD_DEMO_STRUCTURE;
   }
   return input.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
     ? MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE
