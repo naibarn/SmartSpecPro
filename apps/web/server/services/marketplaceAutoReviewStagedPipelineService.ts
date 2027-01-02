@@ -175,6 +175,50 @@ function stagedReferenceArtifactUrl(value: unknown): string | null {
   return null;
 }
 
+function selectStagedShotProductItems(
+  customManifest: unknown,
+  shotProductUrls: string[] | null
+): any[] {
+  const manifest = Array.isArray(customManifest) ? customManifest : [];
+  const allProductItems = manifest.filter((item: any) => {
+    const productRole =
+      item?.role === "product" ||
+      item?.role === "product_angle" ||
+      item?.role === "primary_product";
+    return item && typeof item.url === "string" && item.url.trim() && productRole;
+  });
+  const availableProductItems = allProductItems.filter((item: any) =>
+    item.active !== false
+  );
+  const shotSelectedProductItems = shotProductUrls
+    ? shotProductUrls.flatMap((url: string) =>
+        allProductItems.filter((item: any) => item.url === url)
+      )
+    : [];
+  // A shot-specific list can narrow incidental product candidates, but it
+  // must not drop the user's primary image or selected supporting angles.
+  // Those active manifest entries are the product identity anchors for
+  // every shot where the product is visible.
+  const selectedProductItems = [
+    ...availableProductItems,
+    ...shotSelectedProductItems,
+  ];
+  const seenProductUrls = new Set<string>();
+  return selectedProductItems.filter((item: any) => {
+    const url = typeof item?.url === "string" ? item.url.trim() : "";
+    if (!url || seenProductUrls.has(url)) return false;
+    seenProductUrls.add(url);
+    return true;
+  });
+}
+
+export function selectStagedShotProductItemsForTest(
+  customManifest: unknown,
+  shotProductUrls: string[] | null
+) {
+  return selectStagedShotProductItems(customManifest, shotProductUrls);
+}
+
 function positiveDurationSeconds(...values: unknown[]): number | undefined {
   for (const value of values) {
     const duration = Number(value);
@@ -2604,20 +2648,11 @@ async function handleImageProvider(params: {
         item.url.trim() &&
         item.active !== false
     );
-    const availableProductItems = activeItems.filter((item: any) =>
-      item.role === "product" || item.role === "product_angle"
-    );
-    const allProductItems = customManifest.filter((item: any) =>
-      item && typeof item.url === "string" && item.url.trim() &&
-      (item.role === "product" || item.role === "product_angle")
-    );
     const dispatchShot = metadata.stagedSequentialStoryboard.shots.find(item => item.shotId === params.shotId) as any;
     const shotProductUrls = params.plan.contentMode !== "product_showcase" && Array.isArray(dispatchShot?.productReferenceUrls)
       ? dispatchShot.productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
       : null;
-    productItems = shotProductUrls
-      ? shotProductUrls.flatMap((url: string) => allProductItems.filter((item: any) => item.url === url))
-      : availableProductItems;
+    productItems = selectStagedShotProductItems(customManifest, shotProductUrls);
     environmentItems = activeItems.filter((item: any) => item.role === "environment");
     const allCharacterItems = activeItems.filter(
       (item: any) => item.role === "character"

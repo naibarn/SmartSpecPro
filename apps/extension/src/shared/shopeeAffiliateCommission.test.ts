@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate, parseShopeeAffiliateOfferDetailCommissionText } from "./shopeeAffiliateCommission";
+import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate, parseShopeeAffiliateOfferDetailCommissionText, shouldInspectExactShopeeAffiliateOffer } from "./shopeeAffiliateCommission";
 import { parseShopeeProductUrl } from "../content/utils/number";
 
 const identity = { shopId: "95051440", itemId: "9521478594", checkedAt: "2026-12-30T03:00:00.000Z" };
 
 test("parses the product URL shown in the Shopee screenshot and supported meta links", () => {
+  const directProduct = parseShopeeProductUrl("https://shopee.co.th/product/29668843/1759171698?channel_type=fb&content_type=REELS");
+  assert.equal(directProduct.shopId, "29668843");
+  assert.equal(directProduct.itemId, "1759171698");
+
   const screenshotUrl = "https://shopee.co.th/เกลดเซ็นท์เต็ด-เจลหอมปรับอากาศ-180กรัม-แพ็คคู่-Glade-Scented-Gel-2x180g-Twinpack-i.95051440.9521478594?extraParams=%7B%7D";
   const screenshotProduct = parseShopeeProductUrl(screenshotUrl);
   assert.equal(screenshotProduct.shopId, identity.shopId);
@@ -128,4 +132,30 @@ test("returns an exact product without a commission as offer unavailable", () =>
     payload: { code: 0, data: { list: [{ item_id: "9521478594", shop_id: "95051440", name: "Product" }] } },
   }, identity);
   assert.equal(result.status, "offer_unavailable");
+});
+
+test("opens the exact offer page when a general offer candidate has no verified commission", () => {
+  assert.equal(shouldInspectExactShopeeAffiliateOffer({
+    xhrEvidence: { status: "request_error", commissionRatePercent: null },
+    domEvidence: { status: "offer_unavailable", commissionRatePercent: null },
+    includeAffiliateLink: true,
+    hasAffiliateLink: true,
+  }), true);
+});
+
+test("skips the exact offer page when commission and requested affiliate link are already verified", () => {
+  assert.equal(shouldInspectExactShopeeAffiliateOffer({
+    xhrEvidence: { status: "verified_exact_match", commissionRatePercent: 0 },
+    domEvidence: null,
+    includeAffiliateLink: true,
+    hasAffiliateLink: true,
+  }), false);
+});
+
+test("opens the exact offer page when a verified commission still needs an affiliate link", () => {
+  assert.equal(shouldInspectExactShopeeAffiliateOffer({
+    xhrEvidence: { status: "verified_exact_match", commissionRatePercent: 8 },
+    includeAffiliateLink: true,
+    hasAffiliateLink: false,
+  }), true);
 });

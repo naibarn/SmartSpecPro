@@ -25,6 +25,19 @@ export interface ShopeeAffiliateOfferDetailCommission {
   isExtraCommission: boolean;
 }
 
+export function shouldInspectExactShopeeAffiliateOffer(input: {
+  xhrEvidence?: Pick<ShopeeAffiliateCommissionEvidence, "status" | "commissionRatePercent"> | null;
+  domEvidence?: Pick<ShopeeAffiliateCommissionEvidence, "status" | "commissionRatePercent"> | null;
+  includeAffiliateLink?: boolean;
+  hasAffiliateLink?: boolean;
+}): boolean {
+  const hasVerifiedCommission = [input.xhrEvidence, input.domEvidence].some((evidence) =>
+    (evidence?.status === "verified_exact_match" || evidence?.status === "verified_dom_match")
+    && evidence.commissionRatePercent != null,
+  );
+  return !hasVerifiedCommission || Boolean(input.includeAffiliateLink && !input.hasAffiliateLink);
+}
+
 type AffiliateLookupEnvelope = {
   httpStatus?: number;
   pageUrl?: string;

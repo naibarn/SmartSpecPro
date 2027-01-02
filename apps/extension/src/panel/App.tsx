@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import type { CategoryProductCandidate, ImageCandidate, PageDetection, ProductCapturePayload, ShopeeAffiliateCommissionEvidence } from "../shared/types";
 import { parseShopeeProductUrl } from "../content/utils/number";
-import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate } from "../shared/shopeeAffiliateCommission";
+import { normalizeShopeeAffiliateCommissionResponse, normalizeShopeeAffiliateDomCandidate, shouldInspectExactShopeeAffiliateOffer } from "../shared/shopeeAffiliateCommission";
 import {
   attachShopeeProductUrl,
   createManualMetaAdCandidate,
@@ -531,8 +531,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.186";
-const EXTENSION_BUILD_LABEL = "2027-01-01";
+const EXTENSION_VERSION = "0.1.187";
+const EXTENSION_BUILD_LABEL = "2027-01-02";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -1126,8 +1126,9 @@ async function scanShopeeAffiliateDomForCommission(
   itemId: string,
   checkedAt: string,
   expectedPriceValue?: number | null,
+  maxAttempts = 5,
 ): Promise<{ evidence: ShopeeAffiliateCommissionEvidence; candidate: CategoryProductCandidate } | null> {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     let response: any;
     try {
       response = await chrome.tabs.sendMessage(tabId, {
@@ -1155,7 +1156,7 @@ async function scanShopeeAffiliateDomForCommission(
       const evidence = normalizeShopeeAffiliateDomCandidate(candidate, { shopId, itemId, checkedAt, expectedPriceValue });
       if (evidence) return { evidence, candidate };
     }
-    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 600));
+    if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 600));
   }
   return null;
 }
@@ -1181,15 +1182,14 @@ async function createShopeeAffiliateLinkForTab(tabId: number, candidate: Categor
   }
 }
 
-async function queryShopeeAffiliateCommission(
+async function readShopeeAffiliateCommissionFromTab(
+  tabId: number,
   shopId: string,
   itemId: string,
+  checkedAt: string,
   expectedPriceValue?: number | null,
-  options: { includeAffiliateLink?: boolean } = {},
 ): Promise<ShopeeAffiliateCommissionEvidence> {
-  const checkedAt = new Date().toISOString();
   try {
-    const tabId = await findOrOpenShopeeAffiliateTab(itemId);
     const executions = await chrome.scripting.executeScript({
       target: { tabId },
       world: "MAIN",
@@ -1218,32 +1218,94 @@ async function queryShopeeAffiliateCommission(
             payload = null;
           }
           return { httpStatus: response.status, pageUrl: response.url || location.href, payload };
-        } catch (error: any) {
+        } catch {
           return { httpStatus: 0, pageUrl: location.href, errorCode: "network_error" };
         }
       },
       args: [{ itemId }],
     });
-    const envelope = executions?.[0]?.result ?? {};
-    const xhrEvidence = normalizeShopeeAffiliateCommissionResponse(envelope, {
+    return normalizeShopeeAffiliateCommissionResponse(executions?.[0]?.result ?? {}, {
       shopId,
       itemId,
       checkedAt,
       expectedPriceValue,
     });
-    if (xhrEvidence.status === "login_required") return xhrEvidence;
-    if (xhrEvidence.status === "verified_exact_match" && !options.includeAffiliateLink) return xhrEvidence;
+  } catch {
+    return {
+      status: "request_error",
+      source: "affiliate_xhr",
+      shopId,
+      itemId,
+      checkedAt,
+      errorCode: "affiliate_xhr_unavailable",
+    };
+  }
+}
 
+async function queryShopeeAffiliateCommission(
+  shopId: string,
+  itemId: string,
+  expectedPriceValue?: number | null,
+  options: { includeAffiliateLink?: boolean } = {},
+): Promise<ShopeeAffiliateCommissionEvidence> {
+  const checkedAt = new Date().toISOString();
+  try {
+    const tabId = await findOrOpenShopeeAffiliateTab(itemId);
+    let xhrEvidence = await readShopeeAffiliateCommissionFromTab(tabId, shopId, itemId, checkedAt, expectedPriceValue);
     let domMatch = await scanShopeeAffiliateDomForCommission(tabId, shopId, itemId, checkedAt, expectedPriceValue);
     let matchTabId = tabId;
-
-    if (!domMatch || (options.includeAffiliateLink && !domMatch.candidate.affiliateUrl && !domMatch.candidate.affiliateLinkAvailable)) {
+    let exactOfferMatch: { evidence: ShopeeAffiliateCommissionEvidence; candidate: CategoryProductCandidate } | null = null;
+    const hasAffiliateLink = Boolean(
+      xhrEvidence.affiliateUrl
+      || domMatch?.candidate.affiliateUrl
+      || domMatch?.candidate.affiliateLinkAvailable,
+    );
+    if (shouldInspectExactShopeeAffiliateOffer({
+      xhrEvidence,
+      domEvidence: domMatch?.evidence,
+      includeAffiliateLink: options.includeAffiliateLink,
+      hasAffiliateLink,
+    })) {
       const exactOfferTabId = await findOrOpenShopeeAffiliateTab(itemId, true);
-      if (exactOfferTabId !== tabId) {
-        const exactOfferMatch = await scanShopeeAffiliateDomForCommission(exactOfferTabId, shopId, itemId, checkedAt, expectedPriceValue);
-        if (exactOfferMatch) {
-          domMatch = exactOfferMatch;
-          matchTabId = exactOfferTabId;
+      const exactXhrEvidence = await readShopeeAffiliateCommissionFromTab(
+        exactOfferTabId,
+        shopId,
+        itemId,
+        checkedAt,
+        expectedPriceValue,
+      );
+      if (isVerifiedAffiliateCommission(exactXhrEvidence) || !isVerifiedAffiliateCommission(xhrEvidence)) {
+        xhrEvidence = exactXhrEvidence;
+      }
+
+      exactOfferMatch = await scanShopeeAffiliateDomForCommission(
+        exactOfferTabId,
+        shopId,
+        itemId,
+        checkedAt,
+        expectedPriceValue,
+        12,
+      );
+      if (exactOfferMatch && (
+        !domMatch
+        || isVerifiedAffiliateCommission(exactOfferMatch.evidence)
+        || !isVerifiedAffiliateCommission(domMatch.evidence)
+      )) {
+        domMatch = exactOfferMatch;
+        matchTabId = exactOfferTabId;
+      }
+
+      if (!isVerifiedAffiliateCommission(xhrEvidence) && !isVerifiedAffiliateCommission(exactOfferMatch?.evidence)) {
+        const settledXhrEvidence = await readShopeeAffiliateCommissionFromTab(
+          exactOfferTabId,
+          shopId,
+          itemId,
+          checkedAt,
+          expectedPriceValue,
+        );
+        if (isVerifiedAffiliateCommission(settledXhrEvidence)
+          || (xhrEvidence.status === "not_found" && settledXhrEvidence.status !== "request_error")) {
+          xhrEvidence = settledXhrEvidence;
         }
       }
     }
@@ -1251,6 +1313,13 @@ async function queryShopeeAffiliateCommission(
     let evidence = domMatch && isVerifiedAffiliateCommission(domMatch.evidence)
       ? domMatch.evidence
       : xhrEvidence;
+    if (
+      !isVerifiedAffiliateCommission(evidence)
+      && exactOfferMatch?.evidence.status === "offer_unavailable"
+      && (evidence.status === "not_found" || evidence.status === "request_error")
+    ) {
+      evidence = exactOfferMatch.evidence;
+    }
     if (options.includeAffiliateLink && domMatch) {
       const generated: { affiliateUrl: string | null; errorCode?: string } = domMatch.candidate.affiliateUrl
         ? { affiliateUrl: normalizedAffiliateUrl(domMatch.candidate.affiliateUrl) }
@@ -1261,7 +1330,6 @@ async function queryShopeeAffiliateCommission(
         ...(!generated.affiliateUrl && generated.errorCode ? { affiliateLinkErrorCode: generated.errorCode } : {}),
       };
     }
-    if (evidence.status === "not_found" && domMatch?.evidence.status === "offer_unavailable") return domMatch.evidence;
     return evidence;
   } catch (error: any) {
     return {
@@ -8552,7 +8620,7 @@ export default function App() {
         <div className="section" aria-live="polite" data-testid="shopee-affiliate-commission-check">
           <strong>ตรวจค่าคอมจาก Shopee Affiliate</strong>
           {affiliateCommissionCheck?.status === "checking" ? (
-            <div className="muted">กำลังตรวจ item ID ที่ตรงกันผ่าน Affiliate session ในแท็บเบื้องหลัง…</div>
+            <div className="muted">กำลังตรวจ item ID ผ่าน Affiliate session ในแท็บเบื้องหลัง หากยังไม่พบอัตราคอมจะตรวจซ้ำในหน้า offer ของสินค้านี้…</div>
           ) : isVerifiedAffiliateCommission(affiliateCommissionCheck) ? (
             <div>
               อัตราคอม {affiliateCommissionCheck.commissionRatePercent ?? "-"}%

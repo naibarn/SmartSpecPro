@@ -1,6 +1,6 @@
 {
   "name": "@smartspec/smartaihub-companion-extension",
-  "version": "0.1.186",
+  "version": "0.1.187",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.2.1",
-    "@types/react-dom": "^19.2.1"
+    "@types/react-dom": "^19.2.1",
+    "tsx": "^4.23.0"
   }
 }
