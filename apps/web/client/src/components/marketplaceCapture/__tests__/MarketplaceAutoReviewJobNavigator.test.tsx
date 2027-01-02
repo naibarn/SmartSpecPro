@@ -27,7 +27,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     ]);
   });
 
-  it("highlights the selected series on the job card", () => {
+  it("shows the selected series as readable full-width metadata on the job card", () => {
     render(
       <MarketplaceAutoReviewJobNavigator
         runs={[
@@ -42,12 +42,10 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
       />
     );
 
-    const seriesLabel = screen.getByText("ซีรีส์ที่เลือก");
-    expect(seriesLabel.closest("span.border-2")).toHaveClass(
-      "border-2",
-      "font-extrabold"
-    );
-    expect(screen.getByText("รถคันนี้ของครอบครัว")).toBeInTheDocument();
+    expect(screen.getByText("ซีรีส์ที่เลือก")).toBeInTheDocument();
+    const seriesName = screen.getByText("รถคันนี้ของครอบครัว");
+    expect(seriesName).toBeInTheDocument();
+    expect(seriesName).toHaveAttribute("data-type", "label");
   });
 
   it("offers one-line quick filters for missing and unposted videos", () => {

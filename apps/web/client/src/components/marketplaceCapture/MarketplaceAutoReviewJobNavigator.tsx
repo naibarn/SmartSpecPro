@@ -1368,99 +1368,102 @@ export function MarketplaceAutoReviewJobNavigator({
                       }
                     }}
                   >
-                    <span className="flex items-start justify-between gap-2">
-                      <HStack as="span" gap={3} align="start" className="min-w-0 flex-1">
-                        {cardImageUrl ? (
-                          <AuthenticatedMediaImage
-                            src={cardImageUrl}
-                            alt={showStoryCardPreview
-                              ? `ภาพ start frame ช็อตแรก: ${jobTitle(run)}`
-                              : `ภาพสินค้า: ${productLabel}`}
-                            loading={largeProductThumbnails ? "eager" : "lazy"}
-                            className={cardImageClassName}
-                            fallback={
-                              <HStack
-                                as="span"
-                                gap={0}
-                                hAlign="center"
-                                vAlign="center"
-                                className={cardImageFallbackClassName}
-                              >
-                                <Text type="supporting" size="2xs">
-                                  {showStoryCardPreview
-                                    ? "ภาพช็อตแรกไม่พร้อม"
-                                    : "ภาพสินค้าไม่พร้อม"}
-                                </Text>
-                              </HStack>
-                            }
-                            onError={handleMediaLoadError}
-                          />
-                        ) : showStoryCardPreview ? (
-                          <HStack
-                            as="span"
-                            gap={0}
-                            hAlign="center"
-                            vAlign="center"
-                            className={cardImageFallbackClassName}
-                          >
-                            <Text type="supporting" size="2xs">
-                              ภาพช็อตแรกยังไม่มี
-                            </Text>
-                          </HStack>
-                        ) : null}
-                        <VStack as="span" gap={0.5} align="start" className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <span
-                              className={`block truncate text-sm font-semibold ${isLight ? "text-slate-950" : "text-white"}`}
+                    <VStack as="span" gap={2} align="stretch" width="100%">
+                      <HStack as="span" gap={2} align="start" width="100%">
+                        <HStack as="span" gap={3} align="start" className="min-w-0 flex-1">
+                          {cardImageUrl ? (
+                            <AuthenticatedMediaImage
+                              src={cardImageUrl}
+                              alt={showStoryCardPreview
+                                ? `ภาพ start frame ช็อตแรก: ${jobTitle(run)}`
+                                : `ภาพสินค้า: ${productLabel}`}
+                              loading={largeProductThumbnails ? "eager" : "lazy"}
+                              className={cardImageClassName}
+                              fallback={
+                                <HStack
+                                  as="span"
+                                  gap={0}
+                                  hAlign="center"
+                                  vAlign="center"
+                                  className={cardImageFallbackClassName}
+                                >
+                                  <Text type="supporting" size="2xs">
+                                    {showStoryCardPreview
+                                      ? "ภาพช็อตแรกไม่พร้อม"
+                                      : "ภาพสินค้าไม่พร้อม"}
+                                  </Text>
+                                </HStack>
+                              }
+                              onError={handleMediaLoadError}
+                            />
+                          ) : showStoryCardPreview ? (
+                            <HStack
+                              as="span"
+                              gap={0}
+                              hAlign="center"
+                              vAlign="center"
+                              className={cardImageFallbackClassName}
                             >
-                              {jobTitle(run)}
-                            </span>
-                            {index === 0 ? (
+                              <Text type="supporting" size="2xs">
+                                ภาพช็อตแรกยังไม่มี
+                              </Text>
+                            </HStack>
+                          ) : null}
+                          <VStack as="span" gap={0.5} align="start" className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
                               <span
-                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${isLight ? "bg-violet-100 text-violet-800" : "bg-violet-400/20 text-violet-200"}`}
+                                className={`block truncate text-sm font-semibold ${isLight ? "text-slate-950" : "text-white"}`}
                               >
-                                ล่าสุด
+                                {jobTitle(run)}
+                              </span>
+                              {index === 0 ? (
+                                <span
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${isLight ? "bg-violet-100 text-violet-800" : "bg-violet-400/20 text-violet-200"}`}
+                                >
+                                  ล่าสุด
+                                </span>
+                              ) : null}
+                            </span>
+                            <span
+                              className={`mt-1 block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}
+                            >
+                              {shortRunId(runId)}
+                            </span>
+                            {cardStorySummary ? (
+                              <VStack as="span" gap={0.5} align="start" className="mt-2 min-w-0">
+                                <Text type="label">เรื่องย่อ</Text>
+                                <Text type="supporting" maxLines={3} wordBreak="break-word">
+                                  {cardStorySummary}
+                                </Text>
+                              </VStack>
+                            ) : null}
+                            {allProducts && run.productId ? (
+                              <span
+                                className="mt-1 block truncate text-[10px] text-slate-500"
+                                title={String(run.productId)}
+                              >
+                                {productNameById.get(String(run.productId)) ||
+                                  "สินค้าไม่พบ"}
+                                <span className="ml-1">
+                                  · {String(run.productId)}
+                                </span>
                               </span>
                             ) : null}
-                          </span>
-                          <span
-                            className={`mt-1 block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}
-                          >
-                            {shortRunId(runId)}
-                          </span>
-                          {cardStorySummary ? (
-                            <VStack as="span" gap={0.5} align="start" className="mt-2 min-w-0">
-                              <Text type="label">เรื่องย่อ</Text>
-                              <Text type="supporting" maxLines={3} wordBreak="break-word">
-                                {cardStorySummary}
-                              </Text>
-                            </VStack>
-                          ) : null}
-                          {allProducts && run.productId ? (
-                            <span
-                              className="mt-1 block truncate text-[10px] text-slate-500"
-                              title={String(run.productId)}
-                            >
-                              {productNameById.get(String(run.productId)) ||
-                                "สินค้าไม่พบ"}
-                              <span className="ml-1">
-                                · {String(run.productId)}
-                              </span>
-                            </span>
-                          ) : null}
-                          {characterSeriesNames.length > 0 ? (
-                            <span
-                              className={`mt-2 flex max-w-full items-start gap-1.5 rounded-lg border-2 px-2.5 py-2 text-xs font-extrabold leading-snug shadow-sm ${isLight ? "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-950 ring-1 ring-fuchsia-200" : "border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-100 ring-1 ring-fuchsia-300/20"}`}
-                              title={characterSeriesNames.join(" · ")}
-                            >
-                              <span className="shrink-0 uppercase tracking-wide">ซีรีส์ที่เลือก</span>
-                              <span className="min-w-0 break-words">{characterSeriesNames.join(" · ")}</span>
-                            </span>
-                          ) : null}
-                        </VStack>
+                          </VStack>
+                        </HStack>
+                        <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                       </HStack>
-                      <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                    </span>
+                      {characterSeriesNames.length > 0 ? (
+                        <VStack as="span" gap={0.5} align="start" width="100%">
+                          <Text type="supporting" size="2xs" color="accent">
+                            ซีรีส์ที่เลือก
+                          </Text>
+                          <Text type="label" size="sm" maxLines={2} wordBreak="break-word">
+                            {characterSeriesNames.join(" · ")}
+                          </Text>
+                        </VStack>
+                      ) : null}
+                    </VStack>
                     <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
                       <Token label={contentMode.label} color={contentMode.color} size="lg" />
                       <Token label={tone.label} color={tone.color} size="lg" />
