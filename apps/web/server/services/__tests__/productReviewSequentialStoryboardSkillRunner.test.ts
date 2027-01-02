@@ -159,6 +159,22 @@ describe("staged image person-count and brand safety locks", () => {
     ]);
     expect(directive).toContain("show exactly 1 person total");
   });
+
+  it("identifies selected product angles as alternate views of the primary item", () => {
+    const directive = buildStagedImageSafetyDirectiveForTest([
+      {
+        index: 1,
+        role: "primary_product",
+        url: "https://example.com/product.png",
+      },
+      {
+        index: 2,
+        role: "product_angle",
+        url: "https://example.com/product-side.png",
+      },
+    ]);
+    expect(directive).toContain("@Image2 are alternate views of this same item");
+  });
 });
 
 describe("single-shot refresh malformed JSON recovery", () => {
