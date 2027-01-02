@@ -8092,7 +8092,10 @@ export function buildStagedSingleShotRefreshInput(input: {
       )
     : null;
   const activeManifestItems = customManifest.filter((item: any) => item.active);
-  const productVisible = isStagedProductVisibleInShot(
+  const productless =
+    input.metadata.productContextMode === "none" ||
+    isMarketplaceAutoReviewNoProductId(input.metadata.productId);
+  const productVisible = !productless && isStagedProductVisibleInShot(
     planShot,
     plan.product.productName,
     plan.contentMode,
