@@ -47,7 +47,10 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     expect(seriesName).toBeInTheDocument();
     expect(seriesName).toHaveAttribute("data-type", "label");
     expect(seriesName).toHaveAttribute("data-color", "inherit");
-    expect(seriesName).toHaveStyle({ color: "var(--color-on-dark)" });
+    expect(seriesName).toHaveStyle({
+      width: "100%",
+      color: "var(--color-on-dark)",
+    });
   });
 
   it("offers one-line quick filters for missing and unposted videos", () => {

@@ -1454,7 +1454,7 @@ export function MarketplaceAutoReviewJobNavigator({
                         <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                       </HStack>
                       {characterSeriesNames.length > 0 ? (
-                        <VStack as="span" gap={0.5} align="start" width="100%">
+                        <VStack as="span" gap={0.5} align="stretch" width="100%">
                           <Text
                             type="supporting"
                             size="2xs"
@@ -1475,6 +1475,7 @@ export function MarketplaceAutoReviewJobNavigator({
                             maxLines={2}
                             wordBreak="break-word"
                             style={{
+                              width: "100%",
                               color: isLight
                                 ? "var(--color-on-light)"
                                 : "var(--color-on-dark)",
